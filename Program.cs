@@ -74,6 +74,7 @@ if(args is ["serve"] or ["account",_] or ["gm",_,_])
         Environment.ExitCode=ok?0:1;
         return;
     }
+    if(SkillLog.On)Console.WriteLine($"Skill log {SkillLog.Destination}");
     using var shutdown=new CancellationTokenSource();
     Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;shutdown.Cancel();};
     Console.WriteLine("Use Ctrl+C to stop. This server accepts local connections only.");

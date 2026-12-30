@@ -5,6 +5,7 @@
 ## Chưa kiểm chứng
 
 - **Chưa thử với client High Five.** Mọi kết quả đến từ kiểm thử tự động và client TCP mô phỏng. Mọi cửa sổ, kể cả pet, tàu, Olympiad, bảng cộng đồng và lệnh GM, chưa được hiển thị trên client thật.
+- **Animation kỹ năng.** Thứ tự và thời điểm gói đã khớp Java trong kiểm thử, chưa được xác nhận bằng mắt trên client. Khi dùng kỹ năng lúc đang chạy, Java gửi StopMove, máy chủ này thì chưa. Quái chết biến mất ngay, Java giữ xác vài giây.
 - **Chưa đo tải.** Bài thử nhiều người dùng tối đa 18 nhân vật trong một thế giới. Mọi phiên dùng chung một khóa.
 
 ## Hệ thống chưa có hoặc còn giản lược

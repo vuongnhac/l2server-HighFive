@@ -9,6 +9,8 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
     readonly HighFiveQuests.PartyLobby parties=new();
     readonly TcpListener login=new(IPAddress.Loopback,loginPort);
     readonly TcpListener game=new(IPAddress.Loopback,gamePort);
+    /// <summary>The world ticks every 250 ms. Skills are launched on the beats between, or the client would see them too late.</summary>
+    const int BeatLength=50,BeatsPerTick=5;
     public int LoginPort=>((IPEndPoint)login.LocalEndpoint).Port;
     public int GamePort=>((IPEndPoint)game.LocalEndpoint).Port;
     public async Task Run(CancellationToken ct)
@@ -34,11 +36,11 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
     }
     async Task Pulse(HighFiveWorld.GameWorld shared,CancellationToken ct)
     {
-        using var beat=new PeriodicTimer(TimeSpan.FromMilliseconds(250));
+        using var beat=new PeriodicTimer(TimeSpan.FromMilliseconds(BeatLength));
         try
         {
-            while(await beat.WaitForNextTickAsync(ct))
-                try{lock(realm.gate)shared.Tick(Environment.TickCount64);}
+            for(int n=1;await beat.WaitForNextTickAsync(ct);n++)
+                try{lock(realm.gate)if(n%BeatsPerTick==0)shared.Tick(Environment.TickCount64);else shared.Due(Environment.TickCount64);}
                 catch(Exception e){Console.Error.WriteLine($"Shared world tick failed ({e.GetType().Name}: {e.Message})");}
         }
         catch(OperationCanceledException) when(ct.IsCancellationRequested){}
@@ -162,7 +164,7 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                 w.Snapshot(hero!);
                 packets=w.Actor.Outbox.ToArray();w.Actor.Outbox.Clear();
             }
-            foreach(var packet in packets)await Send(packet);
+            foreach(var packet in packets){await Send(packet);SkillLog.Sent(hero!.Id,packet);}
             // Shown the door by the staff: the character is saved on the way out.
             if(world!.Avatar?.Kicked==true)throw new EndOfStreamException();
             return handled;
@@ -185,7 +187,7 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
             var state=State.AUTHENTICATED;
             Task Characters(){realm.Bury(name);return Send(List(name,p1,realm.Heroes(name)));}
             await Characters();
-            using var timer=new PeriodicTimer(TimeSpan.FromMilliseconds(250));
+            using var timer=new PeriodicTimer(TimeSpan.FromMilliseconds(BeatLength));int beats=0;
             Task<bool> tick=timer.WaitForNextTickAsync(ct).AsTask();
             while(true)
             {
@@ -195,7 +197,8 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                 {
                     if(!await tick)return;
                     tick=timer.WaitForNextTickAsync(ct).AsTask();
-                    await Dispatch(w=>w.Tick(hero!,Environment.TickCount64));
+                    bool full=++beats%BeatsPerTick==0;
+                    await Dispatch(w=>full?w.Tick(hero!,Environment.TickCount64):w.Beat(hero!,Environment.TickCount64));
                 }
                 byte[] bytes=await read;
                 using var r=new BinaryReader(new MemoryStream(bytes));

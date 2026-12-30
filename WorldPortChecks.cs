@@ -13,7 +13,7 @@ internal static partial class WorldPortChecks
 
     internal static int Run(int part,int parts,string only="")
     {
-        Bosses();Dungeons();Areas();Services();Bridge();Items();Clans();Sieges();SkillWork();Pets();Parties();Ships();Olympics();Pages();Admins();Extra();
+        Bosses();Dungeons();Areas();Services();Bridge();Items();Clans();Sieges();SkillWork();Pets();Parties();Ships();Olympics();Pages();Admins();Extra();Casts();
         int failures=0,index=0;
         foreach(var c in cases)
         {
