@@ -51,7 +51,7 @@ internal static partial class WorldPortChecks
             int x=a.Hero.X;a.Game.Walk(a.Hero,x-800,a.Hero.Y,a.Hero.Z,GameWorld.Now);Film(t,a,2000);double gone=x-a.Hero.X,due=2*a.World.getRunSpeed();
             Check(Math.Abs(gone-due)<due*.06,$"gone {gone} of {due}");Film(t,a,8000);Same(x-800,a.Hero.X,"at the end");
             a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);var mob=(((IWorldSession)a.Game).Prey() as FieldPrey)!.Mob;mob.Undying=true;a.Packets.Clear();a.Send(ClientPackets.ATTACK,prey.ObjectId,0,0,0,(byte)0);
-            var film=Film(t,a,4000);var hit=Of(film,ServerPackets.ATTACK).First(f=>Ints(f.Body,1)[0]==a.World.ObjectId);var hurt=Of(film,ServerPackets.STATUS_UPDATE).First(f=>f.At>=hit.At&&Ints(f.Body,1)[0]==prey.ObjectId);
+            var film=Film(t,a,4000);var hit=Of(film,ServerPackets.ATTACK).First(f=>Ints(f.Body,1)[0]==a.World.ObjectId);var hurt=Of(film,ServerPackets.STATUS_UPDATE).First(f=>film.IndexOf(f)>film.IndexOf(hit)&&Ints(f.Body,1)[0]==prey.ObjectId);
             Check(hurt.At-hit.At>=150,$"struck at {hit.At}, hurts at {hurt.At}");
         });
         Add("FieldFights","a skill out of reach is cast after running to the target",()=>
@@ -86,7 +86,7 @@ internal static partial class WorldPortChecks
             foreach(int id in new[]{100,1184,1068}){a.World.addSkill(SkillData.getInstance().getSkill(id,1)!,true);}
             foreach(int id in new[]{100,1184})
             {
-                prey.Mob.Undying=true;prey.Mob.Hp=prey.Mob.T.Hp;a.World.setCurrentMp(9999);a.Walk(At(prey.X+30,prey.Y,prey.Z));a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);
+                a.Send(ClientPackets.REQUEST_TARGET_CANCELD,(short)1);prey.Mob.Undying=true;prey.Mob.Hp=prey.Mob.T.Hp;a.World.setCurrentMp(9999);a.Walk(At(prey.X+30,prey.Y,prey.Z));a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);
                 var film=CastFilm(t,a,id,7000);int hit=Staged(film,a,id,prey.ObjectId,"skill "+id);
                 var hurt=Of(film,ServerPackets.STATUS_UPDATE).First(f=>Ints(f.Body,1)[0]==prey.ObjectId);Check(hurt.At>=hit&&hurt.At<hit+50,$"skill {id} hurts at {hurt.At} of {hit}");
             }

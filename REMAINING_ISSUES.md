@@ -15,7 +15,7 @@
 | Geodata | Không có. Tầm nhìn luôn thông, NPC đi đường thẳng | Quái và lính có thể đánh hoặc đi xuyên tường |
 | Boss của các đợt trước (Core, Queen Ant, Orfen, Etis) | Vẫn nằm trong phiên riêng | Mỗi người chơi gặp một bản thể riêng, không chung sát thương |
 | Quái thường và quái do quest gọi ra | Vẫn nằm trong phiên riêng | Người khác không thấy. Quái không tự đánh khi chỉ có pet tới gần. Buff từ thế giới chung chưa đổi sát thương nhận từ nhóm quái này |
-| Tiếp cận mục tiêu | Nhân vật tự chạy tới khi đánh thường hoặc nhặt đồ. Dùng kỹ năng ngoài tầm vẫn bị từ chối | Phải tới gần trước khi dùng kỹ năng |
+| Tiếp cận mục tiêu | Nhân vật tự chạy tới khi đánh, dùng kỹ năng hoặc nhặt đồ, theo đường thẳng và xa nhất 2500. Chưa áp dụng khi nói chuyện với NPC và kỹ năng ném xuống đất | Có thể chạy xuyên vật cản |
 | Vũ khí | Nhân vật luôn được coi là có vũ khí khởi đầu | Điều kiện theo vũ khí đang cầm chưa chính xác |
 | Chiếm pháo đài bằng cờ | Chưa có. Trận kết thúc sau 60 phút | Pháo đài không đổi chủ qua trận đánh. Công thành lâu đài thì có đổi chủ |
 | Hiệu ứng kỹ năng | 64 tên hiệu ứng của kỹ năng người chơi học được chưa có mã | Phần tác dụng đó của kỹ năng không xảy ra |

@@ -18,7 +18,7 @@ def talk(s,seconds,seen,npcs):
         if body[0]==12:
             _,oid,kind,hostile,x,y,z=struct.unpack_from('<B6i',body)
             npcs[oid]=(hostile,x,y,z)
-        elif body[0]==8:npcs.pop(word(body,1),None)
+        elif body[0] in (0,8):npcs.pop(word(body,1),None)
 
 def enter(s,slot):
     send(s,b'\x12'+ints(slot)+bytes(14));recv(s,115);recv(s,11);send(s,b'\x11'+bytes(104))
