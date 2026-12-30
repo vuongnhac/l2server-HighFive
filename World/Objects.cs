@@ -147,6 +147,8 @@ internal abstract class Creature:WorldObject
     internal long CastEnds,AttackEnds,ParalyzedUntil;
     internal Skill? Casting;
     internal ScheduledFuture? CastTask;
+    /// <summary>Whether the skill being cast has left the caster's hands.</summary>
+    internal bool Launched;
     /// <summary>Lets go of everything a channelled skill holds.</summary>
     internal Action? Unchannel;
     /// <summary>Who channels which force into this creature.</summary>

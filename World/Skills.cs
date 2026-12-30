@@ -580,13 +580,22 @@ internal static class SkillEffects
 }
 internal static class SkillCaster
 {
-    public static bool checkUseConditions(Creature who,Skill? skill)
+    public static bool checkUseConditions(Creature who,Skill? skill)=>Obstacle(who,skill)==null;
+    /// <summary>Why this skill cannot be used right now, null when nothing stands in the way.</summary>
+    static string? Obstacle(Creature who,Skill? skill)
     {
-        if(skill==null||skill.isPassive()||who.isDead()||who.isCastingNow()||who.isAllSkillsDisabled()||who.isSkillDisabled(skill))return false;
-        if(who.getCurrentMp()<skill.getMpConsume()||skill.getHpConsume()>0&&who.getCurrentHp()<=skill.getHpConsume())return false;
-        if(skill.isMagic()?who.isMuted():who.isPhysicalMuted())return false;
-        return !who.isAfraid();
+        if(skill==null)return "no such skill";
+        if(skill.isPassive())return "passive skill";
+        if(who.isDead())return "dead";
+        if(who.isCastingNow())return "already casting";
+        if(who.isAllSkillsDisabled())return "all skills disabled";
+        if(who.isSkillDisabled(skill))return "reuse, "+who.getSkillRemainingReuseTime(skill.getId())+" ms left";
+        if(who.getCurrentMp()<skill.getMpConsume())return "not enough MP";
+        if(skill.getHpConsume()>0&&who.getCurrentHp()<=skill.getHpConsume())return "not enough HP";
+        if(skill.isMagic()?who.isMuted():who.isPhysicalMuted())return "muted";
+        return who.isAfraid()?"afraid":null;
     }
+    static bool No(Creature who,string why){SkillLog.Note(who.ObjectId,"REFUSED "+why);return false;}
     /// <summary>Whether a player may aim this skill at the current target. Force is the held Ctrl key.</summary>
     internal static bool CanReach(Player who,Skill skill,bool force)
     {
@@ -612,6 +621,18 @@ internal static class SkillCaster
         foreach(var t in hits)SkillEffects.Apply(skill,who,t,0);
         GameWorld.Current.Events.SkillSeen(who,skill,[..hits]);
     }
+    /// <summary>
+    /// When a skill is launched and when it works, in milliseconds from the start (Java calcSkillTiming). Java launches
+    /// 400 ms before the cast bar is full "for client animation reasons" and says the client cannot play less than 550 or 500 ms.
+    /// </summary>
+    internal static (int Launch,int Hit) Timing(Skill skill,double pAtkSpd,double mAtkSpd)
+    {
+        int hit=skill.getHitTime(),whole=hit+skill.getCoolTime();
+        if(!skill.isStatic()&&!skill.Channelled)hit=(int)(skill.isMagic()?hit/Math.Max(1,mAtkSpd)*333:hit/Math.Max(1,pAtkSpd)*300);
+        if(skill.isMagic()&&whole>550)hit=Math.Max(hit,550);
+        else if(!skill.isStatic()&&whole>=500)hit=Math.Max(hit,500);
+        return (Math.Max(0,hit-400),hit);
+    }
     static int Duration(Creature who,Skill skill,int ms)
     {
         if(skill.isStatic()||skill.Channelled||ms==0)return ms;
@@ -621,10 +642,11 @@ internal static class SkillCaster
     /// <returns>Whether the cast began or the caster is on its way to begin it.</returns>
     internal static bool Cast(Creature who,Skill? skill)
     {
-        if(skill==null||!checkUseConditions(who,skill)||!Vessels.Permits(who,skill)||who.asPlayer() is {} noble&&!OlympiadRules.Allows(noble,skill))return false;
+        if(skill==null||Obstacle(who,skill) is not null)return No(who,Obstacle(who,skill)!);
+        if(!Vessels.Permits(who,skill)||who.asPlayer() is {} noble&&!OlympiadRules.Allows(noble,skill))return No(who,"not allowed on a vessel or in the Olympiad");
         var target=Resolve(who,skill);
-        if(target==null)return false;
-        if(target.InstanceId!=who.InstanceId||target.isDead()&&!skill.Has("Resurrection","ConsumeBody","Harvesting"))return false;
+        if(target==null)return No(who,"no target");
+        if(target.InstanceId!=who.InstanceId||target.isDead()&&!skill.Has("Resurrection","ConsumeBody","Harvesting"))return No(who,"target dead or in another instance");
         // Attack skills and heals are both launched by scripts at any distance the Java cast range permits; approach first.
         int range=skill.getCastRange();
         if(target!=who&&range>0&&who.calculateDistance2D(target)>range+who.getCollisionRadius()+target.getCollisionRadius()&&who is Npc hunter)
@@ -644,24 +666,25 @@ internal static class SkillCaster
             }
             return true;
         }
-        if(who is Player leader&&(!Siege.Allows(leader,skill,target)||!PetCalls.Allowed(leader,skill)))return false;
+        if(who is Player leader&&(!Siege.Allows(leader,skill,target)||!PetCalls.Allowed(leader,skill)))return No(who,"siege or pet rule");
         if(who is Player payer&&skill.getItemConsumeId()>0&&skill.getItemConsumeCount()>0
             &&!payer.destroyItemByItemId(ItemProcessType.FEE,skill.getItemConsumeId(),skill.getItemConsumeCount(),payer,false))
         {
-            payer.sendPacket(SystemMessageId.THERE_ARE_NOT_ENOUGH_NECESSARY_ITEMS_TO_USE_THE_SKILL);return false;
+            payer.sendPacket(SystemMessageId.THERE_ARE_NOT_ENOUGH_NECESSARY_ITEMS_TO_USE_THE_SKILL);return No(who,"missing item "+skill.getItemConsumeId());
         }
-        int hit=Duration(who,skill,skill.getHitTime()),cool=Duration(who,skill,skill.getCoolTime());
+        var (launch,hit)=Timing(skill,who.getPAtkSpd(),who.getMAtkSpd());int cool=Duration(who,skill,skill.getCoolTime());
         who.Halt();
         if(target!=who)who.Heading=who.calculateHeadingTo(target);
-        who.Casting=skill;who.CastEnds=GameWorld.Now+Math.Max(1,hit+cool);
+        who.Casting=skill;who.Launched=false;who.CastEnds=GameWorld.Now+Math.Max(1,hit+cool);
         if(skill.getReuseDelay()>10)who.disableSkill(skill,skill.getReuseDelay());
         who.setCurrentMp(who.getCurrentMp()-skill.getMpConsume());
         if(skill.getHpConsume()>0)who.setCurrentHp(who.getCurrentHp()-skill.getHpConsume());
         GameWorld.Current.Creatures.Raise(EventType.ON_CREATURE_SKILL_USE,who,new OnCreatureSkillUse(who,skill,target));
-        if(who.Casting!=skill)return false;
+        if(who.Casting!=skill)return No(who,"stopped by a script");
         who.broadcastPacket(new MagicSkillUse(who,target,skill.getId(),skill.getLevel(),hit,skill.getReuseDelay(),skill.Target=="GROUND"?(who as Player)?.Spot:null));
+        if(hit>0)(who as Player)?.sendPacket(new RawPacket(Packets.SetupGauge(who.ObjectId,0,hit,hit)));
         if(skill.Channelled)Channel(who,target,skill);
-        who.CastTask=ThreadPool.schedule(()=>Launch(who,target,skill,cool),Math.Max(1,hit));return true;
+        who.CastTask=ThreadPool.schedule(()=>Launch(who,target,skill,hit-launch,cool),Math.Max(1,launch));return true;
     }
     /// <summary>
     /// A channelled skill works in beats for as long as it is cast (SkillChannelizer). A force grows with the number of
@@ -704,14 +727,22 @@ internal static class SkillCaster
             }
         },skill.FirstBeat,skill.Beat);
     }
-    static void Launch(Creature who,Creature target,Skill skill,int cool)
+    /// <summary>The skill leaves the caster's hands: who will be hit is settled and shown, the effects follow.</summary>
+    static void Launch(Creature who,Creature target,Skill skill,int rest,int cool)
     {
         if(who.Casting!=skill||who.isDead()||!who.Present)return;
-        who.Unchannel?.Invoke();who.Unchannel=null;
+        who.Launched=true;
         var hits=Targets(who,target,skill);
         int reach=skill.getEffectRange();
         if(target!=who&&reach>0&&(target.InstanceId!=who.InstanceId||who.calculateDistance2D(target)>reach+100+who.getCollisionRadius()+target.getCollisionRadius()))hits.Clear();
         who.broadcastPacket(new MagicSkillLaunched(who,skill.getId(),skill.getLevel(),hits));
+        if(rest>0)who.CastTask=ThreadPool.schedule(()=>Finish(who,target,skill,hits,cool),rest);else Finish(who,target,skill,hits,cool);
+    }
+    static void Finish(Creature who,Creature target,Skill skill,List<Creature> hits,int cool)
+    {
+        if(who.Casting!=skill||who.isDead()||!who.Present)return;
+        who.Unchannel?.Invoke();who.Unchannel=null;
+        hits.RemoveAll(t=>!t.Present||t.InstanceId!=who.InstanceId);
         Shots.Empowered(who,skill,()=>{foreach(var t in hits)
         {
             SkillEffects.Apply(skill,who,t,0);

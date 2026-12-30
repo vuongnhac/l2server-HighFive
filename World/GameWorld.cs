@@ -148,18 +148,7 @@ internal sealed class GameWorld
     /// <summary>Moves the clock forward, running due tasks in time order.</summary>
     internal void Tick(long at)
     {
-        Current=this;
-        at=Math.Max(at,now);
-        while(tasks.TryPeek(out var next,out _)&&next.Due<=at)
-        {
-            tasks.Dequeue();
-            if(next.Cancelled)continue;
-            now=Math.Max(now,next.Due);
-            if(next.Every==0)next.Finished=true;
-            Guard(next.Run);
-            if(next.Every>0&&!next.Cancelled){next.Due=Math.Max(now,next.Due+next.Every);tasks.Enqueue(next,(next.Due,next.Order));}
-        }
-        now=at;
+        at=Due(at);
         foreach(var p in players.Values.ToArray())
         {
             if(p.Checked==(p.X,p.Y,p.Z))continue;
@@ -189,6 +178,22 @@ internal sealed class GameWorld
             }
         }
         if(SaveRequested){SaveRequested=false;Realm?.SaveWorld();}
+    }
+    /// <summary>Only runs the tasks that are due, which costs little and may be done between two ticks.</summary>
+    internal long Due(long at)
+    {
+        Current=this;
+        at=Math.Max(at,now);
+        while(tasks.TryPeek(out var next,out _)&&next.Due<=at)
+        {
+            tasks.Dequeue();
+            if(next.Cancelled)continue;
+            now=Math.Max(now,next.Due);
+            if(next.Every==0)next.Finished=true;
+            Guard(next.Run);
+            if(next.Every>0&&!next.Cancelled){next.Due=Math.Max(now,next.Due+next.Every);tasks.Enqueue(next,(next.Due,next.Order));}
+        }
+        return now=at;
     }
     readonly HashSet<Npc> restless=[];
     /// <summary>NPCs that need work this tick: near a player, moving, fighting or affected by something.</summary>

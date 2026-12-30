@@ -22,6 +22,7 @@ internal sealed partial class Adventure:W.IWorldSession
     int lastLevel;
     string knownSkills="";
     byte[] lastLook=[];
+    long steppedAt;double stepped;
     internal W.Player? Avatar=>avatar;
 
     internal void JoinWorld(W.GameWorld world,Hero h)
@@ -53,6 +54,7 @@ internal sealed partial class Adventure:W.IWorldSession
     /// <summary>Others see the step the client has just taken.</summary>
     public void Stepped(Hero from,int x,int y,int z)
     {
+        steppedAt=Environment.TickCount64;stepped=double.Hypot((double)x-from.X,(double)y-from.Y);
         if(avatar==null)return;
         avatar.Heading=W.LocationUtil.calculateHeadingFrom(from.X,from.Y,x,y);
         shared!.Broadcast(avatar,Packet(47,from.Id,x,y,z,from.X,from.Y,from.Z));
@@ -335,18 +337,30 @@ internal sealed partial class Adventure:W.IWorldSession
         if(avatar==null)return false;
         long start=r.BaseStream.Position;
         bool Leave(){r.BaseStream.Position=start;return false;}
-        bool Refuse(){player.Post([31]);return true;}
+        bool Refuse(string why=""){if(why!="")SkillLog.Note(h.Id,"REFUSED "+why);player.Post([31]);return true;}
+        if(op==ClientPackets.REQUEST_MAGIC_SKILL_USE&&SkillLog.On)
+        {
+            int asked=r.BaseStream.Length-start>=4?r.ReadInt32():0;Leave();
+            SkillLog.Asked(h.Id,asked,$"level={avatar.getKnownSkill(asked)?.Rank??0} target={(avatar.Target??AsPrey(target))?.ObjectId??0} mp={mp} fighting={attacking} pAtkSpd={avatar.getPAtkSpd()} mAtkSpd={avatar.getMAtkSpd()} at={h.X},{h.Y},{h.Z} lastStep={(steppedAt==0?"none":Environment.TickCount64-steppedAt+" ms ago, "+(int)stepped+" units")}");
+        }
         if(Dead&&avatar.InOlympiad&&op==ClientPackets.REQUEST_RESTART_POINT)return Refuse();
         if(avatar.Watching!=null&&op is ClientPackets.ACTION or ClientPackets.ATTACK or ClientPackets.ATTACK_REQUEST or ClientPackets.USE_ITEM or ClientPackets.REQUEST_MAGIC_SKILL_USE or ClientPackets.REQUEST_ACTION_USE or ClientPackets.REQUEST_DROP_ITEM or ClientPackets.TRADE_REQUEST)
         {avatar.sendPacket(SystemMessageId.OBSERVERS_CANNOT_PARTICIPATE);return Refuse();}
         if(op==ClientPackets.REQUEST_RESTART_POINT&&Dead)return Return(r.BaseStream.Length-start>=4?r.ReadInt32():0)||Leave();
-        if(Dead&&!W.Requests.ForTheDead(op))return false;
+        if(Dead&&!W.Requests.ForTheDead(op)){if(op==ClientPackets.REQUEST_MAGIC_SKILL_USE)SkillLog.Note(h.Id,"REFUSED dead");return false;}
         switch(op)
         {
             case ClientPackets.ATTACK_REQUEST when avatar.Vessel!=null:avatar.sendPacket(SystemMessageId.THIS_IS_NOT_ALLOWED_WHILE_RIDING_A_FERRY_OR_BOAT);return Refuse();
             case ClientPackets.ACTION or ClientPackets.ATTACK or ClientPackets.ATTACK_REQUEST:
                 int id=r.ReadInt32();
                 var thing=W.World.findObject(id);
+                if(thing==avatar&&op==ClientPackets.ACTION)
+                {
+                    // Picking oneself is how a player aims a skill that needs a target at the own character.
+                    if(avatar.Target==avatar)return Refuse();
+                    Stop();target=null;avatar.Target=avatar;
+                    avatar.Post(Packet(185,id,(short)0,0));avatar.Post(Health(id,hp,TopHp));shared!.Broadcast(avatar,Packet(35,h.Id,id,h.X,h.Y,h.Z,0));return true;
+                }
                 if(thing==null||thing==avatar||!avatar.Visible.ContainsKey(thing))return id>=SharedIds?Refuse():Leave();
                 if(thing is W.Summon own&&own==avatar.Beast&&avatar.Target==own){avatar.Post(Packet((int)ServerPackets.PET_STATUS_SHOW,own.Type));return Refuse();}
                 if(thing is W.DroppedItem loot)
@@ -371,23 +385,29 @@ internal sealed partial class Adventure:W.IWorldSession
                 return Refuse();
             case ClientPackets.REQUEST_TARGET_CANCELD:
                 avatar.Target=null;
-                if(r.BaseStream.Length-start>=2&&r.ReadInt16()==0&&avatar.isCastingNow())avatar.abortCast();
+                // A skill can be broken off until it is launched.
+                if(r.BaseStream.Length-start>=2&&r.ReadInt16()==0)
+                {
+                    if(ownCast is {Launched:false})StopOwnSkill(h).GetAwaiter().GetResult();
+                    else if(avatar.isCastingNow()&&!avatar.Launched)avatar.abortCast();
+                }
                 return Leave();
-            case ClientPackets.REQUEST_MAGIC_SKILL_USE when avatar.Sitting||avatar.Stall!=null:avatar.sendPacket(SystemMessageId.YOU_CANNOT_MOVE_WHILE_SITTING);return Refuse();
+            case ClientPackets.REQUEST_MAGIC_SKILL_USE when avatar.Sitting||avatar.Stall!=null:avatar.sendPacket(SystemMessageId.YOU_CANNOT_MOVE_WHILE_SITTING);return Refuse("sitting or keeping a store");
             case ClientPackets.REQUEST_MAGIC_SKILL_USE:
                 int spell=r.ReadInt32();bool force=r.BaseStream.Length-r.BaseStream.Position>=4&&r.ReadInt32()!=0;
                 if(avatar.Target==null&&spell is 3 or 254 or 1177 or 1216 or 844 or 845 or 847)return Leave();
                 var skill=avatar.getKnownSkill(spell)??(spell==254&&CanSpoil(h)?W.SkillData.getInstance().getSkill(254,1):null);
                 if(skill==null)return Leave();
-                if(skill.isPassive()||now<cast||player.isAffectedBySkill(6148))return Refuse();
+                if(skill.isPassive()||now<cast||player.isAffectedBySkill(6148))return Refuse(now<cast?$"own skill still busy for {cast-now} ms":"passive skill or sealed");
+                SkillLog.Note(h.Id,"FLOW shared world");
                 if(skill.isToggle()&&avatar.isAffectedBySkill(spell)){avatar.getEffectList().stopSkillEffects(spell);return true;}
-                if(spell==3&&player.getActiveWeaponInstance()?.getItemType() is not (WeaponType.SWORD or WeaponType.BLUNT))return Refuse();
+                if(spell==3&&player.getActiveWeaponInstance()?.getItemType() is not (WeaponType.SWORD or WeaponType.BLUNT))return Refuse("needs a sword or blunt weapon");
                 // Skills reach the monsters of the character's own field through their view in the shared world.
                 bool field=avatar.Target==null&&AsPrey(target) is {};if(field)avatar.Target=AsPrey(target);
                 try{
-                if(!W.SkillCaster.CanReach(avatar,skill,force)){avatar.sendPacket(SystemMessageId.THAT_IS_AN_INCORRECT_TARGET);return Refuse();}
+                if(!W.SkillCaster.CanReach(avatar,skill,force)){avatar.sendPacket(SystemMessageId.THAT_IS_AN_INCORRECT_TARGET);return Refuse("incorrect target");}
                 if(!skill.TargetsSelf&&skill.getCastRange()>0&&avatar.Target is W.Creature aim&&avatar.calculateDistance2D(aim)>skill.getCastRange()+avatar.getCollisionRadius()+aim.getCollisionRadius())
-                {avatar.sendPacket(SystemMessageId.YOUR_TARGET_IS_OUT_OF_RANGE);return Refuse();}
+                {avatar.sendPacket(SystemMessageId.YOUR_TARGET_IS_OUT_OF_RANGE);return Refuse("target out of range");}
                 if(!W.SkillCaster.Cast(avatar,skill))return Refuse();
                 avatar.FightUntil=skill.isBad()?W.GameWorld.Now+15000:avatar.FightUntil;return true;
                 }finally{if(field)avatar.Target=null;}

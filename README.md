@@ -2,7 +2,14 @@
 
 Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng client thử nghiệm riêng hoặc chạy kiểm thử không cần đồ họa. Các đợt trước kiểm tra trên Linux, đợt cuối kiểm tra trên Windows 11. Chưa thử với client High Five chính thức.
 
-## Đợt hoàn tất gói tin (mới nhất)
+## Animation kỹ năng (đang chờ xác nhận trên client thật)
+
+Kỹ năng nay đi qua các pha như SkillCaster của Java: gói 72 và thanh niệm 107, gói 84 trước khi thanh niệm đầy 400 ms, tác dụng khi thanh đầy. Bộ world-test có 225 bài.
+
+- Ghi log: đặt biến môi trường HF_SKILL_LOG=1 rồi chạy máy chủ, log nằm ở skill-log.txt trong thư mục đang đứng. Giá trị khác 1 được hiểu là đường dẫn tệp. Mặc định tắt.
+- Đo qua TCP trong thư mục tạm: `python skill_timing.py` (cần pycryptodome).
+
+## Đợt hoàn tất gói tin
 
 Cả 271/271 gói tin từ client mà Java có xử lý nay đều có nơi nhận: 157 gói thường và 114 gói mở rộng. Trước đợt này là 187. Một số gói chỉ được đọc rồi bỏ qua, phần lớn vì Java cũng vậy. Con số này không đo mức giống Java.
 

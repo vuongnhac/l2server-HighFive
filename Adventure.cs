@@ -104,14 +104,29 @@ internal sealed partial class Adventure
         Packet(51,from,to,damage,(byte)(crit?32:0),x,y,z,(short)0,tx,ty,tz);
     static int Damage(double attack,double defense,bool crit)=>
         Math.Max(1,(int)(76*attack/Math.Max(1,defense)*(crit?2:1)*(.9+Random.Shared.NextDouble()*.2)));
-    async Task Update(Hero h,int oldLevel)
+    readonly byte[]?[] told=new byte[]?[2];
+    byte[]? toldSelf;
+    async Task ShowSelf(Hero h,bool always=true)
+    {
+        var info=Info(h,hp,mp,slowUntil!=0,Side,avatar);
+        if(!always&&toldSelf is {} last&&last.AsSpan().SequenceEqual(info))return;
+        toldSelf=info;await send(info);
+    }
+    /// <summary>Tells the client the state of its character. A mere look after a script's timer leaves out what the client has already.</summary>
+    async Task Update(Hero h,int oldLevel,bool changed=true)
     {
         if(oldLevel<h.Level||lastLevel<h.Level){Heal(h);if(TutorialEnabled)tutorial.LevelChanged(player,h.Level);}
         if(!Dead)hp=Math.Min(TopHp,hp+player.Healing);
         player.Healing=0;
         Announce(h);
         save();
-        await send(Info(h,hp,mp,slowUntil!=0,Side,avatar));await send(Items(h));await send(Journal(h));await SendQuestItems(h);
+        await ShowSelf(h,changed);
+        foreach(var (slot,packet) in new[]{Items(h),Journal(h)}.Select((p,i)=>(i,p)))
+        {
+            if(!changed&&told[slot] is {} last&&last.AsSpan().SequenceEqual(packet))continue;
+            told[slot]=packet;await send(packet);
+        }
+        await SendQuestItems(h);
         foreach(string sound in player.Sounds)
             await send(Packet(158,0,sound.ToLowerInvariant().Replace("itemsound_","ItemSound."),new int[6]));
         foreach(var action in player.Actions)await send(Packet(39,action.ObjectId,action.ActionId));
@@ -218,7 +233,7 @@ internal sealed partial class Adventure
         scene.TickDoors(now);
         scene.TickHerbs(player);
         scene.Estates.ExpireClans(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        await FinishOutpostCast(h,now);
+        await FinishOutpostCast(h,now);await AdvanceOwnSkill(h,now);
         if(bottleTarget is {} chimera&&now>=bottleDue)
         {
             bottleTarget=null;
@@ -260,9 +275,9 @@ internal sealed partial class Adventure
         foreach(var n in scene.Units.Values.Where(n=>n.Rival!=null).ToArray())await Duel(n,now);
         PushStands();
         await FlushScene();
-        if(fired||player.Dirty){player.Dirty=false;await Update(h,previous);}
+        if(fired||player.Dirty){bool changed=player.Dirty;player.Dirty=false;await Update(h,previous,changed);}
         if(!Dead&&attacking&&target==null)Swing();
-        if(!Dead && attacking && target is {Hp:>0} t && now>=swing)
+        if(!Dead && attacking && target is {Hp:>0} t && now>=swing && !CastingNow)
         {
             if(avatar!=null&&(avatar.Sitting||avatar.Stall!=null)){Stop();await send(Packet(38,h.Id));}
             else if(t.Distance(h)<=Range+t.T.Radius)
@@ -273,7 +288,7 @@ internal sealed partial class Adventure
             else {Stop();await send(Packet(38,h.Id));}
         }
         TickPreys(now);
-        if(slowUntil!=0&&now>=slowUntil){slowUntil=0;await send(Info(h,hp,mp,slowUntil!=0,Side,avatar));}
+        if(slowUntil!=0&&now>=slowUntil){slowUntil=0;await ShowSelf(h);}
         foreach(var m in nearby.Values.ToArray())
         {
             if(m.Hp<=0)
@@ -427,7 +442,7 @@ internal sealed partial class Adventure
         }
         if(op==ClientPackets.REQUEST_RESTART_POINT&&Dead)
         {
-            Heal(h);await send(Packet(1,h.Id));await send(Info(h,hp,mp,slowUntil!=0,Side,avatar));return true;
+            Heal(h);await send(Packet(1,h.Id));await ShowSelf(h);return true;
         }
         if(Dead&&op!=ClientPackets.REQUEST_RESTART){await send([31]);return true;}
         switch(op)
@@ -527,46 +542,9 @@ internal sealed partial class Adventure
                 attacking=true;await send(Packet(37,h.Id));await Tick(h,now);break;
             case ClientPackets.REQUEST_MAGIC_SKILL_USE:
                 if(player.isAffectedBySkill(6148)){await send([31]);return true;}
-                int id=r.ReadInt32();
+                int id=r.ReadInt32();SkillLog.Note(h.Id,"FLOW session");
                 if(id is 844 or 845 or 847){await OutpostCast(h,id,now);break;}
-                if(id==3)
-                {
-                    if(!player.P.PowerStrike||now<cast||mp<9||target==null||!target.T.Hostile||target.Hp<=0||
-                        target.Distance(h)>40+target.T.Radius||Math.Abs(h.Z-target.Z)>180||
-                        player.getActiveWeaponInstance()?.getItemType() is not (WeaponType.SWORD or WeaponType.BLUNT))
-                    {await send([31]);break;}
-                    cast=now+3000;swing=now+1800;mp-=9;
-                    await send(Packet(72,h.Id,target.Id,3,1,1080,3000,h.X,h.Y,h.Z,0,target.X,target.Y,target.Z));
-                    await send(Packet(84,h.Id,3,1,1,target.Id));
-                    SkillSeen(target,3,1);
-                    await Strike(h,target,now,false,true);
-                    await send(Packet(24,h.Id,1,11,mp));
-                    break;
-                }
-                if(id==254)
-                {
-                    if(now<cast||mp<10||target==null||!target.T.Hostile||target.Hp<=0||target.Spoiler!=0||
-                        target.Distance(h)>100||Math.Abs(h.Z-target.Z)>180||
-                        !CanSpoil(h))
-                    {await send([31]);break;}
-                    target.Spoiler=h.Id;mp-=10;cast=now+3000;
-                    await send(Packet(72,h.Id,target.Id,id,1,500,3000,h.X,h.Y,h.Z,0,target.X,target.Y,target.Z));
-                    await send(Packet(84,h.Id,id,1,1,target.Id));
-                    await send(Packet(24,h.Id,1,11,mp));
-                    SkillSeen(target,id,1);
-                    break;
-                }
-                if(now<cast||mp<5||!stats.Skills.Any(s=>s.Id==id)||id is not (1177 or 1216)||
-                    (id==1177&&(target==null||!target.T.Hostile||target.Hp==0||target.Distance(h)>600||Math.Abs(h.Z-target.Z)>200)))
-                {await send([31]);break;}
-                cast=now+1500;mp-=5;
-                var victim=id==1177?target:null;
-                await send(Packet(72,h.Id,victim?.Id??h.Id,id,1,500,1500,h.X,h.Y,h.Z,0,victim?.X??h.X,victim?.Y??h.Y,victim?.Z??h.Z));
-                await send(Packet(84,h.Id,id,1,1,victim?.Id??h.Id));
-                SkillSeen(victim,id,1);
-                if(victim!=null)await Strike(h,victim,now,true);
-                else hp=Math.Min(hp+25,TopHp);
-                await send(Packet(24,h.Id,2,9,hp,11,mp));break;
+                await BeginOwnSkill(h,id,now);break;
             default:return false;
         }
         return true;
