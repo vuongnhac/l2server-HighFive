@@ -11,7 +11,7 @@ using W=HighFiveWorld;
 /// </summary>
 internal sealed partial class Adventure:W.IWorldSession
 {
-    const int SharedIds=0x60000000,PickUpRange=200;
+    const int SharedIds=0x60000000,PickUpRange=60;
     W.GameWorld? shared;
     W.Player? avatar;
     /// <summary>Static spawns the shared world already shows, so the session leaves them out.</summary>
@@ -324,6 +324,12 @@ internal sealed partial class Adventure:W.IWorldSession
     /// <summary>How far away the weapon in hand still hits.</summary>
     double Range=>Math.Max(115,75+W.Shots.Reach(player.P));
     bool InReach(W.Creature c)=>avatar!.calculateDistance2D(c)<=Range+c.getCollisionRadius()&&Math.Abs(avatar.Z-c.Z)<=180;
+    void Collect(Hero h,W.DroppedItem loot)
+    {
+        long gold=h.Progress.Bag.GetValueOrDefault(57);
+        loot.PickUp(avatar!);
+        if(h.Level<6&&h.Progress.Bag.GetValueOrDefault(57)>gold)tutorial.Notify(player,2097152);
+    }
     void Swing()
     {
         if(avatar?.Target is not W.Creature t||t.isDead()||!t.Present||t.InstanceId!=avatar.InstanceId||!Hostile(t)||!InReach(t)){Stop();player.Outbox.Enqueue(Packet(38,self.Id));return;}
@@ -365,8 +371,8 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(thing is W.Summon own&&own==avatar.Beast&&avatar.Target==own){avatar.Post(Packet((int)ServerPackets.PET_STATUS_SHOW,own.Type));return Refuse();}
                 if(thing is W.DroppedItem loot)
                 {
-                    if(avatar.calculateDistance3D(loot)<=PickUpRange)loot.PickUp(avatar);
-                    return Refuse();
+                    if(avatar.calculateDistance3D(loot)<=PickUpRange){Collect(h,loot);return Refuse();}
+                    return Pursue(h,new(id,Place(loot),PickUpRange-10,20,(at,_)=>{Collect(at,loot);return Task.CompletedTask;}),now)||Refuse();
                 }
                 if(thing is not W.Creature on||on is W.Npc {T.Targetable:false})return Refuse();
                 bool again=avatar.Target==on,enemy=Hostile(on);
@@ -377,7 +383,10 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(!again&&op==ClientPackets.ACTION)return true;
                 if(enemy)
                 {
-                    if(on.isDead()||!InReach(on)||avatar.Sitting||avatar.Stall!=null||avatar.isAttackingDisabled())return Refuse();
+                    if(on.isDead()||avatar.Sitting||avatar.Stall!=null||avatar.isAttackingDisabled())return Refuse();
+                    if(avatar.calculateDistance2D(on)>Arm(on.getCollisionRadius()))return Pursue(h,new(id,Place(on),Arm(on.getCollisionRadius())-5,W.Shots.Reach(player.P),Repeat(ClientPackets.ATTACK,id)),now)||Refuse();
+                    if(!InReach(on))return Refuse();
+                    Halt(h);
                     attacking=true;var fight=Packet(37,h.Id);player.Outbox.Enqueue(fight);shared!.Broadcast(avatar,fight);Swing();return true;
                 }
                 if(on is W.Player {Stall:not null} keeper)return W.Stores.Visit(avatar,keeper)||Refuse();
@@ -407,7 +416,14 @@ internal sealed partial class Adventure:W.IWorldSession
                 try{
                 if(!W.SkillCaster.CanReach(avatar,skill,force)){avatar.sendPacket(SystemMessageId.THAT_IS_AN_INCORRECT_TARGET);return Refuse("incorrect target");}
                 if(!skill.TargetsSelf&&skill.getCastRange()>0&&avatar.Target is W.Creature aim&&avatar.calculateDistance2D(aim)>skill.getCastRange()+avatar.getCollisionRadius()+aim.getCollisionRadius())
-                {avatar.sendPacket(SystemMessageId.YOUR_TARGET_IS_OUT_OF_RANGE);return Refuse("target out of range");}
+                {
+                    if(!W.SkillCaster.checkUseConditions(avatar,skill))return Refuse("cannot be used now");
+                    double reach=skill.getCastRange()+avatar.getCollisionRadius()+aim.getCollisionRadius();
+                    var place=field&&target is {} prey?Place(prey):Place(aim);
+                    if(Pursue(h,new(aim.ObjectId,place,reach-5,skill.getCastRange(),Repeat(op,spell,force?1:0)),now)){SkillLog.Note(h.Id,"RUNS to the target");return true;}
+                    avatar.sendPacket(SystemMessageId.YOUR_TARGET_IS_OUT_OF_RANGE);return Refuse("target out of range");
+                }
+                Halt(h);
                 if(!W.SkillCaster.Cast(avatar,skill))return Refuse();
                 avatar.FightUntil=skill.isBad()?W.GameWorld.Now+15000:avatar.FightUntil;return true;
                 }finally{if(field)avatar.Target=null;}

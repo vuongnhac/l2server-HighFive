@@ -1,0 +1,106 @@
+using HighFiveQuests;
+using static Wire;
+using W=HighFiveWorld;
+
+/// <summary>
+/// Where the character really is while the client shows it walking, and what it wants to do once it is close enough. The
+/// server has it at the point the client shows, so that nobody strikes or is struck across the way still to go.
+/// </summary>
+internal sealed partial class Adventure
+{
+    /// <summary>Steps end at once. Only for test clients that cross half a continent.</summary>
+    internal static bool Instant;
+    sealed class Way(double x,double y,double z,Location to,long since)
+    {
+        internal double X=x,Y=y,Z=z;internal readonly Location To=to;internal long At=since;
+        internal (int,int,int) Last=((int)x,(int)y,(int)z);
+    }
+    /// <param name="Where">Place of the goal, null once it is gone.</param>
+    /// <param name="Reach">How close is close enough.</param>
+    /// <param name="Near">The distance the client is told to keep.</param>
+    sealed record Pursuit(int Id,Func<Location?> Where,double Reach,int Near,Func<Hero,long,Task> Act){internal Location? Seen;internal long Again;}
+    Way? way;
+    Pursuit? pursuit;
+    long nextLook;
+    sealed record Blow(Mob On,int Damage,long Due,int Weapon);
+    Blow? blow;
+    readonly Dictionary<int,long> corpses=[];
+
+    double Pace
+    {
+        get
+        {
+            if(avatar?.isInsideZone(W.ZoneId.WATER)==true)return 50;
+            return (avatar?.getMoveSpeed()??Sheet.Total("runSpd"))*(slowUntil!=0?.7:1);
+        }
+    }
+    public void Walk(Hero h,int x,int y,int z,long now){way=new(h.X,h.Y,h.Z,new(x,y,z),now);nextLook=now+250;}
+    /// <summary>Goes on along the way. The new place, or null if the character has not moved.</summary>
+    public Location? Advance(Hero h,long now)
+    {
+        if(way is not {} w)return null;
+        // Moved by something else, a teleport for instance.
+        if(w.Last!=(h.X,h.Y,h.Z)){way=null;return null;}
+        if(Dead){way=null;return null;}
+        if(Rooted||Bound){Halt(h);return null;}
+        double dx=w.To.X-w.X,dy=w.To.Y-w.Y,left=double.Hypot(dx,dy),step=Pace*Math.Max(0,now-w.At)/1000;w.At=now;
+        if(left<=step+.5){way=null;return (h.X,h.Y,h.Z)==(w.To.X,w.To.Y,w.To.Z)?null:w.To;}
+        w.X+=dx*step/left;w.Y+=dy*step/left;w.Z+=(w.To.Z-w.Z)*step/left;
+        var at=((int)w.X,(int)w.Y,(int)w.Z);if(at==w.Last)return null;
+        w.Last=at;return new(at.Item1,at.Item2,at.Item3);
+    }
+    /// <summary>Whether it is time to look for what has come into view on the way.</summary>
+    public bool LookDue(long now){if(way!=null&&now<nextLook)return false;nextLook=now+250;return true;}
+    /// <summary>Stands still where it is, in the client as well.</summary>
+    void Halt(Hero h)
+    {
+        if(way==null)return;
+        way=null;var stand=Packet((int)ServerPackets.STOP_MOVE,h.Id,h.X,h.Y,h.Z,avatar?.Heading??0);
+        player.Outbox.Enqueue(stand);if(avatar!=null)shared!.Broadcast(avatar,stand);
+    }
+    static double Off(Hero h,Location at)=>double.Hypot((double)h.X-at.X,(double)h.Y-at.Y);
+    Func<Location?> Place(Mob m)=>()=>m.Hp>0&&nearby.GetValueOrDefault(m.Id)==m?new Location(m.X,m.Y,m.Z):null;
+    Func<Location?> Place(W.WorldObject o)=>()=>avatar!=null&&o.Present&&o.InstanceId==avatar.InstanceId&&(o as W.Creature)?.isDead()!=true?new Location(o.X,o.Y,o.Z):null;
+    /// <summary>How close the character goes to strike something of this size.</summary>
+    double Arm(double radius)=>W.Shots.Reach(player.P)+radius+20;
+    /// <summary>Runs to something out of reach and then acts on it. False if it cannot get there.</summary>
+    bool Pursue(Hero h,Pursuit p,long now)
+    {
+        Stop();
+        if(Rooted||Bound||p.Where() is not {} at||Off(h,at)>StepLimit||Math.Abs((long)at.Z-h.Z)>500||Pace<=0)return false;
+        pursuit=p;Run(h,p,at,now);return true;
+    }
+    void Run(Hero h,Pursuit p,Location at,long now)
+    {
+        double far=Off(h,at),keep=Math.Min(far,Math.Max(0,p.Reach-15));
+        p.Seen=at;p.Again=now+500;
+        if(avatar!=null)avatar.Heading=W.LocationUtil.calculateHeadingFrom(h.X,h.Y,at.X,at.Y);
+        var run=Packet((int)ServerPackets.MOVE_TO_PAWN,h.Id,p.Id,p.Near,h.X,h.Y,h.Z,at.X,at.Y,at.Z);
+        player.Outbox.Enqueue(run);if(avatar!=null)shared!.Broadcast(avatar,run);
+        Walk(h,at.X+(int)((h.X-at.X)*keep/Math.Max(1,far)),at.Y+(int)((h.Y-at.Y)*keep/Math.Max(1,far)),at.Z,now);
+    }
+    /// <summary>Looks whether the goal has come into reach, or has moved on.</summary>
+    async Task Chase(Hero h,long now)
+    {
+        if(pursuit is not {} p)return;
+        if(Dead||Rooted||Bound||p.Where() is not {} at||Off(h,at)>StepLimit){pursuit=null;Halt(h);return;}
+        if(Off(h,at)<=p.Reach){pursuit=null;Halt(h);Bind(h,now);await p.Act(h,now);return;}
+        if(now>=p.Again&&(way==null||Off(h with {X=p.Seen!.X,Y=p.Seen.Y},at)>40))Run(h,p,at,now);
+    }
+    /// <summary>The same request once more, now that the goal is in reach.</summary>
+    Func<Hero,long,Task> Repeat(ClientPackets op,int id,int force=0)=>(h,now)=>
+    {
+        var body=new MemoryStream();var w=new BinaryWriter(body);w.Write(id);w.Write(force);w.Write(new byte[9]);body.Position=0;
+        return Handle(h,op,new BinaryReader(body),now);
+    };
+    /// <summary>A blow hurts in the middle of the swing, as in Java.</summary>
+    async Task Land(Hero h,long now)
+    {
+        if(blow is not {} b||now<b.Due)return;
+        blow=null;if(Dead||b.On.Hp<=0||nearby.GetValueOrDefault(b.On.Id)!=b.On)return;
+        await Harm(h,b.On,now,b.Damage,null,false,0,b.Weapon);
+    }
+    async Task Bury(long now){foreach(var (id,due) in corpses.ToArray())if(now>=due){corpses.Remove(id);await send(Packet(8,id,0));}}
+    /// <summary>Shows a monster, whose corpse may still be lying there.</summary>
+    async Task Appear(Mob m){if(corpses.Remove(m.Id))await send(Packet(8,m.Id,0));await send(m.Info());}
+}

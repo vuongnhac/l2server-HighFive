@@ -13,7 +13,8 @@ internal sealed partial class Adventure
     sealed record OwnCast(int Skill,Mob? Aim,long Launch,long Hit){internal bool Launched;}
     OwnCast? ownCast;
     bool CastingNow=>ownCast!=null||avatar?.isCastingNow()==true;
-    string? OwnObstacle(Hero h,int id,long now)
+    static double OwnReach(int id,Mob m)=>id switch{PowerStrikeId=>40+m.T.Radius,SpoilId=>100,_=>600};
+    string? OwnObstacle(Hero h,int id,long now,bool anywhere=false)
     {
         if(id is not (PowerStrikeId or SpoilId or WindStrikeId or SelfHealId))return "skill not known";
         if(ownCast!=null||now<cast)return $"own skill still busy for {cast-now} ms";
@@ -24,12 +25,17 @@ internal sealed partial class Adventure
         if(id==SelfHealId)return null;
         if(target is not {Hp:>0} m||!m.T.Hostile)return "no living enemy picked";
         if(id==SpoilId&&m.Spoiler!=0)return "already spoiled";
-        double reach=id switch{PowerStrikeId=>40+m.T.Radius,SpoilId=>100,_=>600};
+        if(anywhere)return null;
+        double reach=OwnReach(id,m);
         return m.Distance(h)>reach||Math.Abs(h.Z-m.Z)>(id==WindStrikeId?200:180)?$"target out of range, {(int)m.Distance(h)} of {(int)reach}":null;
     }
     async Task BeginOwnSkill(Hero h,int id,long now)
     {
+        if(id!=SelfHealId&&target is {} far&&far.Distance(h)>OwnReach(id,far)&&OwnObstacle(h,id,now,true)==null
+            &&Pursue(h,new(far.Id,Place(far),OwnReach(id,far)-5,(int)Math.Max(10,OwnReach(id,far)-far.T.Radius),Repeat(ClientPackets.REQUEST_MAGIC_SKILL_USE,id)),now))
+        {SkillLog.Note(h.Id,"RUNS to the target");return;}
         if(OwnObstacle(h,id,now) is {} why){SkillLog.Note(h.Id,"REFUSED "+why);await send([31]);return;}
+        Halt(h);
         var aim=id==SelfHealId?null:target;
         var (launch,hit)=W.SkillCaster.Timing(W.SkillData.getInstance().getSkill(id,1)!,Sheet.Total("pAtkSpd"),Sheet.Total("mAtkSpd"));
         int reuse=id is PowerStrikeId or SpoilId?3000:1500;
@@ -44,8 +50,24 @@ internal sealed partial class Adventure
     /// <summary>Runs the phases of a cast that are due; the server calls it more often than <see cref="Tick"/>.</summary>
     public async Task Beat(Hero h,long now)
     {
+        await Chase(h,now);await Bury(now);
+        if(blow is {} b&&now>=b.Due){Bind(h,now);await Land(h,now);}
+        if(FightDue(h,now)){await Tick(h,now);return;}
         if(ownCast is not {} c||!Dead&&now<(c.Launched?c.Hit:c.Launch))return;
         Bind(h,now);await AdvanceOwnSkill(h,now);
+    }
+    /// <summary>Whether a blow or a step of a fight is due, so that it does not wait for the next full tick.</summary>
+    bool FightDue(Hero h,long now)
+    {
+        if(Dead)return false;
+        if(attacking&&!CastingNow)
+        {
+            if(target is {Hp:>0}&&now>=swing)return true;
+            if(target==null&&avatar is {} a&&!a.isAttackingNow()&&!a.isCastingNow()&&!a.isAttackingDisabled())return true;
+        }
+        foreach(var m in nearby.Values)
+            if(m.Aggro&&m.Hp>0&&now>=(m.Distance(h)>m.T.Range+45?m.Move:m.Next))return true;
+        return false;
     }
     async Task AdvanceOwnSkill(Hero h,long now)
     {

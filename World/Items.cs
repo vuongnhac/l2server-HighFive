@@ -168,7 +168,7 @@ internal sealed class ItemHandler
 /// <summary>An item lying in the shared world until someone takes it.</summary>
 internal sealed class DroppedItem:WorldObject
 {
-    const int PROTECTION=15000,RAID_PROTECTION=300000,LIFE=600000;
+    const int PROTECTION=15000,RAID_PROTECTION=300000,LIFE=600000,HERB_LIFE=60000;
     readonly int id,from;
     readonly long count,freeAt;
     readonly Player? owner;
@@ -178,12 +178,14 @@ internal sealed class DroppedItem:WorldObject
     bool announced;
     internal DroppedItem(WorldObject source,int id,long count,Player? owner,bool raid):this(source,id,count,owner,raid,new(source.X+Rnd.get(-50,50),source.Y+Rnd.get(-50,50),source.Z+20),null){}
     internal DroppedItem(Player source,ItemStack part,Location at):this(source,part.Id,part.Count,null,false,at,part){}
-    DroppedItem(WorldObject source,int id,long count,Player? owner,bool raid,Location at,ItemStack? part)
+    /// <summary>What a monster of somebody's own field leaves behind. It lies in the shared world, near the place of the kill.</summary>
+    internal DroppedItem(Player killer,int monster,Location at,int id,long count):this(killer,id,count,killer,false,new(at.getX()+Rnd.get(-50,50),at.getY()+Rnd.get(-50,50),at.getZ()+20),null,monster){}
+    DroppedItem(WorldObject source,int id,long count,Player? owner,bool raid,Location at,ItemStack? part,int dropper=0)
     {
-        ObjectId=GameWorld.Current.NextId();this.id=id;this.count=count;this.owner=owner;from=source.ObjectId;stack=part;
+        ObjectId=GameWorld.Current.NextId();this.id=id;this.count=count;this.owner=owner;from=dropper==0?source.ObjectId:dropper;stack=part;
         InstanceId=source.InstanceId;X=at.getX();Y=at.getY();Z=at.getZ();
         freeAt=GameWorld.Now+(raid?RAID_PROTECTION:PROTECTION);
-        decay=ThreadPool.schedule(()=>decayMe(),LIFE);
+        decay=ThreadPool.schedule(()=>decayMe(),part==null&&ItemData.getInstance().getTemplate(id)?.hasExImmediateEffect()==true?HERB_LIFE:LIFE);
         GameWorld.Current.Add(this);announced=true;
     }
     public override int getId()=>id;

@@ -4,7 +4,7 @@ Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng cl
 
 ## Animation kỹ năng (đang chờ xác nhận trên client thật)
 
-Kỹ năng nay đi qua các pha như SkillCaster của Java: gói 72 và thanh niệm 107, gói 84 trước khi thanh niệm đầy 400 ms, tác dụng khi thanh đầy. Bộ world-test có 225 bài.
+Kỹ năng nay đi qua các pha như SkillCaster của Java: gói 72 và thanh niệm 107, gói 84 trước khi thanh niệm đầy 400 ms, tác dụng khi thanh đầy. Đồ của quái rơi ra đất, herb có tác dụng khi nhặt và không vào túi. Bộ world-test có 227 bài.
 
 - Ghi log: đặt biến môi trường HF_SKILL_LOG=1 rồi chạy máy chủ, log nằm ở skill-log.txt trong thư mục đang đứng. Giá trị khác 1 được hiểu là đường dẫn tệp. Mặc định tắt.
 - Đo qua TCP trong thư mục tạm: `python skill_timing.py` (cần pycryptodome).

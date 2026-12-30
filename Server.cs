@@ -153,6 +153,11 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                 var w=world!;
                 // Shared scripts may have moved the character since its last turn.
                 Follow(w);
+                if(w.Advance(hero!,Environment.TickCount64) is {} at)
+                {
+                    hero=hero! with {X=at.X,Y=at.Y,Z=at.Z};
+                    if(w.LookDue(Environment.TickCount64))w.Refresh(hero).GetAwaiter().GetResult();
+                }
                 if(opcode.HasValue)
                 {
                     if(realm.Clans.Handle(w.Actor,opcode.Value,reader!,Environment.TickCount64))realm.SavePosition(name,hero!);
@@ -284,6 +289,7 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                         world.Face(x-hero.X,y-hero.Y);
                         var origin=hero;
                         await Send(Packet(47,hero.Id,x,y,z,hero.X,hero.Y,hero.Z));
+                        if(!Adventure.Instant){await Dispatch(w=>{w.Walk(hero,x,y,z,Environment.TickCount64);w.Stepped(origin,x,y,z);return Task.CompletedTask;});break;}
                         hero=hero with {X=x,Y=y,Z=z};await Dispatch(w=>{w.Stepped(origin,x,y,z);return w.Refresh(hero);});break;
                     case ClientPackets.VALIDATE_POSITION:
                     case ClientPackets.NET_PING:break;

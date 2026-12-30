@@ -155,7 +155,7 @@ internal sealed partial class Adventure
             else if(m.Id>=0x40000000&&nearby.TryAdd(m.Id,m))
             {
                 SpawnHooks(m);
-                await send(m.Info());
+                await Appear(m);
                 if(m.Aggro)await send(Packet(37,m.Id));
             }
         }

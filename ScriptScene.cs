@@ -121,10 +121,14 @@ internal sealed partial class Npc(int id,Mob? body=null)
     public double calculateDistance3D(Player player)=>LocationUtil.Distance(getLocation(),player.Position,true);
     public double calculateDistance3D(Location loc)=>LocationUtil.Distance(getLocation(),loc,true);
     public void scheduleDespawn(long delay)=>Context?.Schedule(null,"expire",delay,this,null,false);
-    public void dropItem(Player p,int item,long amount)=>p.P.Grant(item,amount);
+    public void dropItem(Player p,int item,long amount)
+    {
+        if(amount>0&&HighFiveWorld.GameWorld.Current?.Of(p) is {} on&&HighFiveWorld.ItemData.getInstance().getTemplate(item)!=null){var at=getLocation();_=new HighFiveWorld.DroppedItem(on,getObjectId(),new(at.X,at.Y,at.Z),item,amount);}
+        else p.P.Grant(item,amount);
+    }
     public const int INTERACTION_DISTANCE=150;
     public void broadcastPacket(MagicSkillUse msg)=>Context?.Out.Add(msg.Encode());
-    public void dropItem(Player p,ItemHolder item)=>p.P.Grant(item.Id,item.Count);
+    public void dropItem(Player p,ItemHolder item)=>dropItem(p,item.Id,item.Count);
     public void broadcastSay(ChatType channel,NpcStringId message,params string[] args)
     {
         var packet=new NpcSay(this,channel,message);

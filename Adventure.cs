@@ -56,7 +56,7 @@ internal sealed partial class Adventure
     {
         if(x!=0||y!=0){facingX=x;facingY=y;}
     }
-    public void Stop(){attacking=false;links.Clear();}
+    public void Stop(){attacking=false;pursuit=null;links.Clear();}
     public static byte[] Journal(Hero h)
     {
         var active=h.Progress.Stages.Where(x=>x.Value>0&&x.Key>0&&!Quest.All.Any(q=>q.Custom&&q.Id==x.Key)).ToList();
@@ -93,7 +93,7 @@ internal sealed partial class Adventure
             nearby[m.Id]=m;
             if(cooldown.Remove(m.Id,out long until)&&until>Environment.TickCount64)
             {m.Hp=0;m.Respawn=until;continue;}
-            SpawnHooks(m);await send(m.Info());
+            SpawnHooks(m);await Appear(m);
         }
         await FlushScene();
     }
@@ -150,9 +150,8 @@ internal sealed partial class Adventure
         bool mine=target==m;m.OwnHarm=m.CompanionHarm=0;
         if(mine){Stop();target=null;}
         await send(Packet(0,m.Id,new int[7]));
-        if(mine)await send(Packet(38,h.Id));await send(Packet(8,m.Id,0));
+        if(mine)await send(Packet(38,h.Id));
         var p=h.Progress;
-        long goldBefore=p.Bag.GetValueOrDefault(57);
         p.Hellbound.Kill(m.T.Id);
         scene.Seed.Kill(m.T.Id);
         if(m.T.Id==29163)scene.Globals.TiatDefeated(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -169,11 +168,15 @@ internal sealed partial class Adventure
             {
                 if((roll-=item.Probability)>0)continue;
                 long count=Random.Shared.NextInt64(item.Min,1L+item.Max);
-                if(avatar==null||count<=0||!W.PartyLoot.Share(avatar,item.Id,count,null,avatar))p.Grant(item.Id,count);
+                if(count<=0)break;
+                // Loot lies on the ground until somebody picks it up; without a shared world there is no ground.
+                if(avatar!=null&&W.ItemData.getInstance().getTemplate(item.Id)!=null)_=new W.DroppedItem(avatar,m.Id,new(m.X,m.Y,m.Z),item.Id,count);
+                else p.Grant(item.Id,count);
                 break;
             }
         }
-        if(p.Bag.GetValueOrDefault(57)>goldBefore&&h.Level<6)tutorial.Notify(player,2097152);
+        // The corpse stays for a while, or the client has nothing left to show the last blow on.
+        corpses[m.Id]=now+(m.T.CorpseTime>0?m.T.CorpseTime:7)*1000L;
         foreach(var q in scripts.Where(q=>q.Kills.Contains(m.T.Id)&&(Active(q)||q.Id is 457 or 508 or 509 or 510)))
             q.onKill(scene.Wrap(m),player,summon);
         if(player.Guild?.getLeader().Online is {} leader&&leader!=player)leader.Dirty=true;
@@ -184,7 +187,7 @@ internal sealed partial class Adventure
 
         await Update(h,level);
     }
-    async Task Strike(Hero h,Mob m,long now,bool magic=false,bool powerStrike=false)
+    async Task Strike(Hero h,Mob m,long now,bool magic=false,bool powerStrike=false,long wait=0)
     {
         if(!magic&&!powerStrike&&m.T.Id is >=27185 and <=27188&&avatar?.Beast==null&&player.hasSummon()&&player.Summon!.Id is >=12311 and <=12313&&player.P.Stages.GetValueOrDefault(421)==2)
         {
@@ -205,11 +208,13 @@ internal sealed partial class Adventure
         }
         if(!magic)await send(Packet(51,h.Id,m.Id,damage,(byte)((crit?32:0)|(avatar==null?0:W.Shots.Mark(avatar,soul))),h.X,h.Y,h.Z,(short)0,m.X,m.Y,m.Z));
         if(avatar!=null)W.Shots.Recharge(avatar,!magic,magic);
+        if(wait>0){blow=new(m,damage,now+wait,h.Progress.QuestWeapon);return;}
         await Harm(h,m,now,damage,magic?new Skill(1177,1):powerStrike?new Skill(3,1):null,false,powerStrike?Math.Max(0,damage-m.Hp):0,magic?0:h.Progress.QuestWeapon);
     }
     public async Task Tick(Hero h,long now)
     {
-        Bind(h,now);PullStands();
+        await Chase(h,now);await Bury(now);
+        Bind(h,now);PullStands();await Land(h,now);
         int previous=h.Level;
         int injury=player.QuestDamage(now)+Math.Min(player.WoundDamage(now),Math.Max(0,hp-1));
         if(injury>0&&!Dead)
@@ -283,7 +288,7 @@ internal sealed partial class Adventure
             else if(t.Distance(h)<=Range+t.T.Radius)
             {
                 swing=now+Math.Clamp((int)(500000/Math.Max(1,Sheet.Total("pAtkSpd"))),350,2000)+(avatar==null?0:W.Shots.Pause(avatar));
-                if(avatar==null||W.Shots.Draw(avatar))await Strike(h,t,now);else {Stop();await send(Packet(38,h.Id));}
+                if(avatar==null||W.Shots.Draw(avatar))await Strike(h,t,now,wait:(swing-now)/2);else {Stop();await send(Packet(38,h.Id));}
             }
             else {Stop();await send(Packet(38,h.Id));}
         }
@@ -295,7 +300,7 @@ internal sealed partial class Adventure
             {
                 if(m.T.Id==18119||now<m.Respawn)continue;
                 m.Transform(m.Home.Type);m.Respawn=0;m.OwnHarm=m.CompanionHarm=0;m.X=m.Home.X;m.Y=m.Home.Y;m.Z=m.Home.Z;
-                SpawnHooks(m);await send(m.Info());continue;
+                SpawnHooks(m);await Appear(m);continue;
             }
             if(!m.T.Hostile||m.CoreDisabled||Held(m,out bool rooted))continue;
             var rival=m.Aggro?Rival(m):null;
@@ -322,7 +327,7 @@ internal sealed partial class Adventure
                 double step=Math.Min(.5*m.T.Run/distance,.95);
                 int x=m.X+(int)((fx-m.X)*step),y=m.Y+(int)((fy-m.Y)*step);
                 await send(Packet(47,m.Id,x,y,fz,m.X,m.Y,m.Z));
-                m.X=x;m.Y=y;m.Z=fz;
+                m.X=x;m.Y=y;m.Z=fz;m.Next=Math.Max(m.Next,m.Move);
             }
             else if(now>=m.Next)
             {
@@ -538,7 +543,10 @@ internal sealed partial class Adventure
                 if(!second&&op==ClientPackets.ACTION)break;
         if(m.T.Id is >=36572 and <=36580&&m.Distance(h)<=100&&scene.Estates.Battle.Take(player,scene.Wrap(m))){await FlushScene();break;}
                 if(!m.T.Hostile&&!m.EscortTarget){await Talk(h,m);break;}
-                if(m.Distance(h)>Range+m.T.Radius||avatar is {Sitting:true} or {Stall:not null}||Math.Abs(h.Z-m.Z)>180){await send([31]);break;}
+                if(avatar is {Sitting:true} or {Stall:not null}){await send([31]);break;}
+                if(m.Distance(h)>Arm(m.T.Radius)){if(!Pursue(h,new(m.Id,Place(m),Arm(m.T.Radius)-5,W.Shots.Reach(player.P),Repeat(ClientPackets.ATTACK,m.Id)),now))await send([31]);break;}
+                if(Math.Abs(h.Z-m.Z)>180){await send([31]);break;}
+                Halt(h);
                 attacking=true;await send(Packet(37,h.Id));await Tick(h,now);break;
             case ClientPackets.REQUEST_MAGIC_SKILL_USE:
                 if(player.isAffectedBySkill(6148)){await send([31]);return true;}

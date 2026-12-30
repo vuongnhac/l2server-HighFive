@@ -21,6 +21,7 @@ internal sealed class Seat
     internal Player World=>Game.Avatar!;
     void Follow()
     {
+        if(Game.Advance(Hero,GameWorld.Now) is {} w){Hero=Hero with {X=w.X,Y=w.Y,Z=w.Z};if(Game.LookDue(GameWorld.Now))Game.Refresh(Hero).Wait();}
         if(Game.TakeSlide() is {} s){Hero=Hero with {X=s.X,Y=s.Y,Z=s.Z};Game.Refresh(Hero).Wait();}
         if(Game.TakeDestination() is {} d){Game.Stop();Hero=Hero with {X=d.X,Y=d.Y,Z=d.Z};Game.Refresh(Hero).Wait();}
         Packets.AddRange(Game.Actor.Outbox);Game.Actor.Outbox.Clear();

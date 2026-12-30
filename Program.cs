@@ -9,6 +9,7 @@ if(args is ["catalog"]){Console.WriteLine($"{Zone.Types.Count} templates, {Zone.
 if(args is ["integration-host",var folder])
 {
     var testRealm=new Realm(folder);
+    Adventure.Instant=Environment.GetEnvironmentVariable("HF_WALK")!="1";
     var testPassword=Console.ReadLine() ?? "";
     if (!File.Exists(Path.Combine(folder,"accounts.json")) && (!testRealm.Add("tester",testPassword)||!testRealm.Add("second",testPassword)||!testRealm.Add("thirdx",testPassword)||!testRealm.Add("fourth",testPassword)))
         throw new InvalidDataException("Missing test password");

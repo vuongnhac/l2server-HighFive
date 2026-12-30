@@ -11,7 +11,7 @@ internal static partial class WorldPortChecks
         for(int beat=1;beat*50<=ms;beat++)
         {
             t.W.Activate();if(beat%5==0)t.W.Tick(from+beat*50);else t.W.Due(from+beat*50);
-            if(beat%5==0)s.Turn();else {s.Game.Beat(s.Hero,GameWorld.Now).Wait();s.Got(ServerPackets.DIE);}
+            if(beat%5==0)s.Turn();else {s.Got(ServerPackets.DIE);s.Game.Beat(s.Hero,GameWorld.Now).Wait();s.Got(ServerPackets.DIE);}
             Take();
         }
         return film;
@@ -36,6 +36,44 @@ internal static partial class WorldPortChecks
     }
     static void Casts()
     {
+        Add("FieldFights","a distant enemy is run to and struck on arrival, and another step calls it off",()=>
+        {
+            var t=TestWorld.With();var (first,prey)=Hunter(t,40);first.Quit();prey.Mob.Undying=true;
+            var a=new Seat(t,"Mina",40,At(prey.X+600,prey.Y,prey.Z));a.Turn();a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);var mob=((IWorldSession)a.Game).Prey() as FieldPrey;mob!.Mob.Undying=true;
+            a.Packets.Clear();a.Send(ClientPackets.ATTACK,prey.ObjectId,0,0,0,(byte)0);Check(a.Got(ServerPackets.MOVE_TO_PAWN)&&!a.Got(ServerPackets.ACTION_FAIL)&&!a.Got(ServerPackets.ATTACK),"runs first");
+            var blows=Of(Film(t,a,8000),ServerPackets.ATTACK).Where(f=>Ints(f.Body,1)[0]==a.World.ObjectId).ToArray();double way=(600-55-mob.Mob.T.Radius)*1000/a.World.getRunSpeed();
+            Check(blows.Length>0&&blows[0].At>=way-60&&blows[0].At<way+160,$"first blow at {(blows.Length>0?blows[0].At:-1)}, way takes {way}");
+            a.Walk(At(prey.X+600,prey.Y,prey.Z));a.Game.Stop();a.Send(ClientPackets.ATTACK,prey.ObjectId,0,0,0,(byte)0);a.Game.Stop();Check(!Of(Film(t,a,5000),ServerPackets.ATTACK).Any(f=>Ints(f.Body,1)[0]==a.World.ObjectId),"called off");
+        });
+        Add("FieldFights","a walking character is where the client shows it, and a blow hurts in the middle of the swing",()=>
+        {
+            var t=TestWorld.With();var (first,prey)=Hunter(t,40);first.Quit();var a=new Seat(t,"Mina",40,At(prey.X+900,prey.Y,prey.Z));a.Turn();
+            int x=a.Hero.X;a.Game.Walk(a.Hero,x-800,a.Hero.Y,a.Hero.Z,GameWorld.Now);Film(t,a,2000);double gone=x-a.Hero.X,due=2*a.World.getRunSpeed();
+            Check(Math.Abs(gone-due)<due*.06,$"gone {gone} of {due}");Film(t,a,8000);Same(x-800,a.Hero.X,"at the end");
+            a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);var mob=(((IWorldSession)a.Game).Prey() as FieldPrey)!.Mob;mob.Undying=true;a.Packets.Clear();a.Send(ClientPackets.ATTACK,prey.ObjectId,0,0,0,(byte)0);
+            var film=Film(t,a,4000);var hit=Of(film,ServerPackets.ATTACK).First(f=>Ints(f.Body,1)[0]==a.World.ObjectId);var hurt=Of(film,ServerPackets.STATUS_UPDATE).First(f=>f.At>=hit.At&&Ints(f.Body,1)[0]==prey.ObjectId);
+            Check(hurt.At-hit.At>=150,$"struck at {hit.At}, hurts at {hurt.At}");
+        });
+        Add("FieldFights","a skill out of reach is cast after running to the target",()=>
+        {
+            foreach(int id in new[]{1177,1184})
+            {
+                var t=TestWorld.With();var (first,prey)=Hunter(t,40);first.Quit();var a=new Seat(t,"Mina",40,At(prey.X+1200,prey.Y,prey.Z),10);a.Turn();
+                if(id==1184)a.World.addSkill(SkillData.getInstance().getSkill(id,1)!,true);a.World.setCurrentMp(9999);
+                a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);(((IWorldSession)a.Game).Prey() as FieldPrey)!.Mob.Undying=true;
+                var film=CastFilm(t,a,id,14000);var use=Of(film,ServerPackets.MAGIC_SKILL_USE);Check(Of(film,ServerPackets.MOVE_TO_PAWN).Count>0,$"{id} runs");
+                Check(use.Count==1&&use[0].At>1000,$"{id} cast after the run: "+string.Join(',',use.Select(u=>u.At)));Check(Of(film,ServerPackets.MAGIC_SKILL_LAUNCHED).Count==1,$"{id} launched");
+            }
+        });
+        Add("FieldFights","loot falls to the ground, herbs work when picked up and never reach the bag",()=>
+        {
+            var t=TestWorld.With();var (a,_)=Hunter(t,40);var p=a.World;
+            DroppedItem Fall(int item,long n,int away){var d=new DroppedItem(p,1,At(p.X+away,p.Y,p.Z),item,n);return d;}
+            long gold=p.P.Bag.GetValueOrDefault(57);a.Packets.Clear();var coins=Fall(57,70,0);Check(a.Got(ServerPackets.DROP_ITEM),"seen falling");Same(gold,p.P.Bag.GetValueOrDefault(57),"not in the bag yet");
+            a.Send(ClientPackets.ACTION,coins.ObjectId,0,0,0,(byte)0);Same(gold+70,p.P.Bag.GetValueOrDefault(57),"picked up");
+            p.setCurrentHp(10);var herb=Fall(8600,1,0);a.Send(ClientPackets.ACTION,herb.ObjectId,0,0,0,(byte)0);Film(t,a,3000);Check(p.getCurrentHp()>10||p.isAffectedBySkill(2278),"herb heals");Same(0L,p.P.Bag.GetValueOrDefault(8600),"no herb in the bag");
+            var far=Fall(57,5,600);a.Packets.Clear();a.Send(ClientPackets.ACTION,far.ObjectId,0,0,0,(byte)0);Check(a.Got(ServerPackets.MOVE_TO_PAWN)&&far.Present,"runs to it");Film(t,a,8000);Check(!far.Present,"and takes it");Same(gold+75,p.P.Bag.GetValueOrDefault(57),"all of it");
+        });
         Add("SkillPackets","timing follows Java: speed, the shortest casts the client can play, 400 ms between launch and effect",()=>
         {
             Skill S(int id)=>SkillData.getInstance().getSkill(id,1)!;
