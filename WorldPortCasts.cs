@@ -70,7 +70,7 @@ internal static partial class WorldPortChecks
             var t=TestWorld.With();var (a,_)=Hunter(t,40);var p=a.World;
             DroppedItem Fall(int item,long n,int away){var d=new DroppedItem(p,1,At(p.X+away,p.Y,p.Z),item,n);return d;}
             long gold=p.P.Bag.GetValueOrDefault(57);a.Packets.Clear();var coins=Fall(57,70,0);Check(a.Got(ServerPackets.DROP_ITEM),"seen falling");Same(gold,p.P.Bag.GetValueOrDefault(57),"not in the bag yet");
-            a.Send(ClientPackets.ACTION,coins.ObjectId,0,0,0,(byte)0);Same(gold+70,p.P.Bag.GetValueOrDefault(57),"picked up");
+            a.Send(ClientPackets.ACTION,coins.ObjectId,0,0,0,(byte)0);Film(t,a,1500);Same(gold+70,p.P.Bag.GetValueOrDefault(57),"picked up");
             p.setCurrentHp(10);var herb=Fall(8600,1,0);a.Send(ClientPackets.ACTION,herb.ObjectId,0,0,0,(byte)0);Film(t,a,3000);Check(p.getCurrentHp()>10||p.isAffectedBySkill(2278),"herb heals");Same(0L,p.P.Bag.GetValueOrDefault(8600),"no herb in the bag");
             var far=Fall(57,5,600);a.Packets.Clear();a.Send(ClientPackets.ACTION,far.ObjectId,0,0,0,(byte)0);Check(a.Got(ServerPackets.MOVE_TO_PAWN)&&far.Present,"runs to it");Film(t,a,8000);Check(!far.Present,"and takes it");Same(gold+75,p.P.Bag.GetValueOrDefault(57),"all of it");
         });
