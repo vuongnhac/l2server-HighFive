@@ -1,0 +1,157 @@
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649,0168,0169
+using HighFiveQuests;
+using static HighFiveWorld.Java;
+namespace HighFiveWorld;
+
+/**
+ * This class defines the artificial intelligence for {@code TurekOrcs}.<br>
+ * It handles behaviors where the mobs flee from combat and return with assistance.
+ * @author GKR, Mobius
+ */
+internal class TurekOrcs : WorldScript
+{
+	// NPCs
+	private static readonly int[] MOBS = new int[] {
+		20494, // Turek War Hound
+		20495, // Turek Orc Warlord
+		20497, // Turek Orc Skirmisher
+		20498, // Turek Orc Supplier
+		20499, // Turek Orc Footman
+		20500, // Turek Orc Sentinel
+	};
+
+	/**
+	 * Initializes the {@code TurekOrcs} script.<br>
+	 * Registers the required attack, event, and move IDs for all mobs in the {@code MOBS} array.
+	 */
+	private TurekOrcs()
+	{
+		addAttackId(MOBS);
+		addEventReceivedId(MOBS);
+		addMoveFinishedId(MOBS);
+	}
+
+	/**
+	 * Handles specific events for the {@code TurekOrcs} AI.<br>
+	 * This method checks if an NPC should return home based on its health and state.<br>
+	 * It updates the internal state variables of the {@code Npc}.
+	 * @param event The name of the event to process.
+	 * @param npc The {@code Npc} instance involved in the event.
+	 * @param player The {@code Player} instance involved in the event.
+	 */
+	public override void onTimerEvent(string @event, Npc npc, Player player)
+	{
+		if (@event.equalsIgnoreCase("checkState") && !npc.isDead() && (npc.getAI().getIntention() != Intention.ATTACK))
+		{
+			if ((npc.getCurrentHp() > (npc.getMaxHp() * 0.7)) && (npc.getVariables().getInt("state") == 2))
+			{
+				npc.getVariables().set("state", 3);
+				npc.asAttackable().returnHome();
+			}
+			else
+			{
+				npc.getVariables().remove("state");
+			}
+		}
+	}
+
+	/**
+	 * Handles the logic when an {@code Npc} is attacked by a {@code Player}.<br>
+	 * It checks if the {@code Npc} should flee based on its health and AI values.<br>
+	 * If conditions are met, it broadcasts a message and moves to a retreat location.
+	 * @param npc The {@code Npc} being attacked.
+	 * @param attacker The {@code Player} performing the attack.
+	 * @param damage The amount of damage dealt.
+	 * @param isSummon Whether the attack comes from a summon.
+	 */
+	public override void onAttack(Npc npc, Player attacker, int damage, bool isSummon)
+	{
+		if (!npc.getVariables().hasVariable("isHit"))
+		{
+			npc.getVariables().set("isHit", 1);
+		}
+		else if ((npc.getCurrentHp() < (npc.getMaxHp() * 0.5)) && (npc.getCurrentHp() > (npc.getMaxHp() * 0.3)) && (attacker.getCurrentHp() > (attacker.getMaxHp() * 0.25)) && npc.getParameters().contains("fleeX") && npc.getParameters().contains("fleeY") && npc.getParameters().contains("fleeZ") && (npc.getVariables().getInt("state") == 0) && (getRandom(100) < 10))
+		{
+			// Say and flee
+			npc.broadcastSay(ChatType.GENERAL, (NpcStringId) getRandom(1000007, 1000027));
+			npc.disableCoreAI(true); // to avoid attacking behaviour, while flee
+			npc.setRunning();
+			StatSet parameters = npc.getParameters();
+			int fleeX = parameters.getInt("fleeX");
+			int fleeY = parameters.getInt("fleeY");
+			int fleeZ = parameters.getInt("fleeZ");
+			npc.getAI().setIntentionMoveTo(new Location(fleeX, fleeY, fleeZ));
+			npc.getVariables().set("state", 1);
+			npc.getVariables().set("attacker", attacker.getObjectId());
+		}
+	}
+
+	/**
+	 * Handles events received by an {@code Npc}.<br>
+	 * This method checks for specific event names and updates the behavior of the receiving NPC.<br>
+	 * It can trigger state changes or set new intentions based on the provided references.
+	 * @param eventName The name of the event being triggered.
+	 * @param sender The {@code Npc} that sent the event.
+	 * @param receiver The {@code Npc} that is receiving the event.
+	 * @param reference A {@code WorldObject} associated with the event, which may be {@code null}.
+	 * @return The result of the superclass method call.
+	 */
+	public override string onEventReceived(string eventName, Npc sender, Npc receiver, WorldObject reference)
+	{
+		if (eventName.equals("WARNING") && !receiver.isDead() && (receiver.getAI().getIntention() != Intention.ATTACK) && (reference != null))
+		{
+			Player player = reference.asPlayer();
+			if ((player != null) && !player.isDead())
+			{
+				receiver.getVariables().set("state", 3);
+				receiver.setRunning();
+				receiver.asAttackable().addDamageHate(player, 0, 99999);
+				receiver.getAI().setIntentionAttack(player);
+			}
+		}
+
+		return base.onEventReceived(eventName, sender, receiver, reference);
+	}
+
+	/**
+	 * Handles the logic when an {@code Npc} finishes its movement.<br>
+	 * This method checks if the {@code Npc} has reached its designated flee point.<br>
+	 * It updates the NPC state and triggers specific behaviors based on current variables.
+	 * @param npc The {@code Npc} instance that finished moving.
+	 */
+	public override void onMoveFinished(Npc npc)
+	{
+		// NPC reaches flee point
+		if (npc.getVariables().getInt("state") == 1)
+		{
+			StatSet parameters = npc.getParameters();
+			int fleeX = parameters.getInt("fleeX");
+			int fleeY = parameters.getInt("fleeY");
+			int fleeZ = parameters.getInt("fleeZ");
+			if ((npc.getX() == fleeX) && (npc.getY() == fleeY))
+			{
+				npc.disableCoreAI(false);
+				startScriptTimer("checkState", 15000, npc);
+				npc.getVariables().set("state", 2);
+				npc.broadcastEvent("WARNING", 400, World.getPlayer(npc.getVariables().getInt("attacker")));
+			}
+			else
+			{
+				npc.getAI().setIntentionMoveTo(new Location(fleeX, fleeY, fleeZ));
+			}
+		}
+		else if ((npc.getVariables().getInt("state") == 3) && npc.staysInSpawnLoc())
+		{
+			npc.disableCoreAI(false);
+			npc.getVariables().remove("state");
+		}
+	}
+
+	/**
+	 * This is the entry point for the {@code TurekOrcs} class.<br>
+	 * It initializes a new instance of the script.
+	 * @param args The command line arguments.
+	 */
+
+}

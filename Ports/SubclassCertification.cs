@@ -1,0 +1,295 @@
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649,0168,0169
+using HighFiveQuests;
+using static HighFiveWorld.Java;
+namespace HighFiveWorld;
+
+/**
+ * Handles the logic for subclass certification within the game.<br>
+ * This {@code SubclassCertification} script manages the requirements and processes for players to obtain new subclasses.
+ * @author xban1x, jurchiks, Mobius
+ */
+internal class SubclassCertification : WorldScript
+{
+	// @formatter:off
+	private static readonly int[] NPCS = new int[] {
+		30026, 30031, 30037, 30066, 30070, 30109, 30115, 30120, 30154, 30174,
+		30175, 30176, 30187, 30191, 30195, 30288, 30289, 30290, 30297, 30358,
+		30373, 30462, 30474, 30498, 30499, 30500, 30503, 30504, 30505, 30508,
+		30511, 30512, 30513, 30520, 30525, 30565, 30594, 30595, 30676, 30677,
+		30681, 30685, 30687, 30689, 30694, 30699, 30704, 30845, 30847, 30849,
+		30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
+		31269, 31272, 31276, 31279, 31285, 31288, 31314, 31317, 31321, 31324,
+		31326, 31328, 31331, 31334, 31336, 31755, 31958, 31961, 31965, 31968,
+		31974, 31977, 31996, 32092, 32093, 32094, 32095, 32096, 32097, 32098,
+		32145, 32146, 32147, 32150, 32153, 32154, 32157, 32158, 32160, 32171,
+		32193, 32199, 32202, 32213, 32214, 32221, 32222, 32229, 32230, 32233,
+		32234
+	};
+	// @formatter:on
+	private const int CERTIFICATE_EMERGENT_ABILITY = 10280;
+	private const int CERTIFICATE_MASTER_ABILITY = 10612;
+	private static readonly Map<int, int> ABILITY_CERTIFICATES = new();
+	private static readonly Map<int, int> TRANSFORMATION_SEALBOOKS = new();
+	static SubclassCertification()
+	{
+		ABILITY_CERTIFICATES.put(0, 10281); // Certificate - Warrior Ability
+		ABILITY_CERTIFICATES.put(1, 10283); // Certificate - Rogue Ability
+		ABILITY_CERTIFICATES.put(2, 10282); // Certificate - Knight Ability
+		ABILITY_CERTIFICATES.put(3, 10286); // Certificate - Summoner Ability
+		ABILITY_CERTIFICATES.put(4, 10284); // Certificate - Wizard Ability
+		ABILITY_CERTIFICATES.put(5, 10285); // Certificate - Healer Ability
+		ABILITY_CERTIFICATES.put(6, 10287); // Certificate - Enchanter Ability
+
+		TRANSFORMATION_SEALBOOKS.put(0, 10289); // Transformation Sealbook: Divine Warrior
+		TRANSFORMATION_SEALBOOKS.put(1, 10290); // Transformation Sealbook: Divine Rogue
+		TRANSFORMATION_SEALBOOKS.put(2, 10288); // Transformation Sealbook: Divine Knight
+		TRANSFORMATION_SEALBOOKS.put(3, 10294); // Transformation Sealbook: Divine Summoner
+		TRANSFORMATION_SEALBOOKS.put(4, 10292); // Transformation Sealbook: Divine Wizard
+		TRANSFORMATION_SEALBOOKS.put(5, 10291); // Transformation Sealbook: Divine Healer
+		TRANSFORMATION_SEALBOOKS.put(6, 10293); // Transformation Sealbook: Divine Enchanter
+	}
+
+	private const int MIN_LEVEL = 65;
+
+	/**
+	 * Initializes the {@code SubclassCertification} script.<br>
+	 * Registers all required NPCs and talk IDs for this quest.
+	 */
+	private SubclassCertification()
+	{
+		addStartNpc(NPCS);
+		addTalkId(NPCS);
+	}
+
+	/**
+	 * Handles the initial interaction when a {@code Player} talks to an {@code Npc}.<br>
+	 * It initializes the quest state and returns the starting dialogue.
+	 * @param npc The {@code Npc} that was interacted with.
+	 * @param player The {@code Player} who initiated the conversation.
+	 * @return The name of the HTML file to display for the main dialogue.
+	 */
+	public override string onTalk(Npc npc, Player player)
+	{
+		QuestState qs = getQuestState(player, true);
+		qs.setState(Phase.STARTED);
+		return "Main.html";
+	}
+
+	/**
+	 * Handles specific script events for the subclass certification system.<br>
+	 * It determines which HTML content to return based on the provided {@code event} string.<br>
+	 * The method checks player requirements and NPC types to provide appropriate responses.
+	 * @param event The name of the event to trigger.
+	 * @param npc The {@code Npc} interacting with the player.
+	 * @param player The {@code Player} receiving the response.
+	 * @return The HTML content string to be displayed to the player.
+	 */
+	public override string onEvent(string @event, Npc npc, Player player)
+	{
+		string htmltext = null;
+		QuestState qs = getQuestState(player, false);
+		if (qs == null)
+		{
+			return htmltext;
+		}
+
+		switch (@event)
+		{
+			case "GetCertified":
+			{
+				if (!player.isSubClassActive())
+				{
+					htmltext = "NotSubclass.html";
+				}
+				else if (player.getLevel() < MIN_LEVEL)
+				{
+					htmltext = "NotMinLevel.html";
+				}
+				else if (GuildMaster.checkVillageMaster(npc, player.getActiveClass()))
+				{
+					htmltext = "CertificationList.html";
+				}
+				else
+				{
+					htmltext = "WrongVillageMaster.html";
+				}
+				break;
+			}
+			case "Obtain65":
+			{
+				htmltext = replaceHtml(player, "EmergentAbility.html", true, null).replace("%level%", "65").replace("%skilltype%", "common skill").replace("%event%", "lvl65Emergent");
+				break;
+			}
+			case "Obtain70":
+			{
+				htmltext = replaceHtml(player, "EmergentAbility.html", true, null).replace("%level%", "70").replace("%skilltype%", "common skill").replace("%event%", "lvl70Emergent");
+				break;
+			}
+			case "Obtain75":
+			{
+				htmltext = replaceHtml(player, "ClassAbility.html", true, null);
+				break;
+			}
+			case "Obtain80":
+			{
+				htmltext = replaceHtml(player, "EmergentAbility.html", true, null).replace("%level%", "80").replace("%skilltype%", "transformation skill").replace("%event%", "lvl80Class");
+				break;
+			}
+			case "lvl65Emergent":
+			{
+				htmltext = doCertification(player, "EmergentAbility", CERTIFICATE_EMERGENT_ABILITY, 65);
+				break;
+			}
+			case "lvl70Emergent":
+			{
+				htmltext = doCertification(player, "EmergentAbility", CERTIFICATE_EMERGENT_ABILITY, 70);
+				break;
+			}
+			case "lvl75Master":
+			{
+				htmltext = doCertification(player, "ClassAbility", CERTIFICATE_MASTER_ABILITY, 75);
+				break;
+			}
+			case "lvl75Class":
+			{
+				htmltext = doCertification(player, "ClassAbility", ABILITY_CERTIFICATES.getOrDefault(getClassIndex(player), 0), 75);
+				break;
+			}
+			case "lvl80Class":
+			{
+				htmltext = doCertification(player, "ClassAbility", TRANSFORMATION_SEALBOOKS.getOrDefault(getClassIndex(player), 0), 80);
+				break;
+			}
+			case "Main.html":
+			case "Explanation.html":
+			case "NotObtain.html":
+			{
+				htmltext = @event;
+				break;
+			}
+		}
+
+		return htmltext;
+	}
+
+	/**
+	 * Generates a formatted HTML string for the player.<br>
+	 * It replaces placeholders with specific class or level information.
+	 * @param player The {@code Player} object to retrieve data from.
+	 * @param htmlFile The name of the file containing the HTML template.
+	 * @param replaceClass Whether to replace the {@code %class%} placeholder.
+	 * @param levelToReplace The string value to use for the {@code %level%} placeholder.
+	 * @return The processed HTML string.
+	 */
+	private string replaceHtml(Player player, string htmlFile, bool replaceClass, string levelToReplace)
+	{
+		string htmltext = getHtm(player, htmlFile);
+		if (replaceClass)
+		{
+			htmltext = htmltext.replace("%class%", ClassListData.getInstance().getClass(player.getActiveClass()).getClassName());
+		}
+
+		if (levelToReplace != null)
+		{
+			htmltext = htmltext.replace("%level%", levelToReplace);
+		}
+
+		return htmltext;
+	}
+
+	/**
+	 * Determines the index of the player's class category.<br>
+	 * This method checks the {@code CategoryType} of the provided {@code Player}.<br>
+	 * It returns a unique integer for each subclass group.<br>
+	 * Returns -1 if the player does not belong to any recognized category.
+	 * @param player The {@code Player} object to check.
+	 * @return The index of the class category or -1.
+	 */
+	private int getClassIndex(Player player)
+	{
+		if (player.isInCategory(CategoryType.SUB_GROUP_WARRIOR))
+		{
+			return 0;
+		}
+		else if (player.isInCategory(CategoryType.SUB_GROUP_ROGUE))
+		{
+			return 1;
+		}
+		else if (player.isInCategory(CategoryType.SUB_GROUP_KNIGHT))
+		{
+			return 2;
+		}
+		else if (player.isInCategory(CategoryType.SUB_GROUP_SUMMONER))
+		{
+			return 3;
+		}
+		else if (player.isInCategory(CategoryType.SUB_GROUP_WIZARD))
+		{
+			return 4;
+		}
+		else if (player.isInCategory(CategoryType.SUB_GROUP_HEALER))
+		{
+			return 5;
+		}
+		else if (player.isInCategory(CategoryType.SUB_GROUP_ENCHANTER))
+		{
+			return 6;
+		}
+
+		return -1;
+	}
+
+	/**
+	 * Handles the logic for player subclass certification.<br>
+	 * Checks requirements and rewards the player with an item if successful.
+	 * @param player The {@code Player} performing the action.
+	 * @param variable A string prefix used to store the certification status in variables.
+	 * @param itemId The {@code Integer} ID of the item to grant upon success.
+	 * @param level The minimum required level for certification.
+	 * @return The name of the HTML file to display to the player.
+	 */
+	private string doCertification(Player player, string variable, int? itemId, int level)
+	{
+		if (itemId == null)
+		{
+			return null;
+		}
+
+		string htmltext;
+		string var = variable + level + "-" + player.getClassIndex();
+		if (player.getVariables().hasVariable(var) && !player.getVariables().getString(var).equals("0"))
+		{
+			htmltext = "AlreadyReceived.html";
+		}
+		else if (player.getLevel() < level)
+		{
+			htmltext = replaceHtml(player, "LowLevel.html", false, JInteger.toString(level));
+		}
+		else
+		{
+			// Add items to player's inventory
+			Item item = player.getInventory().addItem(ItemProcessType.QUEST, itemId.Value, 1, player, player.getTarget());
+			if (item == null)
+			{
+				return null;
+			}
+
+			SystemMessage smsg = new SystemMessage(SystemMessageId.YOU_HAVE_EARNED_S1);
+			smsg.addItemName(item);
+			player.sendPacket(smsg);
+
+			player.getVariables().set(var, JString.valueOf(item.getObjectId()));
+			htmltext = "GetAbility.html";
+		}
+
+		return htmltext;
+	}
+
+	/**
+	 * This is the entry point for the {@code SubclassCertification} class.<br>
+	 * It initializes a new instance of the script.
+	 * @param args The command line arguments.
+	 */
+
+}

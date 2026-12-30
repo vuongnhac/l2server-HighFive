@@ -1,0 +1,80 @@
+Java	Before	After	C#
+scripts/ai/areas/AntharasLair/Knoriks.java	pending	pending	
+scripts/ai/areas/BeastFarm/BeastFarm.java	pending	pending	
+scripts/ai/areas/DenOfEvil/DenOfEvil.java	pending	pending	
+scripts/ai/areas/DragonValley/DragonValleyParades.java	pending	pending	
+scripts/ai/areas/FantasyIsle/HandysBlockCheckerEvent.java	pending	pending	
+scripts/ai/areas/FantasyIsle/Parade.java	pending	pending	
+scripts/ai/areas/FantasyIsle/TalentShow.java	pending	pending	
+scripts/ai/areas/FieldOfSilenceAndWhispers/MucrokianWar.java	pending	pending	
+scripts/ai/areas/Giran/Alexandria/Alexandria.java	pending	pending	
+scripts/ai/areas/Gracia/AI/EnergySeeds.java	pending	pending	
+scripts/ai/areas/Gracia/AI/SeedOfAnnihilation/SeedOfAnnihilation.java	pending	pending	
+scripts/ai/areas/Gracia/instances/HallOfErosionAttack/HallOfErosionAttack.java	pending	pending	
+scripts/ai/areas/Gracia/instances/HallOfErosionDefence/HallOfErosionDefence.java	pending	pending	
+scripts/ai/areas/Gracia/instances/HallOfSufferingAttack/HallOfSufferingAttack.java	pending	pending	
+scripts/ai/areas/Gracia/instances/HallOfSufferingDefence/HallOfSufferingDefence.java	pending	pending	
+scripts/ai/areas/Gracia/instances/HeartInfinityAttack/HeartInfinityAttack.java	pending	pending	
+scripts/ai/areas/Gracia/instances/HeartInfinityDefence/HeartInfinityDefence.java	pending	pending	
+scripts/ai/areas/Gracia/instances/SecretArea/SecretArea.java	pending	compiled	Ports/SecretArea.cs
+scripts/ai/areas/Gracia/instances/SeedOfDestruction/SeedOfDestruction.java	pending	pending	
+scripts/ai/areas/Hellbound/AI/Zones/AnomicFoundry/AnomicFoundry.java	pending	pending	
+scripts/ai/areas/Hellbound/AI/Zones/TowerOfNaia/TowerOfNaia.java	pending	pending	
+scripts/ai/areas/Hellbound/AI/Zones/TullyWorkshop/TullyWorkshop.java	pending	pending	
+scripts/ai/areas/Hellbound/Instances/DemonPrinceFloor/DemonPrinceFloor.java	pending	compiled	Ports/DemonPrinceFloor.cs
+scripts/ai/areas/Hellbound/Instances/RankuFloor/RankuFloor.java	pending	compiled	Ports/RankuFloor.cs
+scripts/ai/areas/Hellbound/Instances/UrbanArea/UrbanArea.java	pending	pending	
+scripts/ai/areas/ImperialTomb/FourSepulchers/FourSepulchers.java	pending	pending	
+scripts/ai/areas/ImperialTomb/ImperialTombRooms.java	pending	pending	
+scripts/ai/areas/IsleOfPrayer/DarkWaterDragon.java	pending	pending	
+scripts/ai/areas/MonasteryOfSilence/EtisVanEtina.java	pending	compiled	Ports/EtisVanEtina.cs
+scripts/ai/areas/MonasteryOfSilence/EtisVanEtinaPhantom.java	pending	compiled	Ports/EtisVanEtinaPhantom.cs
+scripts/ai/areas/MonasteryOfSilence/MonasteryOfSilence.java	pending	pending	
+scripts/ai/areas/PaganTemple/AndreasVanHalter.java	pending	pending	
+scripts/ai/areas/PaganTemple/PaganChapels.java	pending	pending	
+scripts/ai/areas/PlainsOfLizardman/PlainsOfLizardman.java	pending	pending	
+scripts/ai/areas/PrimevalIsle/PrimevalIsle.java	pending	pending	
+scripts/ai/areas/Rune/RuneCastle/Venom/Venom.java	pending	pending	
+scripts/ai/areas/SelMahumTrainingGrounds/SelMahumDrill.java	pending	pending	
+scripts/ai/areas/SelMahumTrainingGrounds/SelMahumSquad.java	pending	pending	
+scripts/ai/areas/SilentValley/SilentValley.java	pending	pending	
+scripts/ai/areas/StakatoNest/StakatoNest.java	pending	pending	
+scripts/ai/bosses/Antharas/Antharas.java	pending	pending	
+scripts/ai/bosses/Baium/Baium.java	pending	pending	
+scripts/ai/bosses/Beleth/Beleth.java	pending	pending	
+scripts/ai/bosses/Core/Core.java	pending	compiled	Ports/Core.cs
+scripts/ai/bosses/DrChaos/DrChaos.java	pending	pending	
+scripts/ai/bosses/Frintezza/LastImperialTomb.java	pending	pending	
+scripts/ai/bosses/Frintezza/ScarletVanHalisha.java	pending	pending	
+scripts/ai/bosses/Orfen/Orfen.java	pending	compiled	Ports/Orfen.cs
+scripts/ai/bosses/QueenAnt/QueenAnt.java	pending	compiled	Ports/QueenAnt.cs
+scripts/ai/bosses/Sailren/Sailren.java	pending	pending	
+scripts/ai/bosses/SeerUgoros/SeerUgoros.java	pending	pending	
+scripts/ai/bosses/Valakas/Valakas.java	pending	pending	
+scripts/ai/others/AerialCleft/AerialCleft.java	pending	pending	
+scripts/ai/others/AltarsOfSacrifice.java	pending	pending	
+scripts/ai/others/AvantGarde/AvantGarde.java	pending	pending	
+scripts/ai/others/CastleAmbassador/CastleAmbassador.java	pending	pending	
+scripts/ai/others/CastleChamberlain/CastleChamberlain.java	pending	pending	
+scripts/ai/others/CastleCourtMagician/CastleCourtMagician.java	pending	pending	
+scripts/ai/others/ClassMaster/ClassMaster.java	pending	pending	
+scripts/ai/others/EquipmentSetPack/EquipmentSetPack.java	pending	pending	
+scripts/ai/others/FortressSiegeManager/FortressSiegeManager.java	pending	pending	
+scripts/ai/others/HealerTrainer/HealerTrainer.java	pending	pending	
+scripts/ai/others/ManorManager/ManorManager.java	pending	pending	
+scripts/ai/others/MercenaryCaptain/MercenaryCaptain.java	pending	pending	
+scripts/ai/others/Minigame/Minigame.java	pending	pending	
+scripts/ai/others/NevitsHerald/NevitsHerald.java	pending	pending	
+scripts/ai/others/NewbieGuide/NewbieGuide.java	pending	pending	
+scripts/ai/others/PriestOfBlessing/PriestOfBlessing.java	pending	pending	
+scripts/ai/others/PrisonGuards.java	pending	pending	
+scripts/ai/others/Selina/Selina.java	pending	pending	
+scripts/ai/others/SiegeGuards.java	pending	pending	
+scripts/ai/others/SubclassCertification/SubclassCertification.java	pending	pending	
+scripts/ai/others/TerritoryManagers/TerritoryManagers.java	pending	pending	
+scripts/ai/others/TurekOrcs.java	pending	pending	
+scripts/ai/others/ValakasTeleporters/ValakasTeleporters.java	pending	pending	
+scripts/ai/others/VarkaKetra.java	pending	pending	
+scripts/ai/others/VillageMaster/FirstClassTransferTalk/FirstClassTransferTalk.java	pending	pending	
+scripts/ai/others/VillageMaster/GuildMaster/GuildMaster.java	pending	pending	
+scripts/ai/others/WyvernManager/WyvernManager.java	pending	pending	

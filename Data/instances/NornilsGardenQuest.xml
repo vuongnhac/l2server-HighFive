@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<instance id="12" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/instance.xsd">
+	<time duration="15" />
+	<locations>
+		<exit type="FIXED">
+			<location x="-119538" y="87177" z="-12592" />
+		</exit>
+	</locations>
+	<spawnlist>
+		<group name="general">
+			<!-- Rodenpicula -->
+			<npc id="32237" x="-119832" y="87098" z="-12608" heading="0" />
+			<!-- Mother Nornil -->
+			<npc id="32239" x="-120080" y="87176" z="-12608" heading="0" />
+		</group>
+	</spawnlist>
+</instance>

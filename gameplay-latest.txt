@@ -1,0 +1,67 @@
+PASS spawn quotas, randomized escorts, death triggers and neutral NPCs
+PASS 37 morph rules, 5 angel forms, 31 berserkers
+PASS 543 quests + 215 NPC scripts loaded, 34606 start NPC calls across 11 classes
+PASS all 34 Saga party ranges, ownership and skill interference
+PASS 34 Saga scripts at selected stages, timers, ownership, promotion, duplicate rewards and Turka shouts
+PASS Hellbound global migration, timer, trust reload and Derek gate
+PASS territory defense notifications and party credit at 2000/2001
+PASS Q147, Q148, Q176, territory ward ownership, transport and demolition
+PASS Q131 to Q133, Hellbound trust and Derek, 19 territory rules loaded, 5 defense hooks, knight credit, catapult, Otis timer
+PASS ClanMaster leadership, cancellation, dissolution, recovery and skill list
+PASS academy creation, invitation, sponsor, Q118 unlock and withdrawal
+PASS alliance leadership, dissolution and cooldown
+PASS Q710 Giran leader, siege and fort gates at selected stages
+PASS clan creation, levels 1-5, fees, invitation, Q510 reputation, reload and departure
+PASS Q194 transformation and expiry, Dorian Q24, shared Q607 kill
+PASS channel invitations, timeout, Q10290 range and instance, removal, Q254 unique raid kills
+PASS Power Strike price, castle height, arena, commander escorts, day/night
+PASS Pagan Temple permission, timed door, Q636 entry and re-entry
+PASS quest registry 543 active, 0 unavailable
+PASS Q551–553 participation, duplicate result, five wins and defeat
+PASS Q21 guide waypoints, arrival event and 15-second departure
+PASS Q610 cooldown persists across realm reload and expires once
+PASS Q255 first lesson, dialogue files and single payout for 11 classes
+PASS Q255 enter, timed HTML, helper, event 31 and close
+PASS Q146 prerequisite through turn-in, poison timer, beetle heal cast and morph target
+PASS Ketra travel menu, marks and fares, Ranku minion replacement
+PASS Shadow Summoner, facing, flee, rage cap, Oracle and race track return
+PASS Q454 escort and daily payout, Q457 arrival, timeout and abandonment
+PASS Q456 18-player channel, contribution and duplicate essence
+PASS Sin Eater summon, XP threshold and dismissal
+PASS Black Judge fee and penalty update, Delusion return fallback
+PASS Hude certificate, henna fees, removal, fame redemption
+PASS Demon Prince and Ranku party gates, seal costs, cooldown, portal and timeout
+PASS Drake patrol delay, minions and cleanup, Ballista spawn and target, tumor dialog
+PASS Nemo collector, Maguen duplicate prevention, plasma level and timeout
+PASS Q693 all four troop variants, shared doors, rewards, reentry, Q694/Q695 tagged rewards
+PASS Epidos waves and exit, BaseTower class, death timer and doors, Dilios guards, Amaskari shield
+PASS Q655 registration, Beast Farm feeding, one trained pet, crystal limit, license and expiry
+PASS 34 NPC buffer definitions, cooldown, friend selection, range 200/201, refresh and despawn
+PASS Altar cooldown, Timak minions, Naia range and level, Divine Beast transformation, spawn settings
+PASS 598 Hellbound spawns and island door thresholds
+PASS castle teleport, siege and hall info, mercenary authorization and payment, Kratei points, clone cleanup
+PASS clan ranks 6-10, royal guard, knight unit, officer assignment, permission and persistence
+PASS four Gracia docks, 10 routes, license, fuel, flight, public ferry and landing
+PASS Q311 altar, pendant, Varangka, Q230 victory, foul, defeat, pet greeting, day/night
+PASS Q504 eligibility, quota, payout, rollover and Q10275 Yin/Yang sword, blessing and ore reward
+PASS Q350 crystal choice, HP threshold, party range
+PASS Q421 hatchling, four trees, leaves, strider evolution
+PASS Q511 three raids, Q726 guides, Q727 castle waves, rewards, fourth victim, party isolation and exit
+PASS Tar Beetle zones, charges, refill, Lindvior trigger, Spike Slasher waves and Chimera capture
+PASS Giants Cave alarm reset, herb pickup, expiry and sandstorm gust
+PASS Queen Shyeed nest buffs, Anais guardian and Steel Citadel gates
+PASS Hellbound Quarry rescue once, Keltas respawn and cleanup
+PASS regional loaders, Hellbound 32 loaded, 4 unresolved, Gracia 24 loaded, 9 unresolved
+PASS SecretArea entry, exit, Q10270 cleanup and timeout
+PASS Etis transformation, petrify, phantom replacement and cleanup
+PASS Core alert, cubes, cooldown, Queen Ant larva, nurse cast and Orfen retreat
+PASS weapon equip and removal, spoil reset, Q696, Seed stages 1-5, Q998 branch exclusivity
+PASS Ice Queen level, membership, timed Freya scene, Q10285 progression and cleanup
+PASS Pailaka 43/44/45 entry, 373 spawns, timer and exit
+PASS Seven Signs registration, fee, stones, dungeon guard, seal access, new cycle and angel successor
+PASS Q3 party item eligibility, distance, instance and duplicate protection
+PASS 11172 kill callback smoke tests at synthetic stages 1-3
+PASS Artisan gates, single payout, JSON reload, gatekeeper token, Deltuva Q132 and daily rollover
+PASS tutorial gemstone, recommendation, 400 shots, Orc Hunting payout and bonus
+PASS Q00258 Bring Wolf Pelts: level gate, 39/40, 40/40, turn-in and repeat
+PASS Gremlin combat, XP award and 15s respawn with simulated clock

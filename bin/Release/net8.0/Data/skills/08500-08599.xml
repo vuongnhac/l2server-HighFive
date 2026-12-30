@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
+	<skill id="8500" toLevel="1" name="Pink Talisman - CON">
+		<!-- Increases when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i00</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="StatModify">
+				<stat>CON</stat>
+				<amount>2</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8501" toLevel="1" name="Pink Talisman - INT">
+		<!-- Increases INT when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i00</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="StatModify">
+				<stat>INT</stat>
+				<amount>2</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8502" toLevel="1" name="Pink Talisman - WIT">
+		<!-- Increases WIT when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i00</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="StatModify">
+				<stat>WIT</stat>
+				<amount>2</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8503" toLevel="1" name="Pink Talisman - MEN">
+		<!-- Increases MEN when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i00</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="StatModify">
+				<stat>MEN</stat>
+				<amount>2</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8504" toLevel="1" name="Pink Talisman - Stun Resist">
+		<!-- Increases Resistance to Shock when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i01</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="DefenceTrait">
+				<SHOCK>15</SHOCK>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8505" toLevel="1" name="Pink Talisman - Sleep Resist">
+		<!-- Increases Resistance to Sleep when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i01</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="DefenceTrait">
+				<SLEEP>15</SLEEP>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8506" toLevel="1" name="Pink Talisman - Hold Resist">
+		<!-- Increases Resistance to Hold when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i01</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="DefenceTrait">
+				<HOLD>15</HOLD>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8507" toLevel="1" name="Pink Talisman - Paralyze Resist">
+		<!-- Increases Resistance to Paralysis when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i01</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="DefenceTrait">
+				<PARALYZE>15</PARALYZE>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8508" toLevel="1" name="Pink Talisman - All STAT">
+		<!-- Increases all stats when equipped with Talisman. -->
+		<icon>icon.etc_talisman_event_i02</icon>
+		<operateType>P</operateType>
+		<targetType>SELF</targetType>
+		<magicLevel>55</magicLevel>
+		<effects>
+			<effect name="StatModify">
+				<stat>STR</stat>
+				<amount>1</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="StatModify">
+				<stat>DEX</stat>
+				<amount>1</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="StatModify">
+				<stat>CON</stat>
+				<amount>1</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="StatModify">
+				<stat>INT</stat>
+				<amount>1</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="StatModify">
+				<stat>WIT</stat>
+				<amount>1</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="StatModify">
+				<stat>MEN</stat>
+				<amount>1</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8509" toLevel="1" name="Blessed Escape">
+		<!-- Able to perform the High Angel Circlet power every hour -->
+		<icon>icon.accessory_highangel_circlet_i00</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<blockedInOlympiad>true</blockedInOlympiad>
+		<hitTime>200</hitTime>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicLevel>1</magicLevel>
+		<reuseDelay>3600000</reuseDelay>
+		<conditions>
+			<condition name="OpInZoneList">
+				<zoneIds>
+					<item>10501</item>
+					<item>10502</item>
+					<item>10503</item>
+					<item>10504</item>
+					<item>10505</item>
+					<item>10506</item>
+					<item>10507</item>
+					<item>10508</item>
+				</zoneIds>
+				<isWithin>false</isWithin>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="Escape">
+				<escapeType>TOWN</escapeType>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8510" toLevel="1" name="Summon Friend">
+		<!-- Summons your friend. -->
+		<icon>icon.etc_summon_aga_agit_i00</icon>
+		<operateType>A1</operateType>
+		<targetType>NONE</targetType>
+		<effectPoint>1000</effectPoint>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicLevel>1</magicLevel>
+		<reuseDelay>3600000</reuseDelay>
+		<conditions>
+			<condition name="OpInZoneList">
+				<zoneIds>
+					<item>10501</item>
+					<item>10502</item>
+					<item>10503</item>
+					<item>10504</item>
+					<item>10505</item>
+					<item>10506</item>
+					<item>10507</item>
+					<item>10508</item>
+				</zoneIds>
+				<isWithin>false</isWithin>
+			</condition>
+		</conditions>
+	</skill>
+	<skill id="8511" toLevel="1" name="Blessing of Victory">
+		<!-- Increases Speed by 2%. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8512" toLevel="1" name="National Representative Warrior's Tenacity">
+		<!-- When used, you can obtain at random one 3-, 7-, 10-, 30-day, or unlimited National Representative Warrior's accessory set. Upon skill use, 10 Proofs of Cheers are consumed, and it can be cancelled when attacked. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8513" toLevel="1" name="National Representative Spell of Blessing">
+		<!-- When used, you can obtain at random a Blessed Scroll of Escape or a B~S grade Blessed Weapon/Armor Strengthening Scroll. Upon skill use, 10 Proofs of Cheers are consumed, and it can be cancelled when attacked. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8514" toLevel="1" name="National Representative Energy of Victory">
+		<!-- When used, you can obtain at random one Nevit's Hourglass 1~4 hours and Nevit's Voice. Upon skill use, 10 Proofs of Cheers are consumed, and it can be cancelled when attacked. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8515" toLevel="1" name="Release Seal on Agathion - Ball Trapping Gnosian">
+		<!-- Removes the seal of Agathion. -->
+		<icon>icon.etc_summon_aga_agit_i00</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<blockedInOlympiad>true</blockedInOlympiad>
+		<hitTime>3000</hitTime>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="SummonAgathion">
+				<npcId>1576</npcId>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8516" toLevel="1" name="Release Seal on Agathion - Ball Trapping Orodriel">
+		<!-- Removes the seal of Agathion. -->
+		<icon>icon.etc_summon_aga_agit_i00</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<blockedInOlympiad>true</blockedInOlympiad>
+		<hitTime>3000</hitTime>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="SummonAgathion">
+				<npcId>1577</npcId>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8517" toLevel="1" name="Release Seal on Agathion - Penalty Kick">
+		<!-- Removes the seal of Agathion. -->
+		<icon>icon.etc_summon_aga_agit_i00</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<blockedInOlympiad>true</blockedInOlympiad>
+		<hitTime>3000</hitTime>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="SummonAgathion">
+				<npcId>1578</npcId>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8518" toLevel="1" name="Notifier">
+		<!-- Informs you of the re-supply time of the gift given by the Agathion. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8519" toLevel="1" name="Notifier">
+		<!-- Informs you of the re-supply time of the gift given by the Agathion. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8520" toLevel="1" name="Notifier">
+		<!-- Informs you of the re-supply time of the gift given by the Agathion. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8521" toLevel="1" name="Release Seal on Agathion - Antharas">
+		<!-- Removes the seal of Agathion. -->
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<hitTime>3000</hitTime>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="SummonAgathion">
+				<npcId>16077</npcId>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8522" toLevel="1" name="Release Seal on Agathion - Nevit's Messenger Kanna">
+		<!-- Removes the seal of Agathion. -->
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<hitTime>3000</hitTime>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="SummonAgathion">
+				<npcId>16078</npcId>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8523" toLevel="1" name="Release Seal on Agathion - Guardian of the Dawn Kallesin">
+		<!-- Removes the seal of Agathion. -->
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<hitTime>3000</hitTime>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="SummonAgathion">
+				<npcId>16079</npcId>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="8524" toLevel="1" name="Hero's Holy Attack">
+		<!-- Divine attck is increased by 250. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8525" toLevel="1" name="Hero's Holy Attack">
+		<!-- Increases holy attack by 250. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+	<skill id="8526" toLevel="1" name="Shiny Bracelet">
+		<!-- 3 Talisman can be equipped. -->
+		<operateType>P</operateType>
+		<targetType>NONE</targetType>
+	</skill>
+</list>

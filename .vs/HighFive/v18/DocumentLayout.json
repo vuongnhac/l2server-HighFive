@@ -1,0 +1,41 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "D:\\00.Dev\\lineage2-server\\HighFive\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{10FB8674-B39A-4E6F-9A96-C15B25509377}|HighFive.csproj|d:\\00.dev\\lineage2-server\\highfive\\ai_data.py||{3B902123-F8A7-4915-9F01-361F908088D0}",
+      "RelativeMoniker": "D:0:0:{10FB8674-B39A-4E6F-9A96-C15B25509377}|HighFive.csproj|solutionrelative:ai_data.py||{3B902123-F8A7-4915-9F01-361F908088D0}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 0,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "ai_data.py",
+              "DocumentMoniker": "D:\\00.Dev\\lineage2-server\\HighFive\\ai_data.py",
+              "RelativeDocumentMoniker": "ai_data.py",
+              "ToolTip": "D:\\00.Dev\\lineage2-server\\HighFive\\ai_data.py",
+              "RelativeToolTip": "ai_data.py",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.002457|",
+              "WhenOpened": "2026-12-30T06:33:04.84Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:128:0:{13b12e3e-c1b4-4539-9371-4fe9a0d523fc}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

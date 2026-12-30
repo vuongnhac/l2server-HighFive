@@ -1,0 +1,27 @@
+import re
+def port(a):
+    a=a.replace('StatSet params, ','').replace('StatSet params = new StatSet();','').replace('params.set("world", world);','').replace(', params,',',')
+    a=a.replace('params.getObject("world", Instance.class)','Scene.World').replace('InstanceManager.getInstance().getPlayerInstance(player, false)','player.World').replace('InstanceManager.getInstance().createInstance(InstanceManager.getInstance().getInstanceTemplate(dungeon.getInstanceId()), player)','new Instance(player,Scene,dungeon.getInstanceId(),player.Position,30)')
+    a=a.replace('.values()', '.Values').replace('evt.equalsIgnoreCase(', 'evt.Equals(').replace('ServerPacket packet','ExShowScreenMessage packet').replace('LOGGER.warning','Console.Error.WriteLine').replace('LOGGER.info','Console.WriteLine')
+    a=a.replace('World.forEachVisibleObject(npc, Player.class, pl ->','Scene.World.getAllowed().ForEach(pl =>').replace('npc.getAI().getIntention() != Intention.ATTACK','!npc.isAttackingNow()').replace('World.forEachVisibleObjectInRange(npc, Creature.class, npc.getAggroRange(), foe ->','Scene.World.getNpcs().Where(f=>LocationUtil.Distance(f.getLocation(),npc.getLocation(),true)<=600).ToList().ForEach(foe =>').replace('!(foe instanceof FriendlyNpc)','foe.Body?.T.Hostile==true').replace('((FriendlyNpc) npc)','npc')
+    a=a.replace('NPC_BUFFS[npc.getId()] != null','NPC_BUFFS.ContainsKey(npc.getId())')
+    a=re.sub(r'(public override void onTimerEvent[^\{]*\{)',r'\1\n        if(Scene.World==null)return;',a)
+    a=a.replace("raid instanceof RaidBoss","raid.Body!=null").replace("((RaidBoss) raid).setUseRaidCurse(false);","raid.set(\"raidCurse\",0);")
+    a=a.replace("getReEnterTime()","getReEnterTime(Scene)").replace("long getReEnterTime(Scene)","long getReEnterTime(ScriptScene Scene)").replace("setReEnterTime(","setReEnterTime(Scene,").replace("void setReEnterTime(Scene,","void setReEnterTime(ScriptScene Scene,")
+    a=a.replace("player.sendPacket(packet);","showOnScreenMsg(player,packet.Msg,packet.Pos,packet.Time);").replace("world.getParameters().getBoolean(\"underAttack\", false)","world.Tags.GetValueOrDefault(\"underAttack\")!=0")
+    a=re.sub(r"player.teleToLocation\(([^;]+), instance\);",r"player.teleToLocation(\1);",a)
+    a=a.replace('protected ','private ').replace('Scene.Globals.hasVariable','Scene.Globals.ContainsKey').replace('Scene.Estates.getForts()','Enumerable.Range(101,21).Select(id=>Scene.Estates.getFortById(id))')
+    a=a.replace('Playable attacker = (isSummon ? player.getSummon() : player);','var attacker=player;').replace('attacker.getLevel() - npc.getLevel()', '(isSummon?player.Summon?.getLevel()??attacker.getLevel():attacker.getLevel()) - npc.getLevel()')
+    a=re.sub(r'\(\((\w+).getBuffCount\(\) > 0\) \|\| \(\1.getDanceCount\(\) > 0\)\)',r'(\1.Auras.Any(Scene.Now))',a)
+    a=re.sub(r'newQuestState\((\w+)\)',r'getQuestState(\1,true)',a)
+    a=a.replace('showHtmlFile(', 'getHtm(').replace('player.isOnline()', 'player.Session!=null').replace('teleportPlayer(player, coords, world.getId());','player.teleToLocation(coords);').replace('teleportPlayer(partyMember, coords, instanceId);','partyMember.teleToLocation(coords);')
+    a=a.replace('world = new Instance(', 'if(player.getParty()?.getMembers().Any(m=>m.Session==null||m.World!=null)==true)return "";\n        world = new Instance(')
+    a=a.replace('return _reEnterTime;', 'return Scene.Globals.getLong("fort/"+getInstanceId());').replace('_reEnterTime = time;', 'Scene.Globals.set("fort/"+getInstanceId(),time);')
+    a=a.replace('STRINGID_DIE[npc.getId() - 36562]','STRINGID_DIE[(npc.getId()-36562)%STRINGID_DIE.Length]')
+    lo,hi=(80,88) if 'class Q00727_' in a else (89,109) if 'class Q00726_' in a else (22,42)
+    a=re.sub(r'(public override void on(?:Spawn|Kill|Attack|TimerEvent)\([^)]*\)\s*\{)',rf'\1\n        if(Scene?.World?.getTemplateId() is not (>={lo} and <={hi}))return;',a)
+    a=a.replace('if(Scene.World==null)return;', '')
+    a=a.replace('foreach (Player pl in party.getMembers())','foreach (Player pl in party.getMembers().Where(world.containsPlayer))')
+    a=a.replace('world.setStatus(world.getStatus() + 1);','if(world.getStatus()<3)world.incStatus();')
+    a=a.replace('startScriptTimer("suicide", 1500, npc);','startScriptTimer("suicide",1500,null,player);').replace('Instance world = npc.getInstanceWorld();','Instance world = Scene.World;') if lo==80 else a
+    return a

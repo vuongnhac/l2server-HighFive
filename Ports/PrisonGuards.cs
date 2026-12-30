@@ -1,0 +1,180 @@
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649,0168,0169
+using HighFiveQuests;
+using static HighFiveWorld.Java;
+namespace HighFiveWorld;
+
+/**
+ * This class handles the artificial intelligence for {@code PrisonGuards}.<br>
+ * It defines the behaviors and logic for these NPCs within the game world.
+ * @author St3eT
+ */
+internal class PrisonGuards : WorldScript
+{
+	// NPCs
+	private const int GUARD_HEAD = 18367; // Prison Guard
+	private const int GUARD = 18368; // Prison Guard
+
+	// Item
+	private const int STAMP = 10013; // Race Stamp
+
+	// Skills
+	private const int TIMER = 5239; // Event Timer
+	private static readonly SkillHolder STONE = new SkillHolder(4578, 1); // Petrification
+	private static readonly SkillHolder SILENCE = new SkillHolder(4098, 9); // Silence
+
+	/**
+	 * Private constructor for the {@code PrisonGuards} class.<br>
+	 * It initializes the required IDs for attacks, spawns, and skills.<br>
+	 * This prevents other classes from creating new instances of this script.
+	 */
+	private PrisonGuards()
+	{
+		addAttackId(GUARD_HEAD, GUARD);
+		addSpawnId(GUARD_HEAD, GUARD);
+		addNpcHateId(GUARD);
+		addSkillSeeId(GUARD);
+		addSpellFinishedId(GUARD_HEAD, GUARD);
+	}
+
+	/**
+	 * Handles specific events for the prison guard AI.<br>
+	 * This method processes logic like clearing status or checking home locations.
+	 * @param event The name of the timer event to trigger.
+	 * @param npc The {@code Npc} instance involved in the event.
+	 * @param player The {@code Player} instance involved in the event.
+	 */
+	public override void onTimerEvent(string @event, Npc npc, Player player)
+	{
+		if (@event.equals("CLEAR_STATUS"))
+		{
+			npc.setScriptValue(0);
+		}
+		else if (@event.equals("CHECK_HOME"))
+		{
+			IPositionable spawnLocation = npc.getSpawn().getLocation();
+			if ((npc.calculateDistance2D(spawnLocation) > 10) && !npc.isInCombat() && !npc.isDead())
+			{
+				npc.teleToLocation(spawnLocation);
+			}
+
+			startScriptTimer("CHECK_HOME", 30000, npc);
+		}
+	}
+
+	/**
+	 * Handles the logic when an {@code Npc} attacks a {@code Player}.<br>
+	 * This method checks for specific conditions to trigger quest items or skills.
+	 * @param npc The {@code Npc} performing the attack.
+	 * @param player The {@code Player} being attacked.
+	 * @param damage The amount of damage dealt.
+	 * @param isSummon Whether the attack was performed by a summon.
+	 */
+	public override void onAttack(Npc npc, Player player, int damage, bool isSummon)
+	{
+		if (npc.getId() == GUARD_HEAD)
+		{
+			if (player.isAffectedBySkill(TIMER))
+			{
+				if ((getRandom(100) < 10) && (npc.calculateDistance3D(player) < 100) && (getQuestItemsCount(player, STAMP) <= 3) && npc.isScriptValue(0))
+				{
+					giveItems(player, STAMP, 1);
+					npc.setScriptValue(1);
+					startScriptTimer("CLEAR_STATUS", 600000, npc);
+				}
+			}
+			else
+			{
+				npc.setTarget(player);
+				npc.doCast(STONE.getSkill());
+				npc.broadcastSay(ChatType.GENERAL, NpcStringId.IT_S_NOT_EASY_TO_OBTAIN);
+			}
+		}
+		else
+		{
+			if (!player.isAffectedBySkill(TIMER) && (npc.calculateDistance2D(npc.getSpawn().getLocation()) < 2000))
+			{
+				npc.setTarget(player);
+				npc.doCast(STONE.getSkill());
+				npc.broadcastSay(ChatType.GENERAL, NpcStringId.YOU_RE_OUT_OF_YOUR_MIND_COMING_HERE);
+			}
+		}
+	}
+
+	/**
+	 * This method is triggered when an {@code Npc} sees a skill being used.<br>
+	 * It checks if the {@code caster} is affected by a specific timer.<br>
+	 * If not, the {@code npc} targets the {@code caster} and casts a silence skill.
+	 * @param npc The {@code Npc} that reacts to the skill.
+	 * @param caster The {@code Player} who cast the skill.
+	 * @param skill The {@code Skill} object being used.
+	 * @param targets A list of {@code WorldObject} instances hit by the skill.
+	 * @param isSummon Indicates if the skill was cast by a summon.
+	 */
+	public override void onSkillSee(Npc npc, Player caster, Skill skill, List<WorldObject> targets, bool isSummon)
+	{
+		if (!caster.isAffectedBySkill(TIMER))
+		{
+			npc.setTarget(caster);
+			npc.doCast(SILENCE.getSkill());
+		}
+	}
+
+	/**
+	 * This method is called when a spell finishes casting.<br>
+	 * It checks if the skill used was {@code SILENCE} or {@code STONE}.<br>
+	 * If so, it clears the aggro list for the {@code Npc} and sets its target to itself.
+	 * @param npc The {@code Npc} that cast the spell.
+	 * @param player The {@code Player} who was targeted by the spell.
+	 * @param skill The {@code Skill} object representing the finished spell.
+	 */
+	public override void onSpellFinished(Npc npc, Player player, Skill skill)
+	{
+		if ((skill == SILENCE.getSkill()) || (skill == STONE.getSkill()))
+		{
+			npc.asAttackable().clearAggroList();
+			npc.setTarget(npc);
+		}
+	}
+
+	/**
+	 * Determines if an {@code Npc} should target a specific {@code Player}.<br>
+	 * This check is used to manage aggression behavior.
+	 * @param mob The {@code Attackable} entity that might initiate the attack.
+	 * @param player The {@code Player} being targeted by the {@code mob}.
+	 * @param isSummon Indicates if the action is performed by a summon.
+	 * @return {@code true} if the {@code player} is affected by the {@code TIMER} skill, otherwise {@code false}.
+	 */
+	public override bool onNpcHate(Npc mob, Player player, bool isSummon)
+	{
+		return player.isAffectedBySkill(TIMER);
+	}
+
+	/**
+	 * This method is called when an {@code Npc} spawns.<br>
+	 * It sets specific behaviors based on the NPC ID.<br>
+	 * The head guard becomes immobilized and invincible.<br>
+	 * Other guards start walking randomly and reset their quest timers.
+	 * @param npc The {@code Npc} instance that was just spawned.
+	 */
+	public override void onSpawn(Npc npc)
+	{
+		if (npc.getId() == GUARD_HEAD)
+		{
+			npc.setImmobilized(true);
+			npc.setInvul(true);
+		}
+		else
+		{
+			npc.setRandomWalking(false);
+			startScriptTimer("CHECK_HOME", 30000, npc);
+		}
+	}
+
+	/**
+	 * This is the entry point for the {@code PrisonGuards} class.<br>
+	 * It initializes a new instance of the script.
+	 * @param args Command line arguments passed to the program.
+	 */
+
+}

@@ -1,0 +1,1839 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/spawns.xsd">
+	<spawn name="aden44_1619_01">
+		<territories>
+			<territory name="aden44_1619_01" minZ="-1157" maxZ="-457">
+				<node x="-117513" y="49166" />
+				<node x="-116312" y="49382" />
+				<node x="-115832" y="50577" />
+				<node x="-116940" y="51157" />
+				<node x="-118426" y="51028" />
+				<node x="-118737" y="50107" />
+			</territory>
+		</territories>
+		<npc id="22229" count="10" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+		<npc id="22230" count="10" respawnTime="15sec" /> <!-- Grey Keltir -->
+	</spawn>
+	<spawn name="aden44_1619_02">
+		<territories>
+			<territory name="aden44_1619_02" minZ="-1535" maxZ="-635">
+				<node x="-119924" y="51936" />
+				<node x="-118891" y="52070" />
+				<node x="-119997" y="54763" />
+				<node x="-121412" y="54113" />
+				<node x="-121244" y="52200" />
+			</territory>
+		</territories>
+		<npc id="22229" count="10" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+		<npc id="22230" count="10" respawnTime="15sec" /> <!-- Grey Keltir -->
+	</spawn>
+	<spawn name="aden44_1619_03">
+		<territories>
+			<territory name="aden44_1619_03" minZ="-1290" maxZ="-690">
+				<node x="-120354" y="49985" />
+				<node x="-120262" y="51865" />
+				<node x="-121253" y="52756" />
+				<node x="-121935" y="51928" />
+				<node x="-121116" y="49983" />
+			</territory>
+		</territories>
+		<npc id="22229" count="8" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+		<npc id="22230" count="8" respawnTime="15sec" /> <!-- Grey Keltir -->
+	</spawn>
+	<spawn name="aden44_1619_06">
+		<territories>
+			<territory name="aden44_1619_06" minZ="-2045" maxZ="-1245">
+				<node x="-121640" y="53918" />
+				<node x="-121612" y="55163" />
+				<node x="-123490" y="56374" />
+				<node x="-124469" y="55687" />
+				<node x="-123907" y="54569" />
+			</territory>
+		</territories>
+		<npc id="22229" count="5" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+		<npc id="22230" count="5" respawnTime="15sec" /> <!-- Grey Keltir -->
+		<npc id="22231" count="5" respawnTime="15sec" /> <!-- Dominant Grey Keltir -->
+	</spawn>
+	<spawn name="aden44_1619_07">
+		<territories>
+			<territory name="aden44_1619_07" minZ="-2218" maxZ="-1018">
+				<node x="-119502" y="54647" />
+				<node x="-118809" y="56111" />
+				<node x="-119527" y="59289" />
+				<node x="-120788" y="59903" />
+				<node x="-121785" y="58385" />
+				<node x="-121024" y="56393" />
+			</territory>
+		</territories>
+		<npc id="22229" count="6" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+		<npc id="22230" count="18" respawnTime="15sec" /> <!-- Grey Keltir -->
+	</spawn>
+	<spawn name="aden44_1619_08">
+		<territories>
+			<territory name="aden44_1619_08" minZ="-2853" maxZ="-1853">
+				<node x="-122262" y="59059" />
+				<node x="-120796" y="60408" />
+				<node x="-123101" y="65222" />
+				<node x="-124346" y="63313" />
+			</territory>
+		</territories>
+		<npc id="22231" count="6" respawnTime="15sec" /> <!-- Dominant Grey Keltir -->
+		<npc id="22232" count="6" respawnTime="15sec" /> <!-- Black Wolf -->
+		<npc id="22233" count="14" respawnTime="15sec" /> <!-- Dominant Black Wolf -->
+	</spawn>
+	<spawn name="aden44_1619_09">
+		<territories>
+			<territory name="aden44_1619_09" minZ="-2738" maxZ="-1838">
+				<node x="-124672" y="57108" />
+				<node x="-123076" y="57850" />
+				<node x="-124185" y="60824" />
+				<node x="-125168" y="60403" />
+			</territory>
+		</territories>
+		<npc id="22231" count="4" respawnTime="15sec" /> <!-- Dominant Grey Keltir -->
+		<npc id="22232" count="4" respawnTime="15sec" /> <!-- Black Wolf -->
+		<npc id="22233" count="10" respawnTime="15sec" /> <!-- Dominant Black Wolf -->
+	</spawn>
+	<spawn name="aden44_1619_10">
+		<territories>
+			<territory name="aden44_1619_10" minZ="-2817" maxZ="-2317">
+				<node x="-126289" y="60421" />
+				<node x="-124947" y="60151" />
+				<node x="-125311" y="63048" />
+				<node x="-126349" y="63992" />
+				<node x="-128347" y="63251" />
+			</territory>
+		</territories>
+		<npc id="22231" count="5" respawnTime="15sec" /> <!-- Dominant Grey Keltir -->
+		<npc id="22232" count="5" respawnTime="15sec" /> <!-- Black Wolf -->
+		<npc id="22233" count="10" respawnTime="15sec" /> <!-- Dominant Black Wolf -->
+	</spawn>
+	<spawn name="aden44_1620_11">
+		<territories>
+			<territory name="aden44_1620_11" minZ="-3197" maxZ="-2797">
+				<node x="-124146" y="68513" />
+				<node x="-123653" y="68378" />
+				<node x="-122773" y="70764" />
+				<node x="-123463" y="71043" />
+			</territory>
+		</territories>
+		<npc id="22232" count="3" respawnTime="15sec" /> <!-- Black Wolf -->
+		<npc id="22233" count="3" respawnTime="15sec" /> <!-- Dominant Black Wolf -->
+	</spawn>
+	<spawn name="aden44_1620_12">
+		<territories>
+			<territory name="aden44_1620_12" minZ="-3192" maxZ="-2792">
+				<node x="-123272" y="71213" />
+				<node x="-122751" y="70855" />
+				<node x="-121174" y="72724" />
+				<node x="-123267" y="72886" />
+			</territory>
+			<banned_territory name="aden44_1620_12b" minZ="-3062" maxZ="-2662">
+				<node x="-122540" y="72153" />
+				<node x="-121975" y="72152" />
+				<node x="-121978" y="73011" />
+				<node x="-122522" y="73022" />
+			</banned_territory>
+		</territories>
+		<npc id="22232" count="3" respawnTime="15sec" /> <!-- Black Wolf -->
+		<npc id="22233" count="4" respawnTime="15sec" /> <!-- Dominant Black Wolf -->
+	</spawn>
+	<spawn name="aden46_1719_04">
+		<territories>
+			<territory name="aden46_1719_04" minZ="-3884" maxZ="-3684">
+				<node x="-83663" y="46993" />
+				<node x="-83000" y="46992" />
+				<node x="-82997" y="47671" />
+				<node x="-83663" y="47671" />
+			</territory>
+		</territories>
+		<npc id="22247" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+		<npc id="22249" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+	</spawn>
+	<spawn name="aden46_1719_05">
+		<territories>
+			<territory name="aden46_1719_05" minZ="-3969" maxZ="-3569">
+				<node x="-82885" y="46991" />
+				<node x="-81982" y="46990" />
+				<node x="-81982" y="47283" />
+				<node x="-82883" y="47283" />
+			</territory>
+			<territory name="aden46_1719_06" minZ="-4171" maxZ="-3871">
+				<node x="-81940" y="46996" />
+				<node x="-81260" y="46992" />
+				<node x="-81260" y="47285" />
+				<node x="-81938" y="47288" />
+			</territory>
+		</territories>
+		<npc id="22247" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+		<npc id="22249" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+	</spawn>
+	<spawn name="aden46_1719_07">
+		<territories>
+			<territory name="aden46_1719_07" minZ="-4265" maxZ="-4065">
+				<node x="-80973" y="46983" />
+				<node x="-80309" y="46982" />
+				<node x="-80306" y="47661" />
+				<node x="-80973" y="47661" />
+			</territory>
+		</territories>
+		<npc id="22249" count="3" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+	</spawn>
+	<spawn name="aden46_1719_08">
+		<territories>
+			<territory name="aden46_1719_08" minZ="-4267" maxZ="-4067">
+				<node x="-80594" y="47958" />
+				<node x="-80292" y="47957" />
+				<node x="-80292" y="49202" />
+				<node x="-80599" y="49199" />
+			</territory>
+		</territories>
+		<npc id="22247" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+		<npc id="22249" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+		<npc id="22250" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+	</spawn>
+	<spawn name="aden46_1719_09">
+		<territories>
+			<territory name="aden46_1719_09" minZ="-4267" maxZ="-4067">
+				<node x="-80217" y="48904" />
+				<node x="-79915" y="48903" />
+				<node x="-79914" y="49981" />
+				<node x="-80222" y="49979" />
+			</territory>
+		</territories>
+		<npc id="22247" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+		<npc id="22249" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+		<npc id="22250" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+	</spawn>
+	<spawn name="aden46_1719_10">
+		<territories>
+			<territory name="aden46_1719_10" minZ="-4378" maxZ="-4078">
+				<node x="-79832" y="49665" />
+				<node x="-79194" y="49662" />
+				<node x="-79196" y="49982" />
+				<node x="-79839" y="49982" />
+			</territory>
+		</territories>
+		<npc id="22247" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+		<npc id="22249" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+		<npc id="22250" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+	</spawn>
+	<spawn name="aden46_1719_11">
+		<territories>
+			<territory name="aden46_1719_11" minZ="-4352" maxZ="-4152">
+				<node x="-78997" y="49497" />
+				<node x="-78522" y="49496" />
+				<node x="-78521" y="49969" />
+				<node x="-79020" y="49967" />
+			</territory>
+		</territories>
+		<npc id="22249" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+	</spawn>
+	<spawn name="aden46_1719_12">
+		<territories>
+			<territory name="aden46_1719_12" minZ="-4650" maxZ="-4250">
+				<node x="-80212" y="50437" />
+				<node x="-79910" y="50436" />
+				<node x="-79909" y="51515" />
+				<node x="-80217" y="51512" />
+			</territory>
+		</territories>
+		<npc id="22247" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+		<npc id="22249" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+		<npc id="22250" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+	</spawn>
+	<spawn name="aden46_1719_13">
+		<territories>
+			<territory name="aden46_1719_13" minZ="-4761" maxZ="-4461">
+				<node x="-79813" y="51201" />
+				<node x="-79174" y="51197" />
+				<node x="-79176" y="51518" />
+				<node x="-79820" y="51518" />
+			</territory>
+		</territories>
+		<npc id="22247" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+		<npc id="22249" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+		<npc id="22250" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+	</spawn>
+	<spawn name="aden46_1719_14">
+		<territories>
+			<territory name="aden46_1719_14" minZ="-4749" maxZ="-4549">
+				<node x="-79004" y="51223" />
+				<node x="-78528" y="51222" />
+				<node x="-78528" y="51695" />
+				<node x="-79026" y="51693" />
+			</territory>
+		</territories>
+		<npc id="22250" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+	</spawn>
+	<spawn name="aden46_1719_15">
+		<territories>
+			<territory name="aden46_1719_15" minZ="-4742" maxZ="-4542">
+				<node x="-80570" y="52355" />
+				<node x="-79931" y="52351" />
+				<node x="-79934" y="52672" />
+				<node x="-80577" y="52672" />
+			</territory>
+		</territories>
+		<npc id="22250" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+		<npc id="22251" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+	</spawn>
+	<spawn name="aden46_1719_16">
+		<territories>
+			<territory name="aden46_1719_16" minZ="-4753" maxZ="-4553">
+				<node x="-80593" y="52744" />
+				<node x="-80291" y="52743" />
+				<node x="-80291" y="53821" />
+				<node x="-80599" y="53818" />
+			</territory>
+		</territories>
+		<npc id="22250" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+		<npc id="22251" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+		<npc id="22252" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+	</spawn>
+	<spawn name="aden46_1719_17">
+		<territories>
+			<territory name="aden46_1719_17" minZ="-4744" maxZ="-4544">
+				<node x="-82520" y="53507" />
+				<node x="-81065" y="53503" />
+				<node x="-81067" y="53823" />
+				<node x="-82516" y="53814" />
+			</territory>
+		</territories>
+		<npc id="22250" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+		<npc id="22251" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+		<npc id="22252" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+	</spawn>
+	<spawn name="aden46_1719_18">
+		<territories>
+			<territory name="aden46_1719_18" minZ="-4839" maxZ="-4639">
+				<node x="-82119" y="54284" />
+				<node x="-81460" y="54285" />
+				<node x="-81455" y="54959" />
+				<node x="-82120" y="54960" />
+			</territory>
+		</territories>
+		<npc id="22251" count="3" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+	</spawn>
+	<spawn name="aden46_1719_19">
+		<territories>
+			<territory name="aden46_1719_19" minZ="-4936" maxZ="-4736">
+				<node x="-83866" y="54657" />
+				<node x="-82410" y="54654" />
+				<node x="-82412" y="54974" />
+				<node x="-83861" y="54964" />
+			</territory>
+		</territories>
+		<npc id="22250" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+		<npc id="22251" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+		<npc id="22252" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+	</spawn>
+	<spawn name="aden46_1719_20">
+		<territories>
+			<territory name="aden46_1719_20" minZ="-4839" maxZ="-4639">
+				<node x="-84815" y="54290" />
+				<node x="-84156" y="54290" />
+				<node x="-84151" y="54964" />
+				<node x="-84817" y="54965" />
+			</territory>
+		</territories>
+		<npc id="22252" count="3" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+	</spawn>
+	<spawn name="aden46_1719_21">
+		<territories>
+			<territory name="aden46_1719_21" minZ="-4744" maxZ="-4544">
+				<node x="-84062" y="53119" />
+				<node x="-82606" y="53115" />
+				<node x="-82608" y="53435" />
+				<node x="-84057" y="53426" />
+			</territory>
+		</territories>
+		<npc id="22250" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+		<npc id="22251" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+		<npc id="22252" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+	</spawn>
+	<spawn name="aden46_1719_22">
+		<territories>
+			<territory name="aden46_1719_22" minZ="-4748" maxZ="-4368">
+				<node x="-85600" y="53506" />
+				<node x="-84144" y="53502" />
+				<node x="-84147" y="53823" />
+				<node x="-85595" y="53813" />
+			</territory>
+		</territories>
+		<npc id="22250" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+		<npc id="22251" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+		<npc id="22252" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+	</spawn>
+	<spawn name="aden46_1719_23">
+		<territories>
+			<territory name="aden46_1719_23" minZ="-4466" maxZ="-4166">
+				<node x="-86733" y="53519" />
+				<node x="-85690" y="53513" />
+				<node x="-85694" y="53796" />
+				<node x="-86744" y="53803" />
+			</territory>
+		</territories>
+		<npc id="22250" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Leopard -->
+		<npc id="22251" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+		<npc id="22252" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+	</spawn>
+	<spawn name="aden46_1719_24">
+		<territories>
+			<territory name="aden46_1719_24" minZ="-4367" maxZ="-4167">
+				<node x="-86742" y="51980" />
+				<node x="-86439" y="51979" />
+				<node x="-86436" y="53367" />
+				<node x="-86744" y="53364" />
+			</territory>
+		</territories>
+		<npc id="22251" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Captain -->
+		<npc id="22252" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+		<npc id="22253" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+	</spawn>
+	<spawn name="aden46_1719_25">
+		<territories>
+			<territory name="aden46_1719_25" minZ="-4452" maxZ="-4152">
+				<node x="-87491" y="52372" />
+				<node x="-86448" y="52366" />
+				<node x="-86452" y="52649" />
+				<node x="-87502" y="52657" />
+			</territory>
+		</territories>
+		<npc id="22252" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+		<npc id="22253" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+	</spawn>
+	<spawn name="aden46_1719_26">
+		<territories>
+			<territory name="aden46_1719_26" minZ="-4456" maxZ="-4256">
+				<node x="-88123" y="52375" />
+				<node x="-87647" y="52374" />
+				<node x="-87647" y="52848" />
+				<node x="-88145" y="52845" />
+			</territory>
+		</territories>
+		<npc id="22252" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+	</spawn>
+	<spawn name="aden46_1719_27">
+		<territories>
+			<territory name="aden46_1719_27" minZ="-4271" maxZ="-4071">
+				<node x="-87122" y="51211" />
+				<node x="-86439" y="51215" />
+				<node x="-86444" y="51499" />
+				<node x="-87133" y="51495" />
+			</territory>
+		</territories>
+		<npc id="22252" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Grizzly -->
+		<npc id="22253" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+	</spawn>
+	<spawn name="aden46_1719_30">
+		<territories>
+			<territory name="aden46_1719_30" minZ="-4353" maxZ="-4153">
+				<node x="-85912" y="49872" />
+				<node x="-85437" y="49871" />
+				<node x="-85436" y="50344" />
+				<node x="-85934" y="50342" />
+			</territory>
+		</territories>
+		<npc id="22253" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22255" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Commander -->
+	</spawn>
+	<spawn name="aden46_1719_31">
+		<territories>
+			<territory name="aden46_1719_31" minZ="-4272" maxZ="-4072">
+				<node x="-86733" y="49300" />
+				<node x="-85280" y="49301" />
+				<node x="-85287" y="49584" />
+				<node x="-86731" y="49585" />
+			</territory>
+		</territories>
+		<npc id="22253" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22254" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Archer -->
+		<npc id="22255" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Commander -->
+	</spawn>
+	<spawn name="aden46_1719_32">
+		<territories>
+			<territory name="aden46_1719_32" minZ="-4647" maxZ="-4247">
+				<node x="-85195" y="50057" />
+				<node x="-84892" y="50056" />
+				<node x="-84905" y="51127" />
+				<node x="-85213" y="51124" />
+			</territory>
+		</territories>
+		<npc id="22253" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22254" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Archer -->
+		<npc id="22255" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Commander -->
+	</spawn>
+	<spawn name="aden46_1719_33">
+		<territories>
+			<territory name="aden46_1719_33" minZ="-4265" maxZ="-4065">
+				<node x="-84434" y="49296" />
+				<node x="-83775" y="49296" />
+				<node x="-83770" y="49970" />
+				<node x="-84435" y="49971" />
+			</territory>
+		</territories>
+		<npc id="22253" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22254" count="1" respawnTime="60sec" respawnRandom="20sec" /> <!-- Shady Muertos Archer -->
+		<npc id="22256" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Wizard -->
+	</spawn>
+	<spawn name="aden46_1719_34">
+		<territories>
+			<territory name="aden46_1719_34" minZ="-4626" maxZ="-4256">
+				<node x="-83279" y="49672" />
+				<node x="-82594" y="49673" />
+				<node x="-82599" y="49972" />
+				<node x="-83279" y="49973" />
+			</territory>
+		</territories>
+		<npc id="22253" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22255" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Commander -->
+	</spawn>
+	<spawn name="aden46_1719_35">
+		<territories>
+			<territory name="aden46_1719_35" minZ="-4649" maxZ="-4449">
+				<node x="-82129" y="49676" />
+				<node x="-81444" y="49677" />
+				<node x="-81449" y="49977" />
+				<node x="-82129" y="49977" />
+			</territory>
+		</territories>
+		<npc id="22253" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22256" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Wizard -->
+	</spawn>
+	<spawn name="aden46_1719_36">
+		<territories>
+			<territory name="aden46_1719_36" minZ="-4643" maxZ="-4443">
+				<node x="-81367" y="50073" />
+				<node x="-81065" y="50072" />
+				<node x="-81061" y="51896" />
+				<node x="-81369" y="51894" />
+			</territory>
+		</territories>
+		<npc id="22253" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22254" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Archer -->
+		<npc id="22255" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Commander -->
+	</spawn>
+	<spawn name="aden46_1719_37">
+		<territories>
+			<territory name="aden46_1719_37" minZ="-4650" maxZ="-4450">
+				<node x="-82915" y="51983" />
+				<node x="-81445" y="51979" />
+				<node x="-81450" y="52279" />
+				<node x="-82914" y="52284" />
+			</territory>
+		</territories>
+		<npc id="22253" count="3" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22254" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Archer -->
+		<npc id="22256" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Wizard -->
+	</spawn>
+	<spawn name="aden46_1719_38">
+		<territories>
+			<territory name="aden46_1719_38" minZ="-4774" maxZ="-4574">
+				<node x="-84200" y="50614" />
+				<node x="-82070" y="50601" />
+				<node x="-82077" y="51335" />
+				<node x="-84196" y="51332" />
+			</territory>
+		</territories>
+		<npc id="22253" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22254" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Archer -->
+		<npc id="22255" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Commander -->
+		<npc id="22256" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Wizard -->
+	</spawn>
+	<spawn name="aden48_1619_01">
+		<territories>
+			<territory name="aden48_1619_01" minZ="1279" maxZ="1679">
+				<node x="-122076" y="37905" />
+				<node x="-119579" y="37590" />
+				<node x="-118958" y="38616" />
+				<node x="-119861" y="39101" />
+				<node x="-122134" y="38421" />
+			</territory>
+		</territories>
+		<npc id="22228" count="6" respawnTime="15sec" /> <!-- Grey Elpy -->
+		<npc id="22229" count="6" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+	</spawn>
+	<spawn name="aden48_1619_02">
+		<territories>
+			<territory name="aden48_1619_02" minZ="1230" maxZ="1630">
+				<node x="-118536" y="37149" />
+				<node x="-117401" y="36959" />
+				<node x="-115708" y="37669" />
+				<node x="-115996" y="38758" />
+				<node x="-116947" y="39111" />
+				<node x="-118383" y="37886" />
+				<node x="-119200" y="38135" />
+				<node x="-119419" y="37725" />
+			</territory>
+		</territories>
+		<npc id="22228" count="8" respawnTime="15sec" /> <!-- Grey Elpy -->
+		<npc id="22229" count="8" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+	</spawn>
+	<spawn name="aden48_1619_03">
+		<territories>
+			<territory name="aden48_1619_03" minZ="1111" maxZ="1561">
+				<node x="-120229" y="39052" />
+				<node x="-119757" y="39206" />
+				<node x="-120206" y="40078" />
+				<node x="-121942" y="41265" />
+				<node x="-122137" y="40962" />
+			</territory>
+		</territories>
+		<npc id="22228" count="4" respawnTime="15sec" /> <!-- Grey Elpy -->
+		<npc id="22229" count="4" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+	</spawn>
+	<spawn name="aden48_1619_04">
+		<territories>
+			<territory name="aden48_1619_04" minZ="832" maxZ="1332">
+				<node x="-122231" y="40975" />
+				<node x="-122112" y="41231" />
+				<node x="-122425" y="42588" />
+				<node x="-122956" y="42872" />
+				<node x="-123028" y="41616" />
+			</territory>
+		</territories>
+		<npc id="22228" count="2" respawnTime="15sec" /> <!-- Grey Elpy -->
+		<npc id="22229" count="2" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+	</spawn>
+	<spawn name="aden48_1619_05">
+		<territories>
+			<territory name="aden48_1619_05" minZ="824" maxZ="1224">
+				<node x="-122773" y="43271" />
+				<node x="-122737" y="44220" />
+				<node x="-123798" y="46540" />
+				<node x="-125271" y="46171" />
+				<node x="-125647" y="45092" />
+				<node x="-124767" y="43602" />
+			</territory>
+		</territories>
+		<npc id="22228" count="10" respawnTime="15sec" /> <!-- Grey Elpy -->
+		<npc id="22229" count="10" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+	</spawn>
+	<spawn name="aden49_1619_01">
+		<territories>
+			<territory name="aden49_1619_01" minZ="-1297" maxZ="-597">
+				<node x="-112144" y="45559" />
+				<node x="-110619" y="45287" />
+				<node x="-110148" y="48134" />
+				<node x="-110886" y="48954" />
+				<node x="-112236" y="48412" />
+			</territory>
+		</territories>
+		<npc id="22240" count="8" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="8" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1619_01s">
+		<territories>
+			<territory name="aden49_1619_01s" minZ="-1128" maxZ="-828">
+				<node x="-112001" y="45999" />
+				<node x="-111054" y="46015" />
+				<node x="-110710" y="47598" />
+				<node x="-111986" y="47267" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1619_02">
+		<territories>
+			<territory name="aden49_1619_02" minZ="-1449" maxZ="-749">
+				<node x="-110362" y="50249" />
+				<node x="-108767" y="49680" />
+				<node x="-107101" y="51165" />
+				<node x="-108180" y="52533" />
+				<node x="-111026" y="51428" />
+			</territory>
+		</territories>
+		<npc id="22240" count="8" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="8" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1619_02s">
+		<territories>
+			<territory name="aden49_1619_02s" minZ="-1082" maxZ="-782">
+				<node x="-109855" y="50633" />
+				<node x="-108006" y="51569" />
+				<node x="-108478" y="52278" />
+				<node x="-109732" y="51723" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1619_04">
+		<territories>
+			<territory name="aden49_1619_04" minZ="-1570" maxZ="-870">
+				<node x="-110021" y="46513" />
+				<node x="-107997" y="45573" />
+				<node x="-105941" y="47098" />
+				<node x="-107258" y="48555" />
+				<node x="-109908" y="48284" />
+			</territory>
+		</territories>
+		<npc id="22240" count="10" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="10" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1619_04s">
+		<territories>
+			<territory name="aden49_1619_04s" minZ="-1535" maxZ="-1235">
+				<node x="-108426" y="46771" />
+				<node x="-106745" y="47245" />
+				<node x="-107599" y="48423" />
+				<node x="-108605" y="47845" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="2" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1619_05">
+		<territories>
+			<territory name="aden49_1619_05" minZ="-2127" maxZ="-827">
+				<node x="-105758" y="46322" />
+				<node x="-102227" y="45454" />
+				<node x="-100555" y="49033" />
+				<node x="-102239" y="50040" />
+				<node x="-106105" y="49448" />
+			</territory>
+		</territories>
+		<npc id="22240" count="15" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="15" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="15" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1619_05s">
+		<territories>
+			<territory name="aden49_1619_05s" minZ="-1244" maxZ="-944">
+				<node x="-103116" y="45909" />
+				<node x="-102220" y="46586" />
+				<node x="-102887" y="47304" />
+				<node x="-103804" y="46567" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="2" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1619_06">
+		<territories>
+			<territory name="aden49_1619_06" minZ="-1900" maxZ="-1200">
+				<node x="-105690" y="43286" />
+				<node x="-102501" y="43674" />
+				<node x="-102371" y="44834" />
+				<node x="-106170" y="46507" />
+				<node x="-107424" y="45405" />
+			</territory>
+		</territories>
+		<npc id="22240" count="10" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="12" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="10" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1619_061s">
+		<territories>
+			<territory name="aden49_1619_061s" minZ="-1602" maxZ="-1302">
+				<node x="-105752" y="44789" />
+				<node x="-105662" y="45766" />
+				<node x="-105901" y="45969" />
+				<node x="-106571" y="45134" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="2" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1619_062s">
+		<territories>
+			<territory name="aden49_1619_062s" minZ="-1523" maxZ="-1223">
+				<node x="-103988" y="43626" />
+				<node x="-102692" y="43981" />
+				<node x="-102972" y="44830" />
+				<node x="-104301" y="44247" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="2" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1619_07">
+		<territories>
+			<territory name="aden49_1619_07" minZ="-1961" maxZ="-1261">
+				<node x="-106338" y="40810" />
+				<node x="-105679" y="41840" />
+				<node x="-106451" y="43395" />
+				<node x="-108153" y="44775" />
+				<node x="-108709" y="42970" />
+			</territory>
+		</territories>
+		<npc id="22240" count="10" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="10" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1619_07s">
+		<territories>
+			<territory name="aden49_1619_07s" minZ="-1538" maxZ="-1238">
+				<node x="-108005" y="42391" />
+				<node x="-107225" y="42907" />
+				<node x="-108035" y="43870" />
+				<node x="-108465" y="42951" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1619_08">
+		<territories>
+			<territory name="aden49_1619_08" minZ="-2376" maxZ="-1576">
+				<node x="-105118" y="39615" />
+				<node x="-103096" y="39433" />
+				<node x="-101545" y="39995" />
+				<node x="-105553" y="41725" />
+				<node x="-106109" y="40847" />
+			</territory>
+		</territories>
+		<npc id="22240" count="8" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="10" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1619_08s">
+		<territories>
+			<territory name="aden49_1619_08s" minZ="-1895" maxZ="-1645">
+				<node x="-103932" y="39593" />
+				<node x="-103353" y="39958" />
+				<node x="-105006" y="40700" />
+				<node x="-105377" y="40035" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="3" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1719_021s">
+		<territories>
+			<territory name="aden49_1719_021s" minZ="-2774" maxZ="-2474">
+				<node x="-92225" y="54472" />
+				<node x="-91136" y="54472" />
+				<node x="-91005" y="55772" />
+				<node x="-92338" y="55678" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="3" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1719_022s">
+		<territories>
+			<territory name="aden49_1719_022s" minZ="-2608" maxZ="-2308">
+				<node x="-90652" y="51962" />
+				<node x="-89563" y="51962" />
+				<node x="-89432" y="53263" />
+				<node x="-90765" y="53169" />
+			</territory>
+		</territories>
+		<npc id="22241" count="3" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+	</spawn>
+	<spawn name="aden49_1719_023s">
+		<territories>
+			<territory name="aden49_1719_023s" minZ="-2483" maxZ="-2183">
+				<node x="-88223" y="53219" />
+				<node x="-87040" y="53947" />
+				<node x="-87434" y="55470" />
+				<node x="-88484" y="54466" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="3" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1719_031s">
+		<territories>
+			<territory name="aden49_1719_031s" minZ="-3419" maxZ="-2219">
+				<node x="-82568" y="53084" />
+				<node x="-81446" y="54428" />
+				<node x="-83757" y="56594" />
+				<node x="-84704" y="54810" />
+			</territory>
+		</territories>
+		<npc id="22241" count="4" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="4" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1719_032s">
+		<territories>
+			<territory name="aden49_1719_032s" minZ="-3552" maxZ="-2952">
+				<node x="-80564" y="51166" />
+				<node x="-78324" y="53259" />
+				<node x="-80596" y="53738" />
+				<node x="-81563" y="51978" />
+			</territory>
+		</territories>
+		<npc id="22241" count="4" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="4" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1719_041s">
+		<territories>
+			<territory name="aden49_1719_041s" minZ="-2865" maxZ="-2265">
+				<node x="-79547" y="44846" />
+				<node x="-77692" y="45863" />
+				<node x="-78504" y="46924" />
+				<node x="-80062" y="45540" />
+			</territory>
+		</territories>
+		<npc id="22241" count="3" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="3" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1719_042s">
+		<territories>
+			<territory name="aden49_1719_042s" minZ="-3638" maxZ="-2938">
+				<node x="-77802" y="48209" />
+				<node x="-75812" y="48697" />
+				<node x="-76336" y="50835" />
+				<node x="-78475" y="48915" />
+			</territory>
+		</territories>
+		<npc id="22241" count="3" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22243" count="3" respawnTime="15sec" /> <!-- Muertos Captain -->
+	</spawn>
+	<spawn name="aden49_1719_043s">
+		<territories>
+			<territory name="aden49_1719_043s" minZ="-3113" maxZ="-2513">
+				<node x="-75017" y="44624" />
+				<node x="-74210" y="45331" />
+				<node x="-74622" y="47397" />
+				<node x="-76316" y="45854" />
+			</territory>
+		</territories>
+		<npc id="22243" count="3" respawnTime="15sec" /> <!-- Muertos Captain -->
+		<npc id="22244" count="3" respawnTime="15sec" /> <!-- Crimson Spider -->
+	</spawn>
+	<spawn name="aden49_1719_06">
+		<territories>
+			<territory name="aden49_1719_06" minZ="-2741" maxZ="-2041">
+				<node x="-79934" y="38717" />
+				<node x="-77435" y="39170" />
+				<node x="-76173" y="41914" />
+				<node x="-78033" y="42518" />
+				<node x="-79932" y="39669" />
+			</territory>
+		</territories>
+		<npc id="22242" count="8" respawnTime="15sec" /> <!-- Muertos Warrior -->
+		<npc id="22243" count="8" respawnTime="15sec" /> <!-- Muertos Captain -->
+		<npc id="22244" count="8" respawnTime="15sec" /> <!-- Crimson Spider -->
+	</spawn>
+	<spawn name="aden49_1719_07">
+		<territories>
+			<territory name="aden49_1719_07" minZ="-2798" maxZ="-2098">
+				<node x="-84312" y="38119" />
+				<node x="-81728" y="39067" />
+				<node x="-81107" y="42185" />
+				<node x="-84380" y="40543" />
+				<node x="-85699" y="39277" />
+			</territory>
+		</territories>
+		<npc id="22241" count="8" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="8" respawnTime="15sec" /> <!-- Muertos Warrior -->
+		<npc id="22243" count="8" respawnTime="15sec" /> <!-- Muertos Captain -->
+	</spawn>
+	<spawn name="aden49_1719_09">
+		<territories>
+			<territory name="aden49_1719_09" minZ="-2497" maxZ="-1997">
+				<node x="-93449" y="39526" />
+				<node x="-91308" y="39464" />
+				<node x="-89135" y="40055" />
+				<node x="-91346" y="40726" />
+				<node x="-94287" y="40020" />
+			</territory>
+		</territories>
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="3" respawnTime="15sec" /> <!-- Muertos Warrior -->
+		<npc id="22243" count="3" respawnTime="15sec" /> <!-- Muertos Captain -->
+	</spawn>
+	<spawn name="aden50_1619_01">
+		<territories>
+			<territory name="aden50_1619_01" minZ="-2715" maxZ="-2415">
+				<node x="-113876" y="62670" />
+				<node x="-112677" y="62422" />
+				<node x="-111371" y="63092" />
+				<node x="-112087" y="64717" />
+				<node x="-113480" y="65191" />
+				<node x="-114798" y="64443" />
+			</territory>
+		</territories>
+		<npc id="22236" count="3" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="5" respawnTime="15sec" /> <!-- Mountain Fungus -->
+		<npc id="22238" count="5" respawnTime="15sec" /> <!-- Mountain Werewolf Chief -->
+	</spawn>
+	<spawn name="aden50_1619_02">
+		<territories>
+			<territory name="aden50_1619_02" minZ="-3055" maxZ="-2305">
+				<node x="-109791" y="60097" />
+				<node x="-107917" y="58572" />
+				<node x="-104561" y="59180" />
+				<node x="-106409" y="61349" />
+				<node x="-109265" y="62988" />
+				<node x="-111053" y="62219" />
+			</territory>
+		</territories>
+		<npc id="22236" count="8" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="12" respawnTime="15sec" /> <!-- Mountain Fungus -->
+		<npc id="22238" count="10" respawnTime="15sec" /> <!-- Mountain Werewolf Chief -->
+	</spawn>
+	<spawn name="aden50_1619_03">
+		<territories>
+			<territory name="aden50_1619_03" minZ="-3036" maxZ="-2336">
+				<node x="-109786" y="64320" />
+				<node x="-107252" y="63136" />
+				<node x="-106477" y="64105" />
+				<node x="-106622" y="65318" />
+				<node x="-109170" y="65301" />
+			</territory>
+		</territories>
+		<npc id="22237" count="4" respawnTime="15sec" /> <!-- Mountain Fungus -->
+		<npc id="22238" count="4" respawnTime="15sec" /> <!-- Mountain Werewolf Chief -->
+		<npc id="22239" count="4" respawnTime="15sec" /> <!-- Muertos Guard -->
+	</spawn>
+	<spawn name="aden50_1619_04">
+		<territories>
+			<territory name="aden50_1619_04" minZ="-3302" maxZ="-2602">
+				<node x="-104915" y="60805" />
+				<node x="-103414" y="61491" />
+				<node x="-103184" y="63139" />
+				<node x="-104752" y="65051" />
+				<node x="-106894" y="62911" />
+			</territory>
+		</territories>
+		<npc id="22236" count="5" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22238" count="5" respawnTime="15sec" /> <!-- Mountain Werewolf Chief -->
+		<npc id="22239" count="5" respawnTime="15sec" /> <!-- Muertos Guard -->
+	</spawn>
+	<spawn name="aden50_1619_05">
+		<territories>
+			<territory name="aden50_1619_05" minZ="-3473" maxZ="-2973">
+				<node x="-102811" y="61688" />
+				<node x="-101536" y="61194" />
+				<node x="-101437" y="62082" />
+				<node x="-102127" y="63870" />
+				<node x="-103462" y="64281" />
+			</territory>
+		</territories>
+		<npc id="22238" count="4" respawnTime="15sec" /> <!-- Mountain Werewolf Chief -->
+		<npc id="22239" count="4" respawnTime="15sec" /> <!-- Muertos Guard -->
+	</spawn>
+	<spawn name="aden50_1619_06">
+		<territories>
+			<territory name="aden50_1619_06" minZ="-3601" maxZ="-3101">
+				<node x="-100966" y="59407" />
+				<node x="-99438" y="59311" />
+				<node x="-98609" y="60374" />
+				<node x="-101379" y="61518" />
+				<node x="-102138" y="60330" />
+			</territory>
+		</territories>
+		<npc id="22238" count="4" respawnTime="15sec" /> <!-- Mountain Werewolf Chief -->
+		<npc id="22239" count="4" respawnTime="15sec" /> <!-- Muertos Guard -->
+	</spawn>
+	<spawn name="aden50_1619_07s">
+		<territories>
+			<territory name="aden50_1619_07s" minZ="-2783" maxZ="-2383">
+				<node x="-108468" y="60220" />
+				<node x="-107444" y="60535" />
+				<node x="-108409" y="61931" />
+				<node x="-108871" y="61200" />
+			</territory>
+		</territories>
+		<npc id="22238" count="3" respawnTime="15sec" /> <!-- Mountain Werewolf Chief -->
+	</spawn>
+	<spawn name="aden50_1619_08s">
+		<territories>
+			<territory name="aden50_1619_08s" minZ="-2994" maxZ="-2694">
+				<node x="-104965" y="62223" />
+				<node x="-103891" y="62669" />
+				<node x="-104365" y="63886" />
+				<node x="-105557" y="62874" />
+			</territory>
+		</territories>
+		<npc id="22236" count="2" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22239" count="3" respawnTime="15sec" /> <!-- Muertos Guard -->
+	</spawn>
+	<spawn name="aden50_1619_09s">
+		<territories>
+			<territory name="aden50_1619_09s" minZ="-3555" maxZ="-3255">
+				<node x="-100753" y="59559" />
+				<node x="-99644" y="60026" />
+				<node x="-100620" y="60913" />
+				<node x="-101348" y="60297" />
+			</territory>
+		</territories>
+		<npc id="22238" count="2" respawnTime="15sec" /> <!-- Mountain Werewolf Chief -->
+		<npc id="22239" count="2" respawnTime="15sec" /> <!-- Muertos Guard -->
+	</spawn>
+	<spawn name="aden50_1620_01">
+		<territories>
+			<territory name="aden50_1620_01" minZ="-3466" maxZ="-3066">
+				<node x="-127855" y="74814" />
+				<node x="-126002" y="74608" />
+				<node x="-124997" y="76651" />
+				<node x="-128046" y="76429" />
+			</territory>
+		</territories>
+		<npc id="22234" count="7" respawnTime="15sec" /> <!-- Green Goblin -->
+		<npc id="22235" count="5" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+	</spawn>
+	<spawn name="aden50_1620_02">
+		<territories>
+			<territory name="aden50_1620_02" minZ="-3515" maxZ="-3115">
+				<node x="-126576" y="76568" />
+				<node x="-125541" y="76662" />
+				<node x="-124939" y="77689" />
+				<node x="-126037" y="78380" />
+			</territory>
+		</territories>
+		<npc id="22234" count="3" respawnTime="15sec" /> <!-- Green Goblin -->
+		<npc id="22235" count="2" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+	</spawn>
+	<spawn name="aden50_1620_03">
+		<territories>
+			<territory name="aden50_1620_03" minZ="-3558" maxZ="-3158">
+				<node x="-124200" y="79030" />
+				<node x="-123688" y="77752" />
+				<node x="-123005" y="79189" />
+				<node x="-123355" y="81072" />
+				<node x="-123894" y="80500" />
+			</territory>
+		</territories>
+		<npc id="22234" count="4" respawnTime="15sec" /> <!-- Green Goblin -->
+		<npc id="22235" count="4" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+	</spawn>
+	<spawn name="aden50_1620_04">
+		<territories>
+			<territory name="aden50_1620_04" minZ="-3351" maxZ="-2851">
+				<node x="-122708" y="77430" />
+				<node x="-122089" y="76979" />
+				<node x="-120635" y="79413" />
+				<node x="-120269" y="81635" />
+				<node x="-121304" y="82110" />
+				<node x="-122438" y="80996" />
+			</territory>
+		</territories>
+		<npc id="22234" count="8" respawnTime="15sec" /> <!-- Green Goblin -->
+		<npc id="22235" count="8" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+	</spawn>
+	<spawn name="aden50_1620_05">
+		<territories>
+			<territory name="aden50_1620_05" minZ="-3210" maxZ="-2860">
+				<node x="-122405" y="80356" />
+				<node x="-121736" y="79538" />
+				<node x="-120305" y="80138" />
+				<node x="-120578" y="81561" />
+				<node x="-122054" y="81486" />
+			</territory>
+		</territories>
+		<npc id="22234" count="3" respawnTime="15sec" /> <!-- Green Goblin -->
+		<npc id="22235" count="3" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+	</spawn>
+	<spawn name="aden50_1620_06">
+		<territories>
+			<territory name="aden50_1620_06" minZ="-3618" maxZ="-3168">
+				<node x="-127026" y="83094" />
+				<node x="-125772" y="79828" />
+				<node x="-124880" y="80329" />
+				<node x="-124385" y="82993" />
+				<node x="-125178" y="84302" />
+			</territory>
+		</territories>
+		<npc id="22234" count="7" respawnTime="15sec" /> <!-- Green Goblin -->
+		<npc id="22235" count="7" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+	</spawn>
+	<spawn name="aden50_1620_07">
+		<territories>
+			<territory name="aden50_1620_07" minZ="-3776" maxZ="-2876">
+				<node x="-122718" y="86163" />
+				<node x="-122901" y="82475" />
+				<node x="-117500" y="84255" />
+				<node x="-115519" y="86361" />
+				<node x="-115615" y="87411" />
+				<node x="-118451" y="89357" />
+			</territory>
+		</territories>
+		<npc id="22234" count="12" respawnTime="15sec" /> <!-- Green Goblin -->
+		<npc id="22235" count="12" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="10" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_071s">
+		<territories>
+			<territory name="aden50_1620_071s" minZ="-3579" maxZ="-3279">
+				<node x="-120940" y="85669" />
+				<node x="-119428" y="85896" />
+				<node x="-119775" y="87337" />
+				<node x="-121242" y="86897" />
+			</territory>
+		</territories>
+		<npc id="22235" count="2" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="2" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_072s">
+		<territories>
+			<territory name="aden50_1620_072s" minZ="-3592" maxZ="-3292">
+				<node x="-117094" y="85946" />
+				<node x="-115474" y="86181" />
+				<node x="-116037" y="87645" />
+				<node x="-117349" y="87074" />
+			</territory>
+		</territories>
+		<npc id="22235" count="2" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="2" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_08">
+		<territories>
+			<territory name="aden50_1620_08" minZ="-3627" maxZ="-2927">
+				<node x="-117821" y="83638" />
+				<node x="-117068" y="80905" />
+				<node x="-114388" y="81209" />
+				<node x="-112648" y="81926" />
+				<node x="-112792" y="85369" />
+				<node x="-114451" y="86639" />
+			</territory>
+		</territories>
+		<npc id="22234" count="10" respawnTime="15sec" /> <!-- Green Goblin -->
+		<npc id="22235" count="14" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="10" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_08s">
+		<territories>
+			<territory name="aden50_1620_08s" minZ="-3309" maxZ="-3009">
+				<node x="-115971" y="82213" />
+				<node x="-114546" y="82976" />
+				<node x="-115506" y="84036" />
+				<node x="-116349" y="83302" />
+			</territory>
+		</territories>
+		<npc id="22235" count="2" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="2" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_09">
+		<territories>
+			<territory name="aden50_1620_09" minZ="-3847" maxZ="-3347">
+				<node x="-123342" y="89277" />
+				<node x="-121740" y="88840" />
+				<node x="-118934" y="90157" />
+				<node x="-118737" y="92456" />
+				<node x="-122219" y="91471" />
+			</territory>
+		</territories>
+		<npc id="22235" count="10" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="10" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_10">
+		<territories>
+			<territory name="aden50_1620_10" minZ="-3771" maxZ="-3071">
+				<node x="-117793" y="89251" />
+				<node x="-112737" y="85666" />
+				<node x="-112660" y="88444" />
+				<node x="-113911" y="89843" />
+				<node x="-115037" y="90538" />
+			</territory>
+		</territories>
+		<npc id="22235" count="8" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="8" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_11">
+		<territories>
+			<territory name="aden50_1620_11" minZ="-3418" maxZ="-2818">
+				<node x="-114892" y="91702" />
+				<node x="-111536" y="88408" />
+				<node x="-110413" y="90052" />
+				<node x="-111359" y="91727" />
+				<node x="-113058" y="92771" />
+			</territory>
+		</territories>
+		<npc id="22235" count="9" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="9" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_12">
+		<territories>
+			<territory name="aden50_1620_12" minZ="-3537" maxZ="-3037">
+				<node x="-110210" y="86780" />
+				<node x="-107329" y="85077" />
+				<node x="-107126" y="86113" />
+				<node x="-107533" y="87540" />
+				<node x="-109059" y="89788" />
+			</territory>
+		</territories>
+		<npc id="22235" count="8" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="8" respawnTime="15sec" /> <!-- Muertos Archer -->
+	</spawn>
+	<spawn name="aden50_1620_13">
+		<territories>
+			<territory name="aden50_1620_13" minZ="-3725" maxZ="-3125">
+				<node x="-111866" y="84785" />
+				<node x="-110876" y="79995" />
+				<node x="-108772" y="81726" />
+				<node x="-107891" y="85095" />
+				<node x="-110920" y="86730" />
+			</territory>
+		</territories>
+		<npc id="22235" count="8" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="8" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="8" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="aden50_1620_13s">
+		<territories>
+			<territory name="aden50_1620_13s" minZ="-3711" maxZ="-3311">
+				<node x="-110092" y="83218" />
+				<node x="-108580" y="83445" />
+				<node x="-108927" y="84886" />
+				<node x="-110394" y="84446" />
+			</territory>
+		</territories>
+		<npc id="22236" count="2" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="2" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="aden50_1620_14">
+		<territories>
+			<territory name="aden50_1620_14" minZ="-3590" maxZ="-2990">
+				<node x="-110967" y="79851" />
+				<node x="-110401" y="78119" />
+				<node x="-108050" y="78532" />
+				<node x="-107239" y="79278" />
+				<node x="-107042" y="81555" />
+				<node x="-108011" y="82753" />
+			</territory>
+		</territories>
+		<npc id="22235" count="8" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="8" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="8" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="aden50_1620_14s">
+		<territories>
+			<territory name="aden50_1620_14s" minZ="-3376" maxZ="-3076">
+				<node x="-108107" y="78966" />
+				<node x="-107780" y="79719" />
+				<node x="-108297" y="80501" />
+				<node x="-109802" y="80004" />
+				<node x="-109409" y="79070" />
+			</territory>
+		</territories>
+		<npc id="22235" count="2" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="1" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="2" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="aden50_1620_15">
+		<territories>
+			<territory name="aden50_1620_15" minZ="-3576" maxZ="-2976">
+				<node x="-114888" y="80658" />
+				<node x="-114076" y="78743" />
+				<node x="-112866" y="78740" />
+				<node x="-111778" y="79834" />
+				<node x="-112716" y="81801" />
+			</territory>
+		</territories>
+		<npc id="22235" count="4" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="4" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="4" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="aden50_1620_16">
+		<territories>
+			<territory name="aden50_1620_16" minZ="-3315" maxZ="-2915">
+				<node x="-115384" y="77517" />
+				<node x="-114779" y="75454" />
+				<node x="-113189" y="74666" />
+				<node x="-111564" y="76387" />
+				<node x="-112005" y="77553" />
+				<node x="-114020" y="78664" />
+			</territory>
+		</territories>
+		<npc id="22235" count="7" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="5" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="7" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="aden50_1620_17">
+		<territories>
+			<territory name="aden50_1620_17" minZ="-3410" maxZ="-2710">
+				<node x="-110312" y="77901" />
+				<node x="-110126" y="74662" />
+				<node x="-109430" y="74176" />
+				<node x="-108073" y="75086" />
+				<node x="-108742" y="77793" />
+				<node x="-109588" y="78120" />
+			</territory>
+		</territories>
+		<npc id="22235" count="4" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="4" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="4" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="aden50_1620_18">
+		<territories>
+			<territory name="aden50_1620_18" minZ="-3296" maxZ="-2896">
+				<node x="-115690" y="74720" />
+				<node x="-115838" y="71255" />
+				<node x="-115161" y="71122" />
+				<node x="-112539" y="73484" />
+				<node x="-114757" y="75112" />
+			</territory>
+		</territories>
+		<npc id="22235" count="8" respawnTime="15sec" /> <!-- Mountain Werewolf -->
+		<npc id="22236" count="8" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="8" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="aden50_1620_19">
+		<territories>
+			<territory name="aden50_1620_19" minZ="-3233" maxZ="-2633">
+				<node x="-112916" y="71622" />
+				<node x="-112977" y="70808" />
+				<node x="-112132" y="69822" />
+				<node x="-110792" y="71297" />
+				<node x="-111617" y="73021" />
+			</territory>
+		</territories>
+		<npc id="22236" count="3" respawnTime="15sec" /> <!-- Muertos Archer -->
+		<npc id="22237" count="5" respawnTime="15sec" /> <!-- Mountain Fungus -->
+	</spawn>
+	<spawn name="IsleOfSoulsSpawns">
+		<npc id="32335" x="-126133" y="83062" z="-3408" heading="5082" respawnTime="60sec" />
+		<npc id="32134" x="-125872" y="38016" z="1232" heading="0" respawnTime="60sec" />
+		<npc id="32133" x="-125872" y="38208" z="1232" heading="0" respawnTime="60sec" />
+		<npc id="32335" x="-125073" y="72456" z="-2688" heading="35439" respawnTime="60sec" />
+		<npc id="32191" x="-124624" y="51584" z="-540" heading="8172" respawnTime="60sec" />
+		<npc id="32335" x="-124570" y="45944" z="920" heading="9766" respawnTime="60sec" />
+		<npc id="32335" x="-124570" y="63088" z="-2776" heading="29962" respawnTime="60sec" />
+		<npc id="32192" x="-124064" y="51584" z="-540" heading="22896" respawnTime="60sec" />
+		<npc id="32336" x="-122455" y="72302" z="-2976" heading="49232" respawnTime="60sec" />
+		<npc id="32136" x="-122400" y="38432" z="1440" heading="0" respawnTime="60sec" />
+		<npc id="32137" x="-122396" y="37784" z="1432" heading="0" respawnTime="60sec" />
+		<npc id="32181" x="-122360" y="73206" z="-2872" heading="40960" respawnTime="60sec" />
+		<npc id="32335" x="-122260" y="60127" z="-2392" heading="38351" respawnTime="60sec" />
+		<npc id="32183" x="-122254" y="73438" z="-2872" heading="16384" respawnTime="60sec" />
+		<npc id="32182" x="-122118" y="73302" z="-2872" heading="0" respawnTime="60sec" />
+		<npc id="32335" x="-122074" y="56592" z="-1976" heading="6659" respawnTime="60sec" />
+		<npc id="32336" x="-122057" y="74316" z="-3000" heading="16576" respawnTime="60sec" />
+		<npc id="32154" x="-120706" y="45079" z="408" heading="6956" respawnTime="60sec" />
+		<npc id="32156" x="-120604" y="44960" z="408" heading="24308" respawnTime="60sec" />
+		<npc id="32149" x="-120442" y="47125" z="408" heading="0" respawnTime="60sec" />
+		<npc id="32153" x="-120432" y="45296" z="408" heading="45056" respawnTime="60sec" />
+		<npc id="32148" x="-120407" y="46755" z="408" heading="0" respawnTime="60sec" />
+		<npc id="32147" x="-120400" y="46921" z="400" heading="0" respawnTime="60sec" />
+		<npc id="32155" x="-120356" y="45293" z="408" heading="45392" respawnTime="60sec" />
+		<npc id="32150" x="-120294" y="46013" z="384" heading="16416" respawnTime="60sec" />
+		<npc id="32152" x="-120158" y="46221" z="344" heading="49252" respawnTime="60sec" />
+		<npc id="32151" x="-120157" y="45813" z="344" heading="16416" respawnTime="60sec" />
+		<npc id="32239" x="-120080" y="87176" z="-12608" heading="0" respawnTime="240sec" />
+		<npc id="32338" x="-120048" y="45296" z="392" heading="0" respawnTime="60sec" />
+		<npc id="32237" x="-119832" y="87098" z="-12608" heading="0" respawnTime="240sec" />
+		<npc id="32175" x="-119830" y="51860" z="-792" heading="2960" respawnTime="60sec" />
+		<npc id="32337" x="-119808" y="47760" z="384" heading="0" respawnTime="60sec" />
+		<npc id="32174" x="-119774" y="49245" z="8" heading="0" respawnTime="60sec" />
+		<npc id="32135" x="-119692" y="44504" z="360" heading="33324" respawnTime="60sec" />
+		<npc id="32173" x="-119378" y="49242" z="8" heading="32812" respawnTime="60sec" />
+		<npc id="32176" x="-119362" y="51862" z="-792" heading="31496" respawnTime="60sec" />
+		<npc id="32142" x="-119104" y="43152" z="544" heading="0" respawnTime="60sec" />
+		<npc id="32141" x="-119104" y="43280" z="544" heading="0" respawnTime="60sec" />
+		<npc id="32162" x="-118918" y="47956" z="464" heading="0" respawnTime="60sec" />
+		<npc id="32160" x="-118720" y="48062" z="464" heading="49308" respawnTime="60sec" />
+		<npc id="32161" x="-118527" y="47955" z="464" heading="32936" respawnTime="60sec" />
+		<npc id="32145" x="-118192" y="42384" z="824" heading="16400" respawnTime="60sec" />
+		<npc id="32139" x="-118132" y="42788" z="712" heading="17008" respawnTime="60sec" />
+		<npc id="32335" x="-118114" y="90850" z="-3408" heading="38351" respawnTime="60sec" />
+		<npc id="32138" x="-118080" y="42835" z="712" heading="15964" respawnTime="60sec" />
+		<npc id="32159" x="-118030" y="47930" z="456" heading="0" respawnTime="60sec" />
+		<npc id="32140" x="-118028" y="42778" z="712" heading="16688" respawnTime="60sec" />
+		<npc id="32146" x="-117968" y="42384" z="824" heading="15880" respawnTime="60sec" />
+		<npc id="32157" x="-117824" y="48080" z="464" heading="50060" respawnTime="60sec" />
+		<npc id="32158" x="-117605" y="48079" z="456" heading="43644" respawnTime="60sec" />
+		<npc id="32335" x="-117363" y="38449" z="1328" heading="63872" respawnTime="60sec" />
+		<npc id="32335" x="-117290" y="50962" z="-744" heading="6996" respawnTime="60sec" />
+		<npc id="32167" x="-117153" y="48075" z="456" heading="58116" respawnTime="60sec" />
+		<npc id="30990" x="-117079" y="47175" z="448" heading="16384" respawnTime="60sec" />
+		<npc id="32144" x="-117060" y="43296" z="544" heading="32568" respawnTime="60sec" />
+		<npc id="32143" x="-117056" y="43168" z="544" heading="33556" respawnTime="60sec" />
+		<npc id="32348" x="-116944" y="48144" z="456" heading="49152" respawnTime="60sec" />
+		<npc id="32163" x="-116879" y="46591" z="360" heading="44352" respawnTime="60sec" />
+		<npc id="32166" x="-116749" y="48077" z="462" heading="41732" respawnTime="60sec" />
+		<npc id="32335" x="-115927" y="90142" z="-3360" heading="62875" respawnTime="60sec" />
+		<npc id="32164" x="-115888" y="43568" z="524" heading="8372" respawnTime="60sec" />
+		<npc id="32335" x="-115813" y="86463" z="-3552" heading="38741" respawnTime="60sec" />
+		<npc id="32339" x="-115680" y="44144" z="496" heading="17712" respawnTime="60sec" />
+		<npc id="32165" x="-115486" y="43567" z="525" heading="24616" respawnTime="60sec" />
+		<npc id="32478" x="-115215" y="45059" z="496" heading="32768" respawnTime="60sec" />
+		<npc id="36456" x="-115169" y="44156" z="512" heading="25360" respawnTime="60sec" />
+		<npc id="32340" x="-115088" y="46784" z="496" heading="32964" respawnTime="60sec" />
+		<npc id="31688" x="-115008" y="47488" z="496" heading="37504" respawnTime="60sec" />
+		<npc id="31690" x="-114991" y="47563" z="496" heading="32768" respawnTime="60sec" />
+		<npc id="32170" x="-114975" y="44658" z="512" heading="15332" respawnTime="60sec" />
+		<npc id="32171" x="-114802" y="44821" z="524" heading="32144" respawnTime="60sec" />
+		<npc id="32172" x="-114801" y="45031" z="525" heading="32164" respawnTime="60sec" />
+		<npc id="32335" x="-113933" y="72067" z="-3136" heading="0" respawnTime="60sec" />
+		<npc id="32177" x="-112872" y="46850" z="48" heading="8944" respawnTime="60sec" />
+		<npc id="32335" x="-112631" y="78053" z="-3096" heading="34508" respawnTime="60sec" />
+		<npc id="32178" x="-112352" y="47392" z="48" heading="41568" respawnTime="60sec" />
+		<npc id="32335" x="-111861" y="80846" z="-3520" heading="1280" respawnTime="60sec" />
+		<npc id="32335" x="-111844" y="89063" z="-3320" heading="53424" respawnTime="60sec" />
+		<npc id="32469" x="-111519" y="41742" z="2175" heading="31385" respawnTime="60sec" />
+		<npc id="32335" x="-111186" y="62110" z="-2592" heading="16621" respawnTime="60sec" />
+		<npc id="32335" x="-110900" y="46093" z="-1040" heading="64236" respawnTime="60sec" />
+		<npc id="32179" x="-110544" y="49040" z="-1128" heading="63440" respawnTime="60sec" />
+		<npc id="32180" x="-110536" y="45162" z="-1128" heading="3072" respawnTime="60sec" />
+		<npc id="32335" x="-109576" y="87763" z="-3384" heading="16225" respawnTime="60sec" />
+		<npc id="32335" x="-107864" y="48329" z="-1424" heading="32928" respawnTime="60sec" />
+		<npc id="32335" x="-107777" y="62680" z="-2976" heading="42400" respawnTime="60sec" />
+		<npc id="4327" x="-104260" y="45060" z="-1464" heading="0" />
+		<npc id="4328" x="-104175" y="44925" z="-1459" heading="51751" />
+		<npc id="4328" x="-104153" y="45196" z="-1459" heading="7128" />
+		<npc id="32335" x="-104017" y="42471" z="-1912" heading="6395" respawnTime="60sec" />
+		<npc id="32335" x="-103892" y="44887" z="-1432" heading="7172" respawnTime="60sec" />
+		<npc id="32335" x="-102448" y="64126" z="-3256" heading="54930" respawnTime="60sec" />
+		<npc id="32185" x="-95571" y="52496" z="-2024" heading="18720" respawnTime="60sec" />
+		<npc id="32184" x="-95500" y="52164" z="-2024" heading="51276" respawnTime="60sec" />
+		<npc id="32335" x="-89003" y="57507" z="-2688" heading="7185" respawnTime="60sec" />
+		<npc id="32257" x="-88453" y="51531" z="-4472" heading="49152" respawnTime="60sec" />
+		<npc id="32256" x="-88066" y="55755" z="-4568" heading="49152" respawnTime="60sec" />
+		<npc id="32336" x="-86288" y="36152" z="-2096" heading="50144" respawnTime="60sec" />
+		<npc id="32187" x="-86224" y="36848" z="-2048" heading="42344" respawnTime="60sec" />
+		<npc id="32188" x="-85952" y="36864" z="-2048" heading="16062" respawnTime="60sec" />
+		<npc id="32186" x="-85952" y="37120" z="-2048" heading="8432" respawnTime="60sec" />
+		<npc id="32336" x="-85904" y="37816" z="-2104" heading="15736" respawnTime="60sec" />
+		<npc id="32335" x="-85373" y="59294" z="-2632" heading="6753" respawnTime="60sec" />
+		<npc id="32330" x="-84728" y="60089" z="-2576" heading="49216" respawnTime="60sec" />
+		<npc id="32335" x="-84401" y="54603" z="-2488" heading="0" respawnTime="60sec" />
+		<npc id="32335" x="-79795" y="43483" z="-2792" heading="51899" respawnTime="60sec" />
+		<npc id="32255" x="-79624" y="55755" z="-4952" heading="49152" respawnTime="60sec" />
+		<npc id="32335" x="-76165" y="46857" z="-2704" heading="1463" respawnTime="60sec" />
+		<npc id="32189" x="-74016" y="51932" z="-3680" heading="0" respawnTime="60sec" />
+		<npc id="32190" x="-74016" y="52896" z="-3680" heading="0" respawnTime="60sec" />
+	</spawn>
+	<spawn name="aden49_1719_01">
+		<territories>
+			<territory name="aden49_1719_01" minZ="-2598" maxZ="-2198">
+				<node x="-97305" y="49440" />
+				<node x="-92319" y="49659" />
+				<node x="-91930" y="51013" />
+				<node x="-92965" y="52413" />
+			</territory>
+		</territories>
+		<npc id="22240" count="10" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="10" respawnTime="15sec" /> <!-- Colossus -->
+	</spawn>
+	<spawn name="aden49_1719_02">
+		<territories>
+			<territory name="aden49_1719_02" minZ="-2986" maxZ="-2186">
+				<node x="-92235" y="52027" />
+				<node x="-89876" y="51738" />
+				<node x="-87236" y="53037" />
+				<node x="-85931" y="54956" />
+				<node x="-85496" y="57395" />
+				<node x="-89224" y="58498" />
+				<node x="-93806" y="54577" />
+			</territory>
+		</territories>
+		<npc id="22240" count="20" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="20" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="20" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1719_03">
+		<territories>
+			<territory name="aden49_1719_03" minZ="-3665" maxZ="-2265">
+				<node x="-81914" y="50487" />
+				<node x="-79144" y="50974" />
+				<node x="-76442" y="53336" />
+				<node x="-80867" y="54629" />
+				<node x="-84010" y="57310" />
+				<node x="-85525" y="56190" />
+				<node x="-85600" y="54143" />
+			</territory>
+		</territories>
+		<npc id="22240" count="14" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="14" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="14" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1719_04">
+		<territories>
+			<territory name="aden49_1719_04" minZ="-3735" maxZ="-2435">
+				<node x="-81194" y="43339" />
+				<node x="-76618" y="42360" />
+				<node x="-73900" y="44691" />
+				<node x="-74318" y="48641" />
+				<node x="-76449" y="51725" />
+				<node x="-79974" y="48454" />
+			</territory>
+		</territories>
+		<npc id="22242" count="10" respawnTime="15sec" /> <!-- Muertos Warrior -->
+		<npc id="22244" count="10" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="22241" count="10" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22243" count="10" respawnTime="15sec" /> <!-- Muertos Captain -->
+	</spawn>
+	<spawn name="aden49_1719_05">
+		<territories>
+			<territory name="aden49_1719_05" minZ="-3317" maxZ="-2317">
+				<node x="-84748" y="45178" />
+				<node x="-82248" y="43602" />
+				<node x="-81663" y="47728" />
+				<node x="-80513" y="49710" />
+				<node x="-84738" y="46843" />
+			</territory>
+		</territories>
+		<npc id="22243" count="7" respawnTime="15sec" /> <!-- Muertos Captain -->
+		<npc id="22244" count="7" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="22245" count="7" respawnTime="15sec" /> <!-- Muertos Lieutenant -->
+	</spawn>
+	<spawn name="aden49_1719_08">
+		<territories>
+			<territory name="aden49_1719_08" minZ="-2565" maxZ="-1865">
+				<node x="-90253" y="35700" />
+				<node x="-88158" y="35992" />
+				<node x="-86725" y="39120" />
+				<node x="-90095" y="38780" />
+				<node x="-92462" y="38110" />
+			</territory>
+		</territories>
+		<npc id="22241" count="10" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="9" respawnTime="15sec" /> <!-- Muertos Warrior -->
+		<npc id="22243" count="8" respawnTime="15sec" /> <!-- Muertos Captain -->
+	</spawn>
+	<spawn name="aden49_1719_10">
+		<territories>
+			<territory name="aden49_1719_10" minZ="-3315" maxZ="-2515">
+				<node x="-87157" y="47981" />
+				<node x="-84598" y="47774" />
+				<node x="-81978" y="49495" />
+				<node x="-83507" y="50735" />
+				<node x="-86303" y="49787" />
+			</territory>
+		</territories>
+		<npc id="22243" count="4" respawnTime="15sec" /> <!-- Muertos Captain -->
+		<npc id="22244" count="4" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="22245" count="4" respawnTime="15sec" /> <!-- Muertos Lieutenant -->
+	</spawn>
+	<spawn name="aden49_1719_11">
+		<territories>
+			<territory name="aden49_1719_11" minZ="-3035" maxZ="-2401">
+				<node x="-89083" y="46939" />
+				<node x="-87188" y="47790" />
+				<node x="-87305" y="48201" />
+				<node x="-89225" y="47403" />
+			</territory>
+			<territory name="aden49_1719_12" minZ="-3035" maxZ="-2401">
+				<node x="-91111" y="44494" />
+				<node x="-89681" y="45443" />
+				<node x="-89512" y="46850" />
+				<node x="-89939" y="47295" />
+				<node x="-93199" y="46189" />
+			</territory>
+		</territories>
+		<npc id="22244" count="3" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="22245" count="3" respawnTime="15sec" /> <!-- Muertos Lieutenant -->
+		<npc id="22246" count="3" respawnTime="15sec" /> <!-- Muertos Commander -->
+	</spawn>
+	<spawn name="aden49_1719_13">
+		<territories>
+			<territory name="aden49_1719_13" minZ="-2658" maxZ="-1645">
+				<node x="-93234" y="42915" />
+				<node x="-92114" y="42829" />
+				<node x="-90951" y="44143" />
+				<node x="-91944" y="45076" />
+				<node x="-93363" y="43383" />
+			</territory>
+			<territory name="aden49_1719_14" minZ="-2658" maxZ="-1645">
+				<node x="-93931" y="43326" />
+				<node x="-92778" y="44344" />
+				<node x="-92283" y="44998" />
+				<node x="-93231" y="45561" />
+				<node x="-94817" y="44084" />
+			</territory>
+			<territory name="aden49_1719_15" minZ="-2658" maxZ="-1645">
+				<node x="-94881" y="44564" />
+				<node x="-93088" y="45941" />
+				<node x="-93746" y="46534" />
+				<node x="-95375" y="45292" />
+			</territory>
+			<territory name="aden49_1719_16" minZ="-2658" maxZ="-1645">
+				<node x="-98222" y="44553" />
+				<node x="-96535" y="44420" />
+				<node x="-95184" y="44921" />
+				<node x="-95473" y="45395" />
+				<node x="-98189" y="45473" />
+			</territory>
+		</territories>
+		<npc id="22244" count="8" respawnTime="15sec" /> <!-- Crimson Spider -->
+		<npc id="22245" count="8" respawnTime="15sec" /> <!-- Muertos Lieutenant -->
+		<npc id="22246" count="8" respawnTime="15sec" /> <!-- Muertos Commander -->
+	</spawn>
+	<spawn name="aden44_1619_04m1">
+		<territories>
+			<territory name="aden44_1619_04" minZ="-688" maxZ="-388">
+				<node x="-122897" y="50925" />
+				<node x="-122879" y="51687" />
+				<node x="-124311" y="52840" />
+				<node x="-125770" y="51968" />
+				<node x="-124792" y="51260" />
+			</territory>
+		</territories>
+		<npc id="22229" count="5" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+		<npc id="22230" count="5" respawnTime="15sec" /> <!-- Grey Keltir -->
+		<npc id="22231" count="5" respawnTime="15sec" /> <!-- Dominant Grey Keltir -->
+	</spawn>
+	<spawn name="aden44_1619_05m1">
+		<territories>
+			<territory name="aden44_1619_05" minZ="-1977" maxZ="-777">
+				<node x="-127240" y="50987" />
+				<node x="-124649" y="54236" />
+				<node x="-126671" y="54229" />
+				<node x="-127561" y="52358" />
+				<node x="-127652" y="51205" />
+			</territory>
+		</territories>
+		<npc id="22229" count="5" respawnTime="15sec" /> <!-- Young Grey Keltir -->
+		<npc id="22230" count="5" respawnTime="15sec" /> <!-- Grey Keltir -->
+		<npc id="22231" count="5" respawnTime="15sec" /> <!-- Dominant Grey Keltir -->
+	</spawn>
+	<spawn name="aden46_1719_01m1">
+		<territories>
+			<territory name="aden46_1719_01" minZ="-3108" maxZ="-2908">
+				<node x="-87504" y="44688" />
+				<node x="-86840" y="44687" />
+				<node x="-86837" y="45366" />
+				<node x="-87504" y="45366" />
+			</territory>
+		</territories>
+		<npc id="22247" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+	</spawn>
+	<spawn name="aden46_1719_02m1">
+		<territories>
+			<territory name="aden46_1719_02" minZ="-3489" maxZ="-3289">
+				<node x="-87495" y="46604" />
+				<node x="-86831" y="46603" />
+				<node x="-86829" y="47282" />
+				<node x="-87495" y="47282" />
+			</territory>
+		</territories>
+		<npc id="22247" count="3" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+	</spawn>
+	<spawn name="aden46_1719_03m1">
+		<territories>
+			<territory name="aden46_1719_03" minZ="-3881" maxZ="-3681">
+				<node x="-85579" y="46993" />
+				<node x="-84916" y="46992" />
+				<node x="-84913" y="47671" />
+				<node x="-85579" y="47671" />
+			</territory>
+		</territories>
+		<npc id="22247" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Grotto Golem -->
+		<npc id="22249" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Guard -->
+	</spawn>
+	<spawn name="aden46_1719_28m1">
+		<territories>
+			<territory name="aden46_1719_28" minZ="-4263" maxZ="-4063">
+				<node x="-87132" y="49683" />
+				<node x="-86830" y="49682" />
+				<node x="-86827" y="51070" />
+				<node x="-87135" y="51068" />
+			</territory>
+		</territories>
+		<npc id="22253" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22254" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Archer -->
+		<npc id="22255" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Commander -->
+	</spawn>
+	<spawn name="aden46_1719_29m1">
+		<territories>
+			<territory name="aden46_1719_29" minZ="-4364" maxZ="-4064">
+				<node x="-86742" y="50046" />
+				<node x="-86059" y="50050" />
+				<node x="-86064" y="50333" />
+				<node x="-86753" y="50330" />
+			</territory>
+		</territories>
+		<npc id="22253" count="2" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22255" count="1" respawnTime="30sec" respawnRandom="20sec" /> <!-- Shady Muertos Commander -->
+	</spawn>
+	<spawn name="aden46_1719_39m1">
+		<territories>
+			<territory name="aden46_1719_39" minZ="-4259" maxZ="-3859">
+				<node x="-85191" y="48321" />
+				<node x="-84913" y="48326" />
+				<node x="-84904" y="49200" />
+				<node x="-85213" y="49200" />
+			</territory>
+		</territories>
+		<npc id="22253" count="2" respawnTime="40sec" respawnRandom="20sec" /> <!-- Shady Muertos Warrior -->
+		<npc id="22254" count="2" respawnTime="40sec" respawnRandom="20sec" /> <!-- Shady Muertos Archer -->
+	</spawn>
+	<spawn name="aden49_1619_03m1">
+		<territories>
+			<territory name="aden49_1619_03" minZ="-2048" maxZ="-1348">
+				<node x="-106150" y="50450" />
+				<node x="-102817" y="50868" />
+				<node x="-103444" y="51763" />
+				<node x="-104916" y="52959" />
+				<node x="-106244" y="51918" />
+			</territory>
+		</territories>
+		<npc id="22240" count="6" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="6" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="6" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_1619_03sm1">
+		<territories>
+			<territory name="aden49_1619_03s" minZ="-1681" maxZ="-1381">
+				<node x="-105456" y="51330" />
+				<node x="-104253" y="51837" />
+				<node x="-105018" y="52565" />
+				<node x="-105859" y="52091" />
+			</territory>
+		</territories>
+		<npc id="22240" count="2" respawnTime="15sec" /> <!-- Muertos Scout -->
+		<npc id="22241" count="2" respawnTime="15sec" /> <!-- Colossus -->
+		<npc id="22242" count="2" respawnTime="15sec" /> <!-- Muertos Warrior -->
+	</spawn>
+	<spawn name="aden49_npc1719_g004m1">
+		<territories>
+			<territory name="aden49_npc1719_g004" minZ="-3672" maxZ="-3172">
+				<node x="-80741" y="49845" />
+				<node x="-78456" y="49334" />
+				<node x="-77942" y="54614" />
+				<node x="-81111" y="55786" />
+				<node x="-82229" y="52959" />
+				<node x="-80782" y="52880" />
+			</territory>
+		</territories>
+		<npc id="32335" count="1" respawnTime="60sec" /> <!-- Marksman -->
+	</spawn>
+	<spawn name="aden49_npc1719_g005m1">
+		<territories>
+			<territory name="aden49_npc1719_g005" minZ="-3276" maxZ="-2726">
+				<node x="-82045" y="45484" />
+				<node x="-79804" y="48198" />
+				<node x="-83816" y="50437" />
+				<node x="-86019" y="49058" />
+				<node x="-84818" y="45540" />
+			</territory>
+		</territories>
+		<npc id="32335" count="1" respawnTime="60sec" /> <!-- Marksman -->
+	</spawn>
+	<spawn name="aden49_npc1719_g006m1">
+		<territories>
+			<territory name="aden49_npc1719_g006" minZ="-2980" maxZ="-2280">
+				<node x="-91881" y="43636" />
+				<node x="-88128" y="46880" />
+				<node x="-88847" y="48419" />
+				<node x="-94224" y="45945" />
+				<node x="-91948" y="45660" />
+			</territory>
+		</territories>
+		<npc id="32335" count="1" respawnTime="60sec" /> <!-- Marksman -->
+	</spawn>
+	<spawn name="aden49_npc1719_g007m1">
+		<territories>
+			<territory name="aden49_npc1719_g007" minZ="-3756" maxZ="-3556">
+				<node x="-73791" y="51505" />
+				<node x="-72988" y="51530" />
+				<node x="-73089" y="53602" />
+				<node x="-73787" y="53913" />
+			</territory>
+		</territories>
+		<npc id="32335" count="1" respawnTime="60sec" /> <!-- Marksman -->
+	</spawn>
+	<spawn name="aden50_npc1620_g001m1">
+		<territories>
+			<territory name="aden50_npc1620_g001" minZ="-3748" maxZ="-2748">
+				<node x="-104249" y="65767" />
+				<node x="-102222" y="65663" />
+				<node x="-100907" y="67299" />
+				<node x="-101159" y="70976" />
+				<node x="-102700" y="72200" />
+				<node x="-103092" y="68571" />
+			</territory>
+		</territories>
+		<npc id="32335" count="1" respawnTime="60sec" /> <!-- Marksman -->
+	</spawn>
+</list>

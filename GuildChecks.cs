@@ -1,0 +1,133 @@
+using HighFiveQuests;
+using System.Text.Json;
+using static Wire;
+internal static class GuildChecks
+{
+    static void Check(bool ok,string name){if(!ok)throw new InvalidDataException(name);}
+    public static void Run()
+    {
+        var roster=new ClanRegistry();
+        Player chief=new(new Progress{Xp=Realm.Data.ExpForLevel(80)},0,1){Name="Chief"};
+        Player peer=new(new Progress(),0,2){Name="Peer"};
+        roster.Enter(chief);roster.Enter(peer);
+        var master=new ClanMaster();
+        master.onEvent("create_clan Oak",new(31331),peer);
+        Check(peer.Guild==null,"low level founder");
+        master.onEvent("create_clan Oak",new(31331),chief);
+        Clan guild=chief.Guild!;
+        Check(chief.isClanLeader()&&!guild.Promote(chief),"promotion fee");
+        chief.P.Sp=3970000;
+        chief.P.Grant(57,3150000);
+        foreach(var item in new[]{1419,3874,3870})chief.P.Grant(item,1);
+        for(int i=1;i<=5;i++)Check(guild.Promote(chief)&&guild.Level==i,"clan level "+i);
+        Check(chief.P.Sp==0&&chief.P.Bag.Count==0,"fees");
+        void Request(Player p,ClientPackets op,params int[] fields)
+        {
+            using var r=new BinaryReader(new MemoryStream(Packet(0,fields)[1..]));
+            Check(roster.Handle(p,op,r,100),"clan packet");
+        }
+        Request(chief,ClientPackets.REQUEST_JOIN_PLEDGE,2,0);
+        Request(peer,ClientPackets.REQUEST_ANSWER_JOIN_PLEDGE,1);
+        Check(peer.Guild==guild&&!peer.isClanLeader(),"membership");
+        var clanNpc=new Npc(31331);
+        Check(master.onEvent("9000-04.htm",clanNpc,peer)=="9000-04-no.htm","dissolve page permissions");
+        master.onEvent("learn_clan_skills",clanNpc,chief);
+        Check(chief.Pending.Any(b=>b[0]==144&&BitConverter.ToInt32(b,5)>0),"pledge skill list");
+        Check(master.onEvent("change_clan_leader Peer",clanNpc,chief)=="9000-07-success.htm","submit succession");
+        Check(master.onEvent("cancel_clan_leader_change",clanNpc,chief)=="9000-07-canceled.htm","cancel succession");
+        master.onEvent("dissolve_clan",clanNpc,chief);
+        Check(guild.DissolveAt>0,"pending dissolution");
+        master.onEvent("recover_clan",clanNpc,chief);
+        Check(guild.DissolveAt==0,"recover clan");
+        {
+            var db=new ClanRegistry();
+            var oldLeader=new Player(new Progress{Xp=Realm.Data.ExpForLevel(70)},0,161){Name="Oak"};
+            db.Enter(oldLeader);Check(db.Create(oldLeader,"Elm"),"test clan");
+            var successor=new Player(new Progress{ClanId=oldLeader.P.ClanId},0,162){Name="Bee"};
+            db.Enter(successor);
+            master.onEvent("change_clan_leader Bee",clanNpc,oldLeader);
+            db.ApplyLeadershipRequests();
+            Check(successor.isClanLeader()&&successor.P.Founded!=null&&oldLeader.P.Founded==null,"transfer on reload");
+            master.onEvent("dissolve_clan",clanNpc,successor);
+            db.ExpireClans(successor.Guild!.DissolveAt);
+            Check(successor.Guild==null&&oldLeader.Guild==null&&successor.P.ClanId==0,"clan expiration");
+        }
+        Console.WriteLine("PASS ClanMaster leadership, cancellation, dissolution, recovery and skill list");
+        var pupil=new Player(new Progress{Xp=Realm.Data.ExpForLevel(19)},0,3){Name="Pupil"};
+        roster.Enter(pupil);
+        master.onEvent("academy",new(31331),chief);
+        Check(guild.Academy,"academy created");
+        Request(chief,ClientPackets.REQUEST_JOIN_PLEDGE,3,-1);
+        Request(pupil,ClientPackets.REQUEST_ANSWER_JOIN_PLEDGE,1);
+        Check(pupil.getPledgeType()==-1&&pupil.Guild==guild,"academy invite");
+        var training=Quest.All.Single(s=>s.Id==118);
+        Check(training.onTalk(new(30298),pupil)=="30298-02.htm","no sponsor");
+        Check(!roster.Sponsor(peer,1,pupil.Name,peer.Name)&&roster.Sponsor(chief,1,pupil.Name,peer.Name),"sponsor assignment");
+        Check(training.onTalk(new(30298),pupil)=="30298-01.htm"&&peer.getApprentice()==3,"sponsor quest unlocked");
+        Request(pupil,ClientPackets.REQUEST_WITHDRAWAL_PLEDGE);
+        Check(peer.getApprentice()==0&&pupil.getSponsor()==0&&pupil.getPledgeType()==0,"sponsor released");
+        Console.WriteLine("PASS academy creation, invitation, sponsor, Q118 unlock and withdrawal");
+        var diplomat=NpcScript.Dialogs.OfType<AllianceMaster>().Single();
+        diplomat.onEvent("create_ally Stars",new(31331),peer);
+        Check(guild.AllyId==0,"alliance leader");
+        diplomat.onEvent("create_ally Stars",new(31331),chief);
+        Check(guild.AllyId==guild.Id&&guild.AllianceName=="Stars","create alliance");
+        diplomat.onEvent("dissolve_ally",new(31331),peer);
+        Check(guild.AllyId==guild.Id,"member cannot dissolve");
+        diplomat.onEvent("dissolve_ally",new(31331),chief);
+        diplomat.onEvent("create_ally Again",new(31331),chief);
+        Check(guild.AllyId==0&&guild.AllianceCooldown>DateTimeOffset.UtcNow.ToUnixTimeSeconds(),"alliance cooldown");
+        Console.WriteLine("PASS alliance leadership, dissolution and cooldown");
+        var q=Quest.All.Single(s=>s.Id==510);
+        var valdis=new Npc(31331);
+        q.onTalk(valdis,chief);q.onEvent("31331-3.html",valdis,chief);
+        for(int i=0;i<10;i++)q.onKill(new(22215),peer,false);
+        q.onTalk(valdis,chief);q.onTalk(valdis,chief);
+        Check(guild.Reputation==418&&chief.P.Bag.Count==0,"clan reward");
+        var lord=new Q00710_PathToBecomingALordGiran();
+        lord.Scene.Estates=roster;
+        var saul=new Npc(35184);
+        guild.Castle=3;
+        Check(lord.onTalk(saul,peer)=="35184-00a.html","member cannot become lord");
+        Check(lord.onTalk(saul,chief)=="35184-01.html","Giran owner");
+        lord.onEvent("35184-03.html",saul,chief);
+        Check(lord.onTalk(saul,chief)=="35184-04.html","Giran start");
+        lord.getQuestState(chief,false)!.setCond(9);
+        string Finish()=>lord.onEvent("35184-07.html",saul,chief);
+        var siege=roster.getCastleById(3)!.getSiege();
+        siege.EndsAt=Environment.TickCount64+60000;
+        Check(Finish()=="35184-08.html","siege gate");
+        siege.EndsAt=0;
+        Check(Finish()=="35184-09.html","fort gate");
+        guild.Fort=104;
+        guild.ContractedCastle=3;
+        Check(Finish()=="35184-07.html","Giran lord");
+        Console.WriteLine("PASS Q710 Giran leader, siege and fort gates at selected stages");
+        Hero HeroFor(Player p)=>new(p.getObjectId(),p.Name,0,0,0,0,0,0,0,0){Progress=p.P};
+        var reload=new ClanRegistry();
+        var heroes=JsonSerializer.Deserialize<Hero[]>(JsonSerializer.Serialize(new[]{HeroFor(chief),HeroFor(peer)}))!;
+        reload.Load(heroes);
+        var returning=new Player(heroes[1].Progress,0,2);
+        reload.Enter(returning);
+        Check(returning.Guild?.Reputation==418&&returning.Guild.getLeader().Online==null,"offline leader");
+        Request(peer,ClientPackets.REQUEST_WITHDRAWAL_PLEDGE);
+        Check(peer.Guild==null,"leave");
+        Console.WriteLine("PASS clan creation, levels 1-5, fees, invitation, Q510 reputation, reload and departure");
+        var colin=Quest.All.Single(s=>s.Id==194);
+        var unit=colin.Scene.Spawn(32571,new(0,0,0),false,0);
+        chief.P.Grant(13818,1);chief.P.Stages[194]=3;
+        colin.onEvent("secret_agent_colin_q0194_04a.html",unit,chief);
+        Check(chief.P.CurrentForm==111&&chief.P.Stages[194]==4&&!chief.P.Bag.ContainsKey(13818),"Q194 transformation");
+        chief.P.FormExpiry=1;Check(!chief.isTransformed(),"expiration");
+        var dorian=NpcScript.Dialogs.Single(s=>s.Name=="Dorian");
+        chief.P.Stages[24]=3;chief.P.Grant(7153,1);
+        dorian.onCreatureSee(new(25332),chief);
+        Check(chief.P.Stages[24]==4&&chief.P.Bag[7154]==1,"Dorian");
+        var raid=Quest.All.Single(s=>s.Id==607);
+        var party=new Party(chief,0);party.Members.Add(peer);chief.Group=peer.Group=party;
+        chief.P.Stages[607]=peer.P.Stages[607]=1;
+        raid.onKill(new(raid.Kills.Single()),chief,false);
+        Check(chief.P.Stages[607]==2&&peer.P.Stages[607]==2,"Q607 distribution");
+        Console.WriteLine("PASS Q194 transformation and expiry, Dorian Q24, shared Q607 kill");
+    }
+}

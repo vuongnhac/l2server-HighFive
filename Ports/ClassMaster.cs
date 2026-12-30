@@ -1,0 +1,1237 @@
+using System.Text;
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649,0168,0169
+using HighFiveQuests;
+using static HighFiveWorld.Java;
+namespace HighFiveWorld;
+
+/**
+ * This class handles the artificial intelligence for the {@code ClassMaster} NPC.<br>
+ * It manages interactions related to player classes and skill progression.
+ * @author Nik, Mobius
+ */
+internal class ClassMaster : WorldScript
+{
+
+	// NPCs
+	private static readonly List<int> CLASS_MASTERS = new();
+	static ClassMaster()
+	{
+		CLASS_MASTERS.add(31756); // Mr. Cat
+		CLASS_MASTERS.add(31757); // Miss Queen
+	}
+
+	// Misc
+	private bool _isEnabled;
+	private bool _spawnClassMasters;
+	private bool _showPopupWindow;
+	private readonly List<ClassChangeData> _classChangeData = new();
+
+	/**
+	 * Initializes a new instance of the {@code ClassMaster} class.<br>
+	 * This constructor calls the {@code load()} method to prepare data.<br>
+	 * It also registers the necessary NPCs and talk IDs for class masters.
+	 */
+	public ClassMaster()
+	{
+		load();
+		addStartNpc(CLASS_MASTERS);
+		addTalkId(CLASS_MASTERS);
+		addFirstTalkId(CLASS_MASTERS);
+	}
+
+	/**
+	 * Loads the class change data from the configuration file.<br>
+	 * This method clears existing data and parses {@code config/ClassMaster.xml}.<br>
+	 * It logs the total number of loaded options to the console.
+	 */
+	public override void load()
+	{
+		_classChangeData.clear();
+		parseDatapackFile("config/ClassMaster.xml");
+
+		if (!_isEnabled)
+		{
+			return;
+		}
+
+		if (_spawnClassMasters)
+		{
+			addSpawn(31756, -116948, 46841, 360, 3355); // Aden
+			addSpawn(31756, -84336, 242156, -3725, 24500); // Gludio
+			addSpawn(31756, -84119, 243254, -3725, 8000); // Gludio
+			addSpawn(31756, -82032, 150160, -3122, 16500); // Gludio
+			addSpawn(31756, -44979, -113508, -194, 32000); // Rune
+			addSpawn(31756, -14048, 123184, -3115, 32000); // Gludio
+			addSpawn(31756, 10968, 17540, -4567, 55000); // Oren
+			addSpawn(31756, 11340, 15972, -4577, 14000); // Oren
+			addSpawn(31756, 15584, 142784, -2699, 16500); // Dion
+			addSpawn(31756, 17956, 170536, -3499, 48000); // Dion
+			addSpawn(31756, 44176, -48732, -800, 33000); // Rune
+			addSpawn(31756, 44319, -47640, -792, 50000); // Rune
+			addSpawn(31756, 45472, 49312, -3067, 53000); // Oren
+			addSpawn(31756, 47648, 51296, -2989, 38500); // Oren
+			addSpawn(31756, 81136, 54576, -1517, 32000); // Oren
+			addSpawn(31756, 83076, 147912, -3467, 32000); // Giran
+			addSpawn(31756, 87596, -140674, -1536, 16500); // Schuttgart
+			addSpawn(31756, 87824, -142256, -1336, 7342); // Schuttgart
+			addSpawn(31756, 110592, 220400, -3667, 0); // Innadril
+			addSpawn(31756, 114880, -178144, -827, 0); // Schuttgart
+			addSpawn(31756, 116224, -181728, -1373, 0); // Schuttgart
+			addSpawn(31756, 117200, 75824, -2725, 25000); // Aden
+			addSpawn(31756, 147262, -56450, -2776, 33000); // Goddard
+			addSpawn(31756, 147728, 27408, -2198, 16500); // Aden
+			addSpawn(31756, 147888, -58048, -2979, 49000); // Goddard
+			addSpawn(31756, 148560, -57952, -2974, 53000); // Goddard
+			addSpawn(31757, -116902, 46841, 360, 49151); // Aden
+			addSpawn(31757, -84294, 242204, -3725, 24500); // Gludio
+			addSpawn(31757, -84047, 243193, -3725, 8000); // Gludio
+			addSpawn(31757, -81967, 150160, -3122, 16500); // Gludio
+			addSpawn(31757, -44983, -113554, -194, 32000); // Rune
+			addSpawn(31757, -14050, 123229, -3115, 32000); // Gludio
+			addSpawn(31757, 10918, 17511, -4567, 55000); // Oren
+			addSpawn(31757, 11353, 16022, -4577, 14000); // Oren
+			addSpawn(31757, 15631, 142778, -2699, 16500); // Dion
+			addSpawn(31757, 17913, 170536, -3499, 48000); // Dion
+			addSpawn(31757, 44176, -48688, -800, 33000); // Rune
+			addSpawn(31757, 44294, -47642, -792, 50000); // Rune
+			addSpawn(31757, 45414, 49296, -3067, 53000); // Oren
+			addSpawn(31757, 47680, 51255, -2989, 38500); // Oren
+			addSpawn(31757, 81126, 54519, -1517, 32000); // Oren
+			addSpawn(31757, 83082, 147845, -3467, 32000); // Giran
+			addSpawn(31757, 87644, -140674, -1536, 16500); // Schuttgart
+			addSpawn(31757, 87856, -142272, -1336, 44000); // Schuttgart
+			addSpawn(31757, 110592, 220443, -3667, 0); // Innadril
+			addSpawn(31757, 114880, -178196, -827, 0); // Schuttgart
+			addSpawn(31757, 116218, -181793, -1379, 0); // Schuttgart
+			addSpawn(31757, 117160, 75784, -2725, 25000); // Aden
+			addSpawn(31757, 147285, -56461, -2776, 11500); // Goddard
+			addSpawn(31757, 147761, 27408, -2198, 16500); // Aden
+			addSpawn(31757, 147924, -58052, -2979, 49000); // Goddard
+			addSpawn(31757, 148514, -57972, -2974, 53000); // Goddard
+		}
+
+		LOGGER.info(GetType().Name + ": Loaded " + _classChangeData.size() + " class change options.");
+	}
+
+	/**
+	 * Checks if the system is currently in validation mode.<br>
+	 * This method always returns {@code false}.
+	 * @return {@code true} if validating, otherwise {@code false}.
+	 */
+	public override bool isValidating()
+	{
+		return false;
+	}
+
+	/**
+	 * Parses the provided {@code Document} to load class change configuration data.<br>
+	 * This method reads settings from an XML file and populates internal lists.<br>
+	 * It checks for enabled status before processing any options.
+	 * @param document The {@code Document} object containing the XML content.
+	 * @param file The {@code File} associated with the parsed data.
+	 */
+	public override void parseDocument(Document document, JFile file)
+	{
+		NamedNodeMap attrs;
+		for (Node n = document.getFirstChild(); n != null; n = n.getNextSibling())
+		{
+			if ("list".equals(n.getNodeName()))
+			{
+				for (Node cm = n.getFirstChild(); cm != null; cm = cm.getNextSibling())
+				{
+					attrs = cm.getAttributes();
+					if ("classMaster".equals(cm.getNodeName()))
+					{
+						_isEnabled = parseBoolean(attrs, "classChangeEnabled", false);
+						if (!_isEnabled)
+						{
+							return;
+						}
+
+						_spawnClassMasters = parseBoolean(attrs, "spawnClassMasters", true);
+						_showPopupWindow = parseBoolean(attrs, "showPopupWindow", false);
+						for (Node c = cm.getFirstChild(); c != null; c = c.getNextSibling())
+						{
+							attrs = c.getAttributes();
+							if ("classChangeOption".equals(c.getNodeName()))
+							{
+								List<CategoryType> appliedCategories = new();
+								List<ItemHolder> requiredItems = new();
+								List<ItemHolder> rewardedItems = new();
+								bool setNoble = false;
+								bool setHero = false;
+								string optionName = parseString(attrs, "name", "");
+								for (Node b = c.getFirstChild(); b != null; b = b.getNextSibling())
+								{
+									attrs = b.getAttributes();
+									if ("appliesTo".equals(b.getNodeName()))
+									{
+										for (Node r = b.getFirstChild(); r != null; r = r.getNextSibling())
+										{
+											attrs = r.getAttributes();
+											if ("category".equals(r.getNodeName()))
+											{
+												CategoryType? known = CategoryTypes.findByName(r.getTextContent().trim());
+												if (known is not {} category)
+												{
+													LOGGER.severe(GetType().Name + ": Incorrect category type: " + r.getNodeValue());
+													continue;
+												}
+
+												appliedCategories.add(category);
+											}
+										}
+									}
+
+									if ("rewards".equals(b.getNodeName()))
+									{
+										for (Node r = b.getFirstChild(); r != null; r = r.getNextSibling())
+										{
+											attrs = r.getAttributes();
+											if ("item".equals(r.getNodeName()))
+											{
+												int itemId = parseInteger(attrs, "id");
+												int count = parseInteger(attrs, "count", 1);
+												rewardedItems.add(new ItemHolder(itemId, count));
+											}
+											else if ("setNoble".equals(r.getNodeName()))
+											{
+												setNoble = true;
+											}
+											else if ("setHero".equals(r.getNodeName()))
+											{
+												setHero = true;
+											}
+										}
+									}
+									else if ("conditions".equals(b.getNodeName()))
+									{
+										for (Node r = b.getFirstChild(); r != null; r = r.getNextSibling())
+										{
+											attrs = r.getAttributes();
+											if ("item".equals(r.getNodeName()))
+											{
+												int itemId = parseInteger(attrs, "id");
+												int count = parseInteger(attrs, "count", 1);
+												requiredItems.add(new ItemHolder(itemId, count));
+											}
+										}
+									}
+								}
+
+								if (appliedCategories.isEmpty())
+								{
+									LOGGER.warning(GetType().Name + ": Class change option: " + optionName + " has no categories to be applied on. Skipping!");
+									continue;
+								}
+
+								ClassChangeData classChangeData = new ClassChangeData(optionName, appliedCategories);
+								classChangeData.setItemsRequired(requiredItems);
+								classChangeData.setItemsRewarded(rewardedItems);
+								classChangeData.setRewardHero(setHero);
+								classChangeData.setRewardNoblesse(setNoble);
+
+								_classChangeData.add(classChangeData);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Handles the logic when a {@code Player} talks to an {@code Npc} for the first time.<br>
+	 * This method returns the name of the HTML file to display during this interaction.
+	 * @param npc The {@code Npc} entity that is being spoken to.
+	 * @param player The {@code Player} entity who initiated the conversation.
+	 * @return A {@code String} representing the filename of the HTML content to show.
+	 */
+	public override string onFirstTalk(Npc npc, Player player)
+	{
+		return "test_server_helper001.html";
+	}
+
+	/**
+	 * Handles various events triggered by the Class Master NPC.<br>
+	 * It processes actions like class changes, skill learning, and clan level updates.<br>
+	 * The method returns an HTML string to be displayed to the player based on the event type.
+	 * @param eventValue The identifier for the specific action or event to perform.
+	 * @param npc The {@code Npc} instance interacting with the player.
+	 * @param player The {@code Player} instance performing the action.
+	 * @return A {@code String} containing HTML content, or {@code null} if the action is invalid.
+	 */
+	public override string onEvent(string eventValue, Npc npc, Player player)
+	{
+		if (!_isEnabled)
+		{
+			return null;
+		}
+
+		string htmltext = null;
+		string @event = eventValue;
+		StringTokenizer st = new StringTokenizer(@event);
+		@event = st.nextToken();
+		switch (@event)
+		{
+			case "buyitems":
+			{
+				htmltext = npc.getId() == CLASS_MASTERS.get(0) ? "test_server_helper001a.html" : "test_server_helper001b.html";
+				break;
+			}
+			case "setnoble":
+			{
+				if (player.isNoble())
+				{
+					htmltext = "test_server_helper025b.html";
+				}
+				else if (player.getLevel() < 75)
+				{
+					htmltext = "test_server_helper025a.html";
+				}
+				else
+				{
+					player.setNoble(true);
+					player.broadcastUserInfo();
+
+					// TODO: SetOneTimeQuestFlag(talker, 10385, 1);
+					htmltext = "test_server_helper025.html";
+				}
+				break;
+			}
+			case "firstclass":
+			{
+				htmltext = getFirstOccupationChangeHtml(player);
+				break;
+			}
+			case "secondclass":
+			{
+				htmltext = getSecondOccupationChangeHtml(player);
+				break;
+			}
+			case "thirdclass":
+			{
+				if (player.isInCategory(CategoryType.THIRD_CLASS_GROUP) && (player.getLevel() > 75))
+				{
+					if (changeToNextClass(player))
+					{
+						player.sendPacket(new PlaySound("ItemSound.quest_fanfare_2"));
+						player.broadcastUserInfo();
+						htmltext = "test_server_helper021.html";
+					}
+				}
+				else if (player.isInCategory(CategoryType.FOURTH_CLASS_GROUP))
+				{
+					htmltext = "test_server_helper011.html";
+				}
+				else
+				{
+					htmltext = "test_server_helper024.html";
+				}
+				break;
+			}
+			case "setclass":
+			{
+				if (!st.hasMoreTokens())
+				{
+					return null;
+				}
+
+				bool found = false;
+				foreach (ClassChangeData classChangeData in Each(_classChangeData))
+				{
+					if (classChangeData.isInCategory(player))
+					{
+						found = true;
+					}
+				}
+				if (!found)
+				{
+					break;
+				}
+
+				int classId = JInteger.parseInt(st.nextToken());
+				bool canChange = false;
+				int playerLevel = player.getLevel();
+				if ((player.isInCategory(CategoryType.SECOND_CLASS_GROUP) || player.isInCategory(CategoryType.FIRST_CLASS_GROUP)) && (playerLevel >= 40)) // In retail you can skip first occupation.
+				{
+					canChange = CategoryData.getInstance().isInCategory(CategoryType.THIRD_CLASS_GROUP, classId) || (player.isInCategory(CategoryType.FIRST_CLASS_GROUP) && CategoryData.getInstance().isInCategory(CategoryType.SECOND_CLASS_GROUP, classId));
+				}
+				else if (player.isInCategory(CategoryType.FIRST_CLASS_GROUP) && (playerLevel >= 20))
+				{
+					canChange = CategoryData.getInstance().isInCategory(CategoryType.SECOND_CLASS_GROUP, classId);
+				}
+				else if (player.isInCategory(CategoryType.THIRD_CLASS_GROUP) && (playerLevel >= 76))
+				{
+					canChange = CategoryData.getInstance().isInCategory(CategoryType.FOURTH_CLASS_GROUP, classId);
+				}
+
+				// Validate that the requested class belongs to the player's own class tree, preventing bypass exploits.
+				PlayerClass? targetClass = PlayerClasses.getPlayerClass(classId);
+				if (canChange && (targetClass != null) && targetClass.equalsOrChildOf(player.getPlayerClass()))
+				{
+					int classDataIndex = -1;
+					if (st.hasMoreTokens())
+					{
+						classDataIndex = JInteger.parseInt(st.nextToken());
+					}
+
+					if (checkIfClassChangeHasOptions(player) && (classDataIndex == -1))
+					{
+						htmltext = getHtm(player, "cc_options.html");
+						htmltext = htmltext.replace("%name%", ClassListData.getInstance().getClass(classId).getClassName());
+						htmltext = htmltext.replace("%options%", getClassChangeOptions(player, classId));
+						return htmltext;
+					}
+
+					ClassChangeData data = getClassChangeData(classDataIndex);
+					if (data != null)
+					{
+						// Required items.
+						List<ItemHolder> requiredItems = data.getItemsRequired();
+						if (!requiredItems.isEmpty())
+						{
+							foreach (ItemHolder ri in Each(requiredItems))
+							{
+								if (player.getInventory().getInventoryItemCount(ri.getId(), -1) < ri.getCount())
+								{
+									player.sendMessage("You do not have enough items.");
+									return null; // No class change if payment failed.
+								}
+							}
+
+							foreach (ItemHolder ri in Each(requiredItems))
+							{
+								player.destroyItemByItemId(ItemProcessType.FEE, ri.getId(), ri.getCount(), npc, true);
+							}
+						}
+
+						// Give possible rewards.
+						List<ItemHolder> rewardedItems = data.getItemsRewarded();
+						if (!rewardedItems.isEmpty())
+						{
+							foreach (ItemHolder ri in Each(rewardedItems))
+							{
+								giveItems(player, ri);
+							}
+						}
+
+						// Give possible nobless status reward.
+						if (data.isRewardNoblesse())
+						{
+							player.setNoble(true);
+						}
+
+						// Give possible hero status reward.
+						if (data.isRewardHero())
+						{
+							player.setHero(true);
+						}
+					}
+
+					player.setPlayerClass(classId);
+					if (player.isSubClassActive())
+					{
+						player.getSubClasses().get(player.getClassIndex()).setPlayerClass(player.getActiveClass());
+					}
+					else
+					{
+						player.setBaseClass(player.getActiveClass());
+					}
+
+					if (PlayerConfig.AUTO_LEARN_SKILLS)
+					{
+						player.giveAvailableSkills(PlayerConfig.AUTO_LEARN_FS_SKILLS, true, PlayerConfig.AUTO_LEARN_SKILLS_WITHOUT_ITEMS);
+					}
+
+					player.store(false); // Save player cause if server crashes before this char is saved, he will lose class and the money payed for class change.
+					player.broadcastUserInfo();
+					player.sendSkillList();
+					player.sendPacket(new PlaySound("ItemSound.quest_fanfare_2"));
+					return "test_server_helper021.html";
+				}
+				break;
+			}
+			case "clanlevel":
+			{
+				htmltext = player.isClanLeader() ? "test_server_helper022.html" : "pl014.html";
+				break;
+			}
+			case "learnskills":
+			{
+				player.giveAvailableSkills(true, true, true);
+				break;
+			}
+			case "clanlevelup":
+			{
+				Clan clan = player.getClan();
+				if ((clan == null) || !player.isClanLeader())
+				{
+					htmltext = "pl014.html";
+					break;
+				}
+
+				int clanLevel = clan.getLevel();
+				if (clanLevel >= 10)
+				{
+					htmltext = "test_server_helper022a.html";
+				}
+				else
+				{
+					clan.changeLevel(clanLevel + 1);
+					clan.broadcastClanStatus();
+					htmltext = "test_server_helper022c.html";
+				}
+				break;
+			}
+			case "test_server_helper001.html":
+			{
+				if (CLASS_MASTERS.contains(npc.getId()))
+				{
+					htmltext = @event;
+				}
+				break;
+			}
+		}
+
+		return htmltext;
+	}
+
+	/**
+	 * Determines the correct HTML file path for a player's first occupation change.<br>
+	 * This method checks the {@code Player} category, race, level, and class type.<br>
+	 * It returns the filename of the helper guide based on these attributes.
+	 * @param player The {@code Player} object to check for occupation data.
+	 * @return A {@code String} containing the name of the HTML file or {@code null}.
+	 */
+	private string getFirstOccupationChangeHtml(Player player)
+	{
+		string htmltext = null;
+		if (player.isInCategory(CategoryType.FIRST_CLASS_GROUP))
+		{
+			if (player.getLevel() < 20)
+			{
+				htmltext = "test_server_helper027.html";
+			}
+			else
+			{
+				switch (player.getPlayerClass())
+				{
+					case PlayerClass.FIGHTER:
+					{
+						htmltext = "test_server_helper026a.html";
+						break;
+					}
+					case PlayerClass.MAGE:
+					{
+						htmltext = "test_server_helper026b.html";
+						break;
+					}
+					case PlayerClass.ELVEN_FIGHTER:
+					{
+						htmltext = "test_server_helper026c.html";
+						break;
+					}
+					case PlayerClass.ELVEN_MAGE:
+					{
+						htmltext = "test_server_helper026d.html";
+						break;
+					}
+					case PlayerClass.DARK_FIGHTER:
+					{
+						htmltext = "test_server_helper026e.html";
+						break;
+					}
+					case PlayerClass.DARK_MAGE:
+					{
+						htmltext = "test_server_helper026f.html";
+						break;
+					}
+					case PlayerClass.ORC_FIGHTER:
+					{
+						htmltext = "test_server_helper026g.html";
+						break;
+					}
+					case PlayerClass.ORC_MAGE:
+					{
+						htmltext = "test_server_helper026h.html";
+						break;
+					}
+					case PlayerClass.DWARVEN_FIGHTER:
+					{
+						htmltext = "test_server_helper026i.html";
+						break;
+					}
+					case PlayerClass.MALE_SOLDIER:
+					{
+						htmltext = "test_server_helper026j.html";
+						break;
+					}
+					case PlayerClass.FEMALE_SOLDIER:
+					{
+						htmltext = "test_server_helper026k.html";
+						break;
+					}
+				}
+			}
+		}
+		else if (player.isInCategory(CategoryType.SECOND_CLASS_GROUP))
+		{
+			htmltext = "test_server_helper028.html";
+		}
+		else if (player.isInCategory(CategoryType.THIRD_CLASS_GROUP))
+		{
+			htmltext = "test_server_helper010.html";
+		}
+		else if (player.isInCategory(CategoryType.FOURTH_CLASS_GROUP))
+		{
+			htmltext = "test_server_helper011.html";
+		}
+
+		return htmltext;
+	}
+
+	/**
+	 * Determines the appropriate HTML file for a player's second occupation change.<br>
+	 * It checks the {@code Player} category and level to select the correct helper file.<br>
+	 * The method returns specific filenames based on the current {@code PlayerClass}.
+	 * @param player The {@code Player} object used to check class and level requirements.
+	 * @return A {@code String} containing the name of the HTML file to be displayed.
+	 */
+	private string getSecondOccupationChangeHtml(Player player)
+	{
+		string htmltext = null;
+		if (player.isInCategory(CategoryType.SECOND_CLASS_GROUP) || player.isInCategory(CategoryType.FIRST_CLASS_GROUP))
+		{
+			if (player.getLevel() < 40)
+			{
+				htmltext = "test_server_helper023.html";
+			}
+			else
+			{
+				switch (player.getPlayerClass())
+				{
+					case PlayerClass.FIGHTER:
+					{
+						htmltext = "test_server_helper012.html";
+						break;
+					}
+					case PlayerClass.WARRIOR:
+					{
+						htmltext = "test_server_helper012a.html";
+						break;
+					}
+					case PlayerClass.KNIGHT:
+					{
+						htmltext = "test_server_helper012b.html";
+						break;
+					}
+					case PlayerClass.ROGUE:
+					{
+						htmltext = "test_server_helper012c.html";
+						break;
+					}
+					case PlayerClass.MAGE:
+					{
+						htmltext = "test_server_helper013.html";
+						break;
+					}
+					case PlayerClass.WIZARD:
+					{
+						htmltext = "test_server_helper013a.html";
+						break;
+					}
+					case PlayerClass.CLERIC:
+					{
+						htmltext = "test_server_helper013b.html";
+						break;
+					}
+					case PlayerClass.ELVEN_FIGHTER:
+					{
+						htmltext = "test_server_helper014.html";
+						break;
+					}
+					case PlayerClass.ELVEN_KNIGHT:
+					{
+						htmltext = "test_server_helper014a.html";
+						break;
+					}
+					case PlayerClass.ELVEN_SCOUT:
+					{
+						htmltext = "test_server_helper014b.html";
+						break;
+					}
+					case PlayerClass.ELVEN_MAGE:
+					{
+						htmltext = "test_server_helper015.html";
+						break;
+					}
+					case PlayerClass.ELVEN_WIZARD:
+					{
+						htmltext = "test_server_helper015a.html";
+						break;
+					}
+					case PlayerClass.ORACLE:
+					{
+						htmltext = "test_server_helper015b.html";
+						break;
+					}
+					case PlayerClass.DARK_FIGHTER:
+					{
+						htmltext = "test_server_helper016.html";
+						break;
+					}
+					case PlayerClass.PALUS_KNIGHT:
+					{
+						htmltext = "test_server_helper016a.html";
+						break;
+					}
+					case PlayerClass.ASSASSIN:
+					{
+						htmltext = "test_server_helper016b.html";
+						break;
+					}
+					case PlayerClass.DARK_MAGE:
+					{
+						htmltext = "test_server_helper017.html";
+						break;
+					}
+					case PlayerClass.DARK_WIZARD:
+					{
+						htmltext = "test_server_helper017a.html";
+						break;
+					}
+					case PlayerClass.SHILLIEN_ORACLE:
+					{
+						htmltext = "test_server_helper017b.html";
+						break;
+					}
+					case PlayerClass.ORC_FIGHTER:
+					{
+						htmltext = "test_server_helper018.html";
+						break;
+					}
+					case PlayerClass.ORC_RAIDER:
+					{
+						htmltext = "test_server_helper018a.html";
+						break;
+					}
+					case PlayerClass.ORC_MONK:
+					{
+						htmltext = "test_server_helper018b.html";
+						break;
+					}
+					case PlayerClass.ORC_MAGE:
+					case PlayerClass.ORC_SHAMAN:
+					{
+						htmltext = "test_server_helper019.html";
+						break;
+					}
+					case PlayerClass.DWARVEN_FIGHTER:
+					{
+						htmltext = "test_server_helper020.html";
+						break;
+					}
+					case PlayerClass.ARTISAN:
+					{
+						htmltext = "test_server_helper020b.html";
+						break;
+					}
+					case PlayerClass.SCAVENGER:
+					{
+						htmltext = "test_server_helper020a.html";
+						break;
+					}
+					case PlayerClass.MALE_SOLDIER:
+					case PlayerClass.TROOPER:
+					{
+						htmltext = "test_server_helper020c.html";
+						break;
+					}
+					case PlayerClass.FEMALE_SOLDIER:
+					case PlayerClass.WARDER:
+					{
+						htmltext = "test_server_helper020d.html";
+						break;
+					}
+				}
+			}
+		}
+		else if (player.isInCategory(CategoryType.THIRD_CLASS_GROUP))
+		{
+			htmltext = "test_server_helper010.html";
+		}
+		else if (player.isInCategory(CategoryType.FOURTH_CLASS_GROUP))
+		{
+			htmltext = "test_server_helper011.html";
+		}
+		else
+		{
+			htmltext = "test_server_helper029.html";
+		}
+
+		return htmltext;
+	}
+
+	/**
+	 * Attempts to transition a player to their next available class.<br>
+	 * This method checks requirements, handles item payments, and updates the player's class data.<br>
+	 * It returns {@code true} if the change was successful or {@code false} otherwise.
+	 * @param player The {@code Player} object to perform the class change on.
+	 * @return {@code true} if the class change succeeded, {@code false} if it failed.
+	 */
+	private bool changeToNextClass(Player player)
+	{
+		PlayerClass? newClass = PlayerClasses.values().Where(cid => player.getPlayerClass() == cid.getParent()).Select(cid => (PlayerClass?) cid).FirstOrDefault();
+		if (newClass == null)
+		{
+			LOGGER.warning(GetType().Name + ": No new classId found for " + player);
+			return false;
+		}
+		else if (newClass == player.getPlayerClass())
+		{
+			LOGGER.warning(GetType().Name + ": New classId found for " + player + " is exactly the same as the one he currently is!");
+			return false;
+		}
+		else if (checkIfClassChangeHasOptions(player))
+		{
+			string html = getHtm(player, "cc_options.html");
+			html = html.replace("%name%", ClassListData.getInstance().getClass(newClass.getId()).getClassName()); // getEscapedClientCode());
+			html = html.replace("%options%", getClassChangeOptions(player, newClass.getId()));
+			showResult(player, html);
+			return false;
+		}
+		else
+		{
+			ClassChangeData data = null;
+			foreach (ClassChangeData ccd in Each(_classChangeData))
+			{
+				if (ccd.isInCategory(player))
+				{
+					data = ccd;
+					break;
+				}
+			}
+
+			if (data != null)
+			{
+				// Required items.
+				if (!data.getItemsRequired().isEmpty())
+				{
+					foreach (ItemHolder ri in Each(data.getItemsRequired()))
+					{
+						if (player.getInventory().getInventoryItemCount(ri.getId(), -1) < ri.getCount())
+						{
+							player.sendMessage("You do not have enough items.");
+							return false; // No class change if payment failed.
+						}
+					}
+
+					foreach (ItemHolder ri in Each(data.getItemsRequired()))
+					{
+						player.destroyItemByItemId(ItemProcessType.FEE, ri.getId(), ri.getCount(), player, true);
+					}
+				}
+
+				// Give possible rewards.
+				if (!data.getItemsRewarded().isEmpty())
+				{
+					foreach (ItemHolder ri in Each(data.getItemsRewarded()))
+					{
+						giveItems(player, ri);
+					}
+				}
+
+				// Give possible nobless status reward.
+				if (data.isRewardNoblesse())
+				{
+					player.setNoble(true);
+				}
+
+				// Give possible hero status reward.
+				if (data.isRewardHero())
+				{
+					player.setHero(true);
+				}
+			}
+
+			player.setPlayerClass(newClass.getId());
+			if (player.isSubClassActive())
+			{
+				player.getSubClasses().get(player.getClassIndex()).setPlayerClass(player.getActiveClass());
+			}
+			else
+			{
+				player.setBaseClass(player.getActiveClass());
+			}
+
+			if (PlayerConfig.AUTO_LEARN_SKILLS)
+			{
+				player.giveAvailableSkills(PlayerConfig.AUTO_LEARN_FS_SKILLS, true, PlayerConfig.AUTO_LEARN_SKILLS_WITHOUT_ITEMS);
+			}
+
+			player.store(false); // Save player cause if server crashes before this char is saved, he will lose class and the money payed for class change.
+			player.broadcastUserInfo();
+			player.sendSkillList();
+			return true;
+		}
+	}
+
+	/**
+	 * Displays a tutorial popup to the player.<br>
+	 * This method checks if the player meets specific level and category requirements.<br>
+	 * If the conditions are met, it sends a {@code TutorialShowQuestionMark} packet.
+	 * @param player The {@code Player} who will receive the popup.
+	 */
+	private void showPopupWindow(Player player)
+	{
+		if (!_showPopupWindow)
+		{
+			return;
+		}
+
+		bool found = false;
+		foreach (ClassChangeData classChangeData in Each(_classChangeData))
+		{
+			if (classChangeData.isInCategory(player))
+			{
+				found = true;
+			}
+		}
+		if (!found)
+		{
+			return;
+		}
+
+		// @formatter:off
+		if ((player.isInCategory(CategoryType.FIRST_CLASS_GROUP) && (player.getLevel() >= 20)) ||
+			((player.isInCategory(CategoryType.SECOND_CLASS_GROUP) || player.isInCategory(CategoryType.FIRST_CLASS_GROUP)) && (player.getLevel() >= 40)) ||
+			(player.isInCategory(CategoryType.THIRD_CLASS_GROUP) && (player.getLevel() >= 76)))
+		// @formatter:on
+		{
+			player.sendPacket(new TutorialShowQuestionMark(1001));
+		}
+	}
+
+	/**
+	 * Handles the logic when a player clicks on a specific tutorial mark.<br>
+	 * It checks if the player meets the level and category requirements to show class change information.<br>
+	 * If valid, it displays the appropriate HTML content to the player.
+	 * @param event The {@code OnPlayerPressTutorialMark} event containing the player and mark ID.
+	 */
+	[RegisterEvent(EventType.ON_PLAYER_PRESS_TUTORIAL_MARK)]
+	[RegisterType(ListenerRegisterType.GLOBAL_PLAYERS)]
+	public void onPlayerPressTutorialMark(OnPlayerPressTutorialMark @event)
+	{
+		Player player = @event.getPlayer();
+		if (!_showPopupWindow || (@event.getMarkId() != 1001))
+		{
+			return;
+		}
+
+		bool found = false;
+		foreach (ClassChangeData classChangeData in Each(_classChangeData))
+		{
+			if (classChangeData.isInCategory(player))
+			{
+				found = true;
+			}
+		}
+		if (!found)
+		{
+			return;
+		}
+
+		string html = null;
+		if (player.isInCategory(CategoryType.FIRST_CLASS_GROUP) && (player.getLevel() >= 20))
+		{
+			html = getHtm(player, getFirstOccupationChangeHtml(player));
+		}
+		else if (player.isInCategory(CategoryType.SECOND_CLASS_GROUP) && (player.getLevel() >= 40))
+		{
+			html = getHtm(player, getSecondOccupationChangeHtml(player));
+		}
+		else if (player.isInCategory(CategoryType.THIRD_CLASS_GROUP) && (player.getLevel() >= 76))
+		{
+			html = getHtm(player, "qm_thirdclass.html");
+		}
+
+		if (html != null)
+		{
+			showResult(player, html);
+		}
+	}
+
+	/**
+	 * Handles the logic when a player executes a bypass command.<br>
+	 * This method checks if the command starts with {@code Script ClassMaster }.<br>
+	 * If it matches, it processes the event and sends a result to the player.
+	 * @param event The {@code OnPlayerBypass} event containing the player and their command.
+	 */
+	[RegisterEvent(EventType.ON_PLAYER_BYPASS)]
+	[RegisterType(ListenerRegisterType.GLOBAL_PLAYERS)]
+	public void onPlayerBypass(OnPlayerBypass @event)
+	{
+		if (@event.getCommand().startsWith("Script ClassMaster "))
+		{
+			string html = onEvent(@event.getCommand().substring(18), null, @event.getPlayer());
+			@event.getPlayer().sendPacket(TutorialCloseHtml.STATIC_PACKET);
+			showResult(@event.getPlayer(), html);
+		}
+	}
+
+	/**
+	 * Handles the logic when a player changes their profession.<br>
+	 * This method triggers a popup window for the affected player.
+	 * @param event The {@code OnPlayerProfessionChange} event containing the player data.
+	 */
+	[RegisterEvent(EventType.ON_PLAYER_PROFESSION_CHANGE)]
+	[RegisterType(ListenerRegisterType.GLOBAL_PLAYERS)]
+	public void onPlayerProfessionChange(OnPlayerProfessionChange @event)
+	{
+		showPopupWindow(@event.getPlayer());
+	}
+
+	/**
+	 * This method is called when a player's level changes.<br>
+	 * It triggers the display of a popup window for the affected player.
+	 * @param event The {@code OnPlayerLevelChanged} event containing the player data.
+	 */
+	[RegisterEvent(EventType.ON_PLAYER_LEVEL_CHANGED)]
+	[RegisterType(ListenerRegisterType.GLOBAL_PLAYERS)]
+	public void onPlayerLevelChanged(OnPlayerLevelChanged @event)
+	{
+		showPopupWindow(@event.getPlayer());
+	}
+
+	/**
+	 * Handles the logic when a player logs into the game.<br>
+	 * This method triggers a popup window for the player.
+	 * @param event The {@code OnPlayerLogin} event containing the player data.
+	 */
+	[RegisterEvent(EventType.ON_PLAYER_LOGIN)]
+	[RegisterType(ListenerRegisterType.GLOBAL_PLAYERS)]
+	public void onPlayerLogin(OnPlayerLogin @event)
+	{
+		showPopupWindow(@event.getPlayer());
+	}
+
+	/**
+	 * Generates an HTML string representing the available class change options.<br>
+	 * It filters options based on the player's current categories.<br>
+	 * The output includes requirements and rewards for each valid option.
+	 * @param player The {@code Player} object to check for category eligibility.
+	 * @param selectedClassId The {@code int} ID of the class currently being viewed.
+	 * @return A formatted HTML string containing the list of options.
+	 */
+	private string getClassChangeOptions(Player player, int selectedClassId)
+	{
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < _classChangeData.size(); i++)
+		{
+			ClassChangeData option = getClassChangeData(i);
+			if ((option == null) || option.getCategories().stream().noneMatch(player.isInCategory))
+			{
+				continue;
+			}
+
+			sb.append("<tr><td><img src=L2UI_CT1.ChatBalloon_DF_TopCenter width=276 height=1 /></td></tr>");
+			sb.append("<tr><td><table bgcolor=3f3f3f width=100%>");
+			sb.append("<tr><td align=center><a action=\"bypass -h Script ClassMaster setclass " + selectedClassId + " " + i + "\">" + option.getName() + ":</a></td></tr>");
+			sb.append("<tr><td><table width=276>");
+			sb.append("<tr><td>Requirements:</td></tr>");
+			if (option.getItemsRequired().isEmpty())
+			{
+				sb.append("<tr><td><font color=LEVEL>Free</font></td></tr>");
+			}
+			else
+			{
+				option.getItemsRequired().forEach(ih => sb.append("<tr><td><font color=\"LEVEL\">" + ih.getCount() + "</font></td><td>" + ItemData.getInstance().getTemplate(ih.getId()).getName() + "</td><td width=30></td></tr>"));
+			}
+			sb.append("<tr><td>Rewards:</td></tr>");
+			if (option.getItemsRewarded().isEmpty())
+			{
+				if (option.isRewardNoblesse())
+				{
+					sb.append("<tr><td><font color=\"LEVEL\">Noblesse status.</font></td></tr>");
+				}
+
+				if (option.isRewardHero())
+				{
+					sb.append("<tr><td><font color=\"LEVEL\">Hero status.</font></td></tr>");
+				}
+
+				if (!option.isRewardNoblesse() && !option.isRewardHero())
+				{
+					sb.append("<tr><td><font color=LEVEL>none</font></td></tr>");
+				}
+			}
+			else
+			{
+				option.getItemsRewarded().forEach(ih => sb.append("<tr><td><font color=\"LEVEL\">" + ih.getCount() + "</font></td><td>" + ItemData.getInstance().getTemplate(ih.getId()).getName() + "</td><td width=30></td></tr>"));
+				if (option.isRewardNoblesse())
+				{
+					sb.append("<tr><td><font color=\"LEVEL\">Noblesse status.</font></td></tr>");
+				}
+
+				if (option.isRewardHero())
+				{
+					sb.append("<tr><td><font color=\"LEVEL\">Hero status.</font></td></tr>");
+				}
+			}
+
+			sb.append("</table></td></tr>");
+			sb.append("</table></td></tr>");
+			sb.append("<tr><td><img src=L2UI_CT1.ChatBalloon_DF_TopCenter width=276 height=1 /></td></tr>");
+		}
+
+		return JString.valueOf(sb);
+	}
+
+	public class ClassChangeData
+	{
+		public readonly string _name;
+		public readonly List<CategoryType> _appliedCategories;
+		public bool _rewardNoblesse;
+		public bool _rewardHero;
+		public List<ItemHolder> _itemsRequired;
+		public List<ItemHolder> _itemsRewarded;
+
+		public ClassChangeData(string name, List<CategoryType> appliedCategories)
+		{
+			_name = name;
+			_appliedCategories = appliedCategories != null ? appliedCategories : new List<CategoryType>();
+		}
+
+		public string getName()
+		{
+			return _name;
+		}
+
+		public List<CategoryType> getCategories()
+		{
+			return _appliedCategories != null ? _appliedCategories : new List<CategoryType>();
+		}
+
+		public bool isInCategory(Player player)
+		{
+			if (_appliedCategories != null)
+			{
+				foreach (CategoryType category in Each(_appliedCategories))
+				{
+					if (player.isInCategory(category))
+					{
+						return true;
+					}
+				}
+			}
+
+			return false;
+		}
+
+		public bool isRewardNoblesse()
+		{
+			return _rewardNoblesse;
+		}
+
+		public void setRewardNoblesse(bool rewardNoblesse)
+		{
+			_rewardNoblesse = rewardNoblesse;
+		}
+
+		public bool isRewardHero()
+		{
+			return _rewardHero;
+		}
+
+		public void setRewardHero(bool rewardHero)
+		{
+			_rewardHero = rewardHero;
+		}
+
+		public void setItemsRequired(List<ItemHolder> itemsRequired)
+		{
+			_itemsRequired = itemsRequired;
+		}
+
+		public List<ItemHolder> getItemsRequired()
+		{
+			return _itemsRequired != null ? _itemsRequired : new List<ItemHolder>();
+		}
+
+		public void setItemsRewarded(List<ItemHolder> itemsRewarded)
+		{
+			_itemsRewarded = itemsRewarded;
+		}
+
+		public List<ItemHolder> getItemsRewarded()
+		{
+			return _itemsRewarded != null ? _itemsRewarded : new List<ItemHolder>();
+		}
+	}
+
+	/**
+	 * Determines if the player should see a selection menu for class changes.<br>
+	 * This happens if there are specific item requirements or multiple rewards available.
+	 * @param player The {@code Player} object to check.
+	 * @return {@code true} if options should be shown, {@code false} otherwise.
+	 */
+	private bool checkIfClassChangeHasOptions(Player player)
+	{
+		bool showOptions = false;
+
+		// Check if there are requirements.
+		foreach (ClassChangeData ccd in Each(_classChangeData))
+		{
+			if (!ccd.getItemsRequired().isEmpty() && ccd.isInCategory(player))
+			{
+				showOptions = true;
+				break;
+			}
+		}
+
+		if (!showOptions)
+		{
+			// Check if there is more than 1 reward to chose.
+			int count = 0;
+			foreach (ClassChangeData ccd in Each(_classChangeData))
+			{
+				if (!ccd.getItemsRewarded().isEmpty() && ccd.isInCategory(player))
+				{
+					count++;
+				}
+			}
+
+			if (count > 1)
+			{
+				showOptions = true;
+			}
+		}
+
+		return showOptions;
+	}
+
+	/**
+	 * Retrieves the class change data for a specific position.<br>
+	 * It checks if the provided {@code index} is within the valid range of the list.
+	 * @param index The position of the data to retrieve.
+	 * @return The {@code ClassChangeData} at the specified index, or {@code null} if it is out of bounds.
+	 */
+	private ClassChangeData getClassChangeData(int index)
+	{
+		if ((index >= 0) && (index < _classChangeData.size()))
+		{
+			return _classChangeData.get(index);
+		}
+
+		return null;
+	}
+
+	/**
+	 * This is the main entry point for the {@code ClassMaster} application.<br>
+	 * It initializes a new instance of the {@code ClassMaster} class.
+	 * @param args Command line arguments passed to the program.
+	 */
+
+}

@@ -1,0 +1,166 @@
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649,0168,0169
+using HighFiveQuests;
+using static HighFiveWorld.Java;
+namespace HighFiveWorld;
+
+/**
+ * This class defines the artificial intelligence behavior for {@code NevitsHerald}.<br>
+ * It handles the logic and actions performed by this specific NPC script.
+ * @author Sacrifice, Mobius
+ */
+internal class NevitsHerald : WorldScript
+{
+	private const int NEVITS_HERALD = 4326;
+	private readonly List<Npc> SPAWNS = new();
+	private static readonly Location[] NEVITS_HERALD_LOC = new Location[] {
+		new Location(86971, -142772, -1336, 20480), // Town of Schuttgart
+		new Location(44165, -48494, -792, 32768), // Rune Township
+		new Location(148017, -55264, -2728, 49152), // Town of Goddard
+		new Location(147919, 26631, -2200, 16384), // Town of Aden
+		new Location(82325, 53278, -1488, 16384), // Town of Oren
+		new Location(81925, 148302, -3464, 49152), // Town of Giran
+		new Location(111678, 219197, -3536, 49152), // Heine
+		new Location(16254, 142808, -2696, 16384), // Town of Dion
+		new Location(-13865, 122081, -2984, 32768), // Town of Gludio
+		new Location(-83248, 150832, -3136, 32768), // Gludin Village
+		new Location(116899, 77256, -2688, 49152) // Hunters Village
+	};
+	private const int ANTHARAS = 29068; // Antharas Strong (85)
+	private const int VALAKAS = 29028; // Valakas (85)
+	private static readonly NpcStringId[] SPAM = new NpcStringId[] {
+		NpcStringId.SHOW_RESPECT_TO_THE_HEROES_WHO_DEFEATED_THE_EVIL_DRAGON_AND_PROTECTED_THIS_ADEN_WORLD,
+		NpcStringId.SHOUT_TO_CELEBRATE_THE_VICTORY_OF_THE_HEROES,
+		NpcStringId.PRAISE_THE_ACHIEVEMENT_OF_THE_HEROES_AND_RECEIVE_NEVIT_S_BLESSING
+	};
+
+	// Skill
+	private static readonly SkillHolder FALL_OF_THE_DRAGON = new SkillHolder(23312, 1);
+
+	/**
+	 * Private constructor for the {@code NevitsHerald} class.<br>
+	 * This constructor initializes the required script IDs and NPC data.
+	 */
+	private NevitsHerald()
+	{
+		addFirstTalkId(NEVITS_HERALD);
+		addStartNpc(NEVITS_HERALD);
+		addTalkId(NEVITS_HERALD);
+		addKillId(ANTHARAS, VALAKAS);
+	}
+
+	/**
+	 * Handles specific events for the Nevit's Herald NPC.<br>
+	 * This method processes actions like buffing, text spamming, and despawning.
+	 * @param event The name of the event to trigger.
+	 * @param npc The {@code Npc} instance involved in the event.
+	 * @param player The {@code Player} instance interacting with the NPC.
+	 * @return A string representing the HTML file to display, or {@code null}.
+	 */
+	public override string onEvent(string @event, Npc npc, Player player)
+	{
+		if (npc.getId() == NEVITS_HERALD)
+		{
+			if (@event.equalsIgnoreCase("buff"))
+			{
+				if (player.getEffectList().getFirstEffect(EffectType.NEVITS_HOURGLASS) != null)
+				{
+					return "4326-1.htm";
+				}
+
+				npc.setTarget(player);
+				npc.doCast(FALL_OF_THE_DRAGON.getSkill());
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Handles the timer events for the Nevit's Herald NPC.<br>
+	 * This method processes text spamming and despawning.
+	 * @param event The name of the event to trigger.
+	 * @param npc The {@code Npc} instance involved in the event.
+	 * @param player The {@code Player} instance interacting with the NPC.
+	 */
+	public override void onTimerEvent(string @event, Npc npc, Player player)
+	{
+		if (@event.equalsIgnoreCase("text_spam"))
+		{
+			npc.broadcastSay(ChatType.SHOUT, SPAM[getRandom(0, SPAM.Length - 1)]);
+			startScriptTimer("text_spam", 60000, npc);
+		}
+		else if (@event.equalsIgnoreCase("despawn"))
+		{
+			foreach (Npc spawn in Each(SPAWNS))
+			{
+				cancelScriptTimer("text_spam", spawn);
+				spawn.deleteMe();
+			}
+
+			SPAWNS.clear();
+		}
+	}
+
+	/**
+	 * Handles the initial interaction between a player and an {@code Npc}.<br>
+	 * This method is triggered when a player speaks to the NPC for the first time.
+	 * @param npc The {@code Npc} instance that was interacted with.
+	 * @param player The {@code Player} instance who initiated the talk.
+	 * @return A {@code String} representing the ID of the HTML file to display.
+	 */
+	public override string onFirstTalk(Npc npc, Player player)
+	{
+		return "4326.htm";
+	}
+
+	/**
+	 * This method is called when an {@code Npc} is killed.<br>
+	 * It sends a global screen message to all online players.<br>
+	 * It also handles the spawning of new heralds if none exist.
+	 * @param npc The {@code Npc} that was defeated.
+	 * @param killer The {@code Player} who dealt the killing blow.
+	 * @param isSummon A boolean indicating if the kill was from a summon.
+	 */
+	public override void onKill(Npc npc, Player killer, bool isSummon)
+	{
+		ExShowScreenMessage message = null;
+		if (npc.getId() == VALAKAS)
+		{
+			message = new ExShowScreenMessage(NpcStringId.THE_EVIL_FIRE_DRAGON_VALAKAS_HAS_BEEN_DEFEATED, 2, 10000);
+		}
+		else
+		{
+			message = new ExShowScreenMessage(NpcStringId.THE_EVIL_LAND_DRAGON_ANTHARAS_HAS_BEEN_DEFEATED, 2, 10000);
+		}
+
+		foreach (Player onlinePlayer in Each(World.getPlayers()))
+		{
+			if (onlinePlayer == null)
+			{
+				continue;
+			}
+
+			onlinePlayer.sendPacket(message);
+		}
+
+		if (SPAWNS.isEmpty())
+		{
+			foreach (Location loc in Each(NEVITS_HERALD_LOC))
+			{
+				Npc herald = addSpawn(NEVITS_HERALD, loc, false, 0);
+				startScriptTimer("text_spam", 3000, herald);
+				SPAWNS.add(herald);
+			}
+
+			startScriptTimer("despawn", 14400000);
+		}
+	}
+
+	/**
+	 * This is the main entry point for the {@code NevitsHerald} class.<br>
+	 * It initializes a new instance of the script.
+	 * @param args The command line arguments.
+	 */
+
+}

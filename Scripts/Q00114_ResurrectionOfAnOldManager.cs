@@ -1,0 +1,744 @@
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649
+namespace HighFiveQuests;
+internal sealed class Q00114_ResurrectionOfAnOldManager : Quest
+{
+	
+	private const int NEWYEAR = 31961;
+	private const int YUMI = 32041;
+	private const int STONES = 32046;
+	private const int WENDY = 32047;
+	private const int BOX = 32050;
+	
+	
+	private const int STARSTONE = 8287;
+	private const int LETTER = 8288;
+	private const int STARSTONE2 = 8289;
+	private const int DETCTOR = 8090;
+	private const int DETCTOR2 = 8091;
+	
+	
+	private const int GUARDIAN = 27318;
+	
+	private static Npc golem = null;
+	
+	public Q00114_ResurrectionOfAnOldManager()
+	{
+		Id=114;
+		addStartNpc(YUMI);
+		addTalkId(YUMI, WENDY, BOX, STONES, NEWYEAR);
+		addKillId(GUARDIAN);
+		addCreatureSeeId(STONES);
+		registerQuestItems(STARSTONE, STARSTONE2, DETCTOR, DETCTOR2, LETTER);
+	}
+	
+	
+	public override string onEvent(string evt, Npc npc, Player player)
+	{
+		QuestState qs = getQuestState(player, false);
+		if (qs == null)
+		{
+			return null;
+		}
+		
+		string htmltext = evt;
+		switch (evt)
+		{
+			case "collecter_yumi_q0114_04.htm":
+			{
+				qs.startQuest();
+				break;
+			}
+			case "collecter_yumi_q0114_08.html":
+			{
+				qs.set("talk", "1");
+				break;
+			}
+			case "collecter_yumi_q0114_09.html":
+			{
+				qs.setCond(2, true);
+				qs.unset("talk");
+				break;
+			}
+			case "collecter_yumi_q0114_12.html":
+			{
+				switch (qs.getCond())
+				{
+					case 3:
+					{
+						htmltext = "collecter_yumi_q0114_12.html";
+						break;
+					}
+					case 4:
+					{
+						htmltext = "collecter_yumi_q0114_13.html";
+						break;
+					}
+					case 5:
+					{
+						htmltext = "collecter_yumi_q0114_14.html";
+						break;
+					}
+				}
+				break;
+			}
+			case "collecter_yumi_q0114_15.html":
+			{
+				qs.set("talk", "1");
+				break;
+			}
+			case "collecter_yumi_q0114_23.html":
+			{
+				qs.set("talk", "2");
+				break;
+			}
+			case "collecter_yumi_q0114_26.html":
+			{
+				qs.setCond(6, true);
+				qs.unset("talk");
+				break;
+			}
+			case "collecter_yumi_q0114_31.html":
+			{
+				giveItems(player, DETCTOR, 1);
+				qs.setCond(17, true);
+				break;
+			}
+			case "collecter_yumi_q0114_34.html":
+			{
+				qs.set("talk", "1");
+				takeItems(player, DETCTOR2, -1);
+				break;
+			}
+			case "collecter_yumi_q0114_38.html":
+			{
+				if (qs.getInt("choice") == 2)
+				{
+					htmltext = "collecter_yumi_q0114_37.html";
+				}
+				break;
+			}
+			case "collecter_yumi_q0114_39.html":
+			{
+				qs.unset("talk");
+				qs.setCond(20, true);
+				break;
+			}
+			case "collecter_yumi_q0114_40.html":
+			{
+				qs.setCond(21, true);
+				qs.unset("talk");
+				giveItems(player, LETTER, 1);
+				break;
+			}
+			case "pavel_atlanta_q0114_03.html":
+			{
+				qs.setCond(19, true);
+				break;
+			}
+			case "pavel_atlanta_q0114_07.html":
+			{
+				if (!qs.isCond(27))
+				{
+					return null;
+				}
+				
+				addExpAndSp(player, 1846611, 144270);
+				qs.exitQuest(false, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_02.html":
+			{
+				if (qs.getInt("talk") == 0)
+				{
+					qs.set("talk", "1");
+				}
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_03.html":
+			{
+				if (qs.getInt("talk1") == 0)
+				{
+					qs.set("talk1", "1");
+				}
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_05.html":
+			{
+				if ((qs.getInt("talk") == 0) || (qs.getInt("talk1") == 0))
+				{
+					htmltext = "chaos_secretary_wendy_q0114_04.html";
+				}
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_06.html":
+			{
+				qs.set("choice", "1");
+				qs.setCond(3, true);
+				qs.unset("talk1");
+				qs.unset("talk");
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_07.html":
+			{
+				qs.set("choice", "2");
+				qs.setCond(4, true);
+				qs.unset("talk1");
+				qs.unset("talk");
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_09.html":
+			{
+				qs.set("choice", "3");
+				qs.setCond(5, true);
+				qs.unset("talk1");
+				qs.unset("talk");
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_14ab.html":
+			{
+				qs.set("choice", "3");
+				qs.setCond(7, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_14b.html":
+			{
+				qs.setCond(10, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_15b.html":
+			{
+				if ((golem == null) || golem.isDead())
+				{
+					golem = addSpawn(GUARDIAN, 96977, -110625, -3280, 0, false, 0);
+					golem.broadcastPacket(new NpcSay(golem.getObjectId(), ChatType.NPC_GENERAL, golem.getId(), NpcStringId.YOU_S1_YOU_ATTACKED_WENDY_PREPARE_TO_DIE).addStringParameter(player.getName()));
+					golem.setRunning();
+					golem.addDamageHate(player, 0, 999);
+					golem.attack(player);
+					qs.set("spawned", "1");
+					startScriptTimer("golem_despawn", 300000, player);
+				}
+				else if (qs.getInt("spawned") == 1)
+				{
+					htmltext = "chaos_secretary_wendy_q0114_17b.html";
+				}
+				else
+				{
+					htmltext = "chaos_secretary_wendy_q0114_16b.html";
+				}
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_20a.html":
+			{
+				qs.setCond(8, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_20b.html":
+			{
+				qs.setCond(12, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_20c.html":
+			{
+				qs.setCond(13, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_21a.html":
+			{
+				qs.setCond(9, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_23a.html":
+			{
+				qs.setCond(23, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_23c.html":
+			{
+				takeItems(player, STARSTONE, -1);
+				qs.setCond(15, true);
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_29c.html":
+			{
+				if (player.getAdena() >= 3000)
+				{
+					giveItems(player, STARSTONE2, 1);
+					takeItems(player, Inventory.ADENA_ID, 3000);
+					qs.unset("talk");
+					qs.setCond(26, true);
+				}
+				else
+				{
+					htmltext = "chaos_secretary_wendy_q0114_29ca.html";
+				}
+				break;
+			}
+			case "chaos_secretary_wendy_q0114_30c.html":
+			{
+				qs.set("talk", "1");
+				break;
+			}
+			case "chaos_box2_q0114_01r.html":
+			{
+				qs.set("talk", "1");
+				break;
+			}
+			case "chaos_box2_q0114_03.html":
+			{
+				giveItems(player, STARSTONE, 1);
+				qs.setCond(14, true);
+				qs.unset("talk");
+				break;
+			}
+			case "chaos_box2_q0114_05.html":
+			{
+				qs.setCond(24, true);
+				giveItems(player, STARSTONE2, 1);
+				break;
+			}
+			case "head_blacksmith_newyear_q0114_02.html":
+			{
+				takeItems(player, LETTER, -1);
+				giveItems(player, STARSTONE2, 1);
+				qs.setCond(22, true);
+				break;
+			}
+			case "collecter_yumi_q0114_05.html":
+			case "collecter_yumi_q0114_06.html":
+			case "collecter_yumi_q0114_07.html":
+			case "collecter_yumi_q0114_17.html":
+			case "collecter_yumi_q0114_18.html":
+			case "collecter_yumi_q0114_19.html":
+			case "collecter_yumi_q0114_20.html":
+			case "collecter_yumi_q0114_21.html":
+			case "collecter_yumi_q0114_22.html":
+			case "collecter_yumi_q0114_25.html":
+			case "collecter_yumi_q0114_29.html":
+			case "collecter_yumi_q0114_30.html":
+			case "collecter_yumi_q0114_35.html":
+			case "collecter_yumi_q0114_36.html":
+			case "pavel_atlanta_q0114_05.html":
+			case "pavel_atlanta_q0114_06.html":
+			case "chaos_secretary_wendy_q0114_06a.html":
+			case "chaos_secretary_wendy_q0114_12a.html":
+			case "chaos_secretary_wendy_q0114_12b.html":
+			case "chaos_secretary_wendy_q0114_12c.html":
+			case "chaos_secretary_wendy_q0114_13a.html":
+			case "chaos_secretary_wendy_q0114_14a.html":
+			case "chaos_secretary_wendy_q0114_13b.html":
+			case "chaos_secretary_wendy_q0114_13c.html":
+			case "chaos_secretary_wendy_q0114_14c.html":
+			case "chaos_secretary_wendy_q0114_15c.html":
+			case "chaos_secretary_wendy_q0114_17c.html":
+			case "chaos_secretary_wendy_q0114_13ab.html":
+			case "chaos_secretary_wendy_q0114_15a.html":
+			case "chaos_secretary_wendy_q0114_16a.html":
+			case "chaos_secretary_wendy_q0114_16c.html":
+			case "chaos_secretary_wendy_q0114_18a.html":
+			case "chaos_secretary_wendy_q0114_19a.html":
+			case "chaos_secretary_wendy_q0114_18ab.html":
+			case "chaos_secretary_wendy_q0114_19ab.html":
+			case "chaos_secretary_wendy_q0114_18c.html":
+			case "chaos_secretary_wendy_q0114_17a.html":
+			case "chaos_secretary_wendy_q0114_19c.html":
+			case "chaos_secretary_wendy_q0114_21b.html":
+			case "chaos_secretary_wendy_q0114_27c.html":
+			case "chaos_secretary_wendy_q0114_28c.html":
+			{
+				break;
+			}
+			default:
+			{
+				htmltext = null;
+				break;
+			}
+		}
+		
+		return htmltext;
+	}
+	
+	
+	public override void onTimerEvent(string evt, Npc npc, Player player)
+	{
+		QuestState qs = getQuestState(player, false);
+		if (qs == null)
+		{
+			return;
+		}
+		
+		if (evt.Equals("golem_despawn"))
+		{
+			qs.unset("spawned");
+			golem.broadcastPacket(new NpcSay(golem.getObjectId(), ChatType.NPC_GENERAL, golem.getId(), NpcStringId.S1_YOUR_ENEMY_WAS_DRIVEN_OUT_I_WILL_NOW_WITHDRAW_AND_AWAIT_YOUR_NEXT_COMMAND).addStringParameter(player.getName()));
+			golem.deleteMe();
+			golem = null;
+		}
+	}
+	
+	
+	public override string onTalk(Npc npc, Player player)
+	{
+		QuestState qs = getQuestState(player, true);
+		string htmltext = getNoQuestMsg(player);
+		int talk = qs.getInt("talk");
+		
+		switch (npc.getId())
+		{
+			case YUMI:
+			{
+				switch (qs.getState())
+				{
+					case Phase.CREATED:
+					{
+						QuestState prev = player.getQuestState("Q00121_PavelTheGiant");
+						if ((prev != null) && prev.isCompleted())
+						{
+							htmltext = (player.getLevel() >= 70) ? "collecter_yumi_q0114_02.htm" : "collecter_yumi_q0114_03.htm";
+						}
+						else
+						{
+							htmltext = "collecter_yumi_q0114_01.htm";
+						}
+						break;
+					}
+					case Phase.STARTED:
+					{
+						switch (qs.getCond())
+						{
+							case 1:
+							{
+								htmltext = (talk == 1) ? "collecter_yumi_q0114_08.html" : "collecter_yumi_q0114_04.htm";
+								break;
+							}
+							case 2:
+							{
+								htmltext = "collecter_yumi_q0114_10.html";
+								break;
+							}
+							case 3:
+							case 4:
+							case 5:
+							{
+								switch (talk)
+								{
+									case 0:
+									{
+										htmltext = "collecter_yumi_q0114_11.html";
+										break;
+									}
+									case 1:
+									{
+										htmltext = "collecter_yumi_q0114_16.html";
+										break;
+									}
+									case 2:
+									{
+										htmltext = "collecter_yumi_q0114_24.html";
+										break;
+									}
+								}
+								break;
+							}
+							case 6:
+							case 7:
+							case 8:
+							case 10:
+							case 11:
+							case 13:
+							case 14:
+							case 15:
+							{
+								htmltext = "collecter_yumi_q0114_27.html";
+								break;
+							}
+							case 9:
+							case 12:
+							case 16:
+							{
+								htmltext = "collecter_yumi_q0114_28.html";
+								break;
+							}
+							case 17:
+							case 18:
+							{
+								htmltext = "collecter_yumi_q0114_32.html";
+								break;
+							}
+							case 19:
+							{
+								htmltext = (talk == 1) ? "collecter_yumi_q0114_34z.html" : "collecter_yumi_q0114_33.html";
+								break;
+							}
+							case 20:
+							{
+								htmltext = "collecter_yumi_q0114_39z.html";
+								break;
+							}
+							case 21:
+							{
+								htmltext = "collecter_yumi_q0114_40z.html";
+								break;
+							}
+							case 22:
+							case 25:
+							case 26:
+							{
+								qs.setCond(27, true);
+								htmltext = "collecter_yumi_q0114_41.html";
+								break;
+							}
+							case 27:
+							{
+								htmltext = "collecter_yumi_q0114_42.html";
+								break;
+							}
+						}
+						break;
+					}
+					case Phase.COMPLETED:
+					{
+						htmltext = getAlreadyCompletedMsg(player);
+						break;
+					}
+				}
+				break;
+			}
+			case WENDY:
+			{
+				if (qs.isStarted())
+				{
+					switch (qs.getCond())
+					{
+						case 2:
+						{
+							htmltext = ((talk == 1) && (qs.getInt("talk1") == 1)) ? "chaos_secretary_wendy_q0114_05.html" : "chaos_secretary_wendy_q0114_01.html";
+							break;
+						}
+						case 3:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_06b.html";
+							break;
+						}
+						case 4:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_08.html";
+							break;
+						}
+						case 5:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_10.html";
+							break;
+						}
+						case 6:
+						{
+							switch (qs.getInt("choice"))
+							{
+								case 1:
+								{
+									htmltext = "chaos_secretary_wendy_q0114_11a.html";
+									break;
+								}
+								case 2:
+								{
+									htmltext = "chaos_secretary_wendy_q0114_11b.html";
+									break;
+								}
+								case 3:
+								{
+									htmltext = "chaos_secretary_wendy_q0114_11c.html";
+									break;
+								}
+							}
+							break;
+						}
+						case 7:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_11c.html";
+							break;
+						}
+						case 8:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_17a.html";
+							break;
+						}
+						case 9:
+						case 12:
+						case 16:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_25c.html";
+							break;
+						}
+						case 10:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_18b.html";
+							break;
+						}
+						case 11:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_19b.html";
+							break;
+						}
+						case 13:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_21c.html";
+							break;
+						}
+						case 14:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_22c.html";
+							break;
+						}
+						case 15:
+						{
+							qs.setCond(16, true);
+							htmltext = "chaos_secretary_wendy_q0114_24c.html";
+							break;
+						}
+						case 20:
+						{
+							if (qs.getInt("choice") == 1)
+							{
+								htmltext = "chaos_secretary_wendy_q0114_22a.html";
+							}
+							else
+							{
+								htmltext = (talk == 1) ? "chaos_secretary_wendy_q0114_31c.html" : "chaos_secretary_wendy_q0114_26c.html";
+							}
+							break;
+						}
+						case 23:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_23z.html";
+							break;
+						}
+						case 24:
+						{
+							qs.setCond(25, true);
+							htmltext = "chaos_secretary_wendy_q0114_24a.html";
+							break;
+						}
+						case 25:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_24a.html";
+							break;
+						}
+						case 26:
+						{
+							htmltext = "chaos_secretary_wendy_q0114_32c.html";
+							break;
+						}
+					}
+				}
+				break;
+			}
+			case NEWYEAR:
+			{
+				if (qs.isStarted())
+				{
+					switch (qs.getCond())
+					{
+						case 21:
+						{
+							htmltext = "head_blacksmith_newyear_q0114_01.html";
+							break;
+						}
+						case 22:
+						{
+							htmltext = "head_blacksmith_newyear_q0114_03.html";
+							break;
+						}
+					}
+				}
+				break;
+			}
+			case BOX:
+			{
+				if (qs.isStarted())
+				{
+					switch (qs.getCond())
+					{
+						case 13:
+						{
+							htmltext = (talk == 1) ? "chaos_box2_q0114_02.html" : "chaos_box2_q0114_01.html";
+							break;
+						}
+						case 14:
+						{
+							htmltext = "chaos_box2_q0114_04.html";
+							break;
+						}
+						case 23:
+						{
+							htmltext = "chaos_box2_q0114_04b.html";
+							break;
+						}
+						case 24:
+						{
+							htmltext = "chaos_box2_q0114_05z.html";
+							break;
+						}
+					}
+				}
+				break;
+			}
+			case STONES:
+			{
+				if (qs.isStarted())
+				{
+					switch (qs.getCond())
+					{
+						case 18:
+						{
+							htmltext = "pavel_atlanta_q0114_02.html";
+							break;
+						}
+						case 19:
+						{
+							htmltext = "pavel_atlanta_q0114_03.html";
+							break;
+						}
+						case 27:
+						{
+							htmltext = "pavel_atlanta_q0114_04.html";
+							break;
+						}
+					}
+				}
+				break;
+			}
+		}
+		
+		return htmltext;
+	}
+	
+	
+	public override void onCreatureSee(Npc npc, Player creature)
+	{
+		if (true)
+		{
+			Player player = creature;
+			QuestState qs = getQuestState(player, false);
+			if ((qs != null) && qs.isCond(17))
+			{
+				takeItems(player, DETCTOR, -1);
+				giveItems(player, DETCTOR2, 1);
+				qs.setCond(18, true);
+				showOnScreenMsg(player, NpcStringId.THE_RADIO_SIGNAL_DETECTOR_IS_RESPONDING_A_SUSPICIOUS_PILE_OF_STONES_CATCHES_YOUR_EYE, 2, 4500);
+			}
+		}
+	}
+	
+	
+	public override void onKill(Npc npc, Player player, bool isSummon)
+	{
+		QuestState qs = getQuestState(player, false);
+		if ((qs != null) && qs.isCond(10) && (qs.getInt("spawned") == 1))
+		{
+			npc.broadcastPacket(new NpcSay(npc.getObjectId(), ChatType.NPC_GENERAL, npc.getId(), NpcStringId.THIS_ENEMY_IS_FAR_TOO_POWERFUL_FOR_ME_TO_FIGHT_I_MUST_WITHDRAW));
+			qs.setCond(11, true);
+			qs.unset("spawned");
+			cancelScriptTimers("golem_despawn");
+		}
+	}
+}

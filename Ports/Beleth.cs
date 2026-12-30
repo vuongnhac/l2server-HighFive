@@ -1,0 +1,863 @@
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649,0168,0169
+using HighFiveQuests;
+using static HighFiveWorld.Java;
+namespace HighFiveWorld;
+
+/**
+ * This class handles the artificial intelligence for the boss {@code Beleth}.<br>
+ * It manages the boss behaviors and logic by extending the {@code Script} class.
+ * @author Treat, Sahar
+ */
+internal class Beleth : WorldScript
+{
+	// Status
+	private const int ALIVE = 0;
+	private const int INIT = 1;
+	private const int FIGHT = 2;
+	private const int DEAD = 3;
+
+	// NPCs
+	private const int REAL_BELETH = 29118;
+	private const int FAKE_BELETH = 29119;
+	private const int STONE_COFFIN = 32470;
+	private const int ELF = 29128;
+	private const int WHIRPOOL = 29125;
+
+	// Zones
+	private readonly ZoneType ZONE = ZoneManager.getInstance().getZoneById(12018);
+	private static readonly Location BELETH_SPAWN = new Location(16323, 213059, -9357, 49152);
+
+	// Skills
+	private static readonly SkillHolder BLEED = new SkillHolder(5495, 1);
+	private static readonly SkillHolder FIREBALL = new SkillHolder(5496, 1);
+	private static readonly SkillHolder HORN_OF_RISING = new SkillHolder(5497, 1);
+	private static readonly SkillHolder LIGHTENING = new SkillHolder(5499, 1);
+
+	// Doors
+	private const int DOOR1 = 20240001;
+	private const int DOOR2 = 20240002;
+	private const int DOOR3 = 20240003;
+
+	// Items
+	private static readonly ItemHolder RING = new ItemHolder(10314, 1);
+
+	// Variables
+	private Npc _camera1;
+	private Npc _camera2;
+	private Npc _camera3;
+	private Npc _camera4;
+	private Npc _whirpool;
+	private Npc _beleth;
+	private Npc _priest;
+	private Npc _stone;
+	private Player _killer;
+	private int _allowedObjId;
+	private int _killedCount;
+	private long _lastAttack;
+	private readonly List<Npc> _minions = new();
+
+	/**
+	 * Private constructor for the {@code Beleth} class.<br>
+	 * This method initializes all necessary event IDs and NPC data.<br>
+	 * It also manages the boss status and opens the initial door.
+	 */
+	private Beleth()
+	{
+		addEnterZoneId(ZONE.getId());
+		addAttackId(REAL_BELETH, FAKE_BELETH);
+		addKillId(REAL_BELETH, FAKE_BELETH);
+		addSpawnId(REAL_BELETH, FAKE_BELETH);
+		addSpellFinishedId(REAL_BELETH, FAKE_BELETH);
+		addSkillSeeId(REAL_BELETH, FAKE_BELETH);
+		addAggroRangeEnterId(REAL_BELETH, FAKE_BELETH);
+		addStartNpc(STONE_COFFIN);
+		addTalkId(STONE_COFFIN);
+		addFirstTalkId(ELF);
+
+		StatSet info = GrandBossManager.getInstance().getStatSet(REAL_BELETH);
+		int status = GrandBossManager.getInstance().getStatus(REAL_BELETH);
+		if (status == DEAD)
+		{
+			long time = info.getLong("respawn_time") - JSystem.currentTimeMillis();
+			if (time > 0)
+			{
+				startScriptTimer("BELETH_UNLOCK", time);
+			}
+			else
+			{
+				GrandBossManager.getInstance().setStatus(REAL_BELETH, ALIVE);
+			}
+		}
+		else if (status != ALIVE)
+		{
+			GrandBossManager.getInstance().setStatus(REAL_BELETH, ALIVE);
+		}
+
+		DoorData.getInstance().getDoor(DOOR1).openMe();
+	}
+
+	/**
+	 * Handles specific game events for the boss encounter.<br>
+	 * It manages sequence triggers like spawning, camera movements, and skill casting.
+	 * @param event The name of the event to process.
+	 * @param npc The {@code Npc} instance involved in the event.
+	 * @param player The {@code Player} instance involved in the event.
+	 */
+	public override void onTimerEvent(string @event, Npc npc, Player player)
+	{
+		switch (@event)
+		{
+			case "BELETH_UNLOCK":
+			{
+				GrandBossManager.getInstance().setStatus(REAL_BELETH, ALIVE);
+				DoorData.getInstance().getDoor(DOOR1).openMe();
+				break;
+			}
+			case "CAST":
+			{
+				if (!npc.isDead() && !npc.isCastingNow())
+				{
+					npc.getAI().setIntentionActive();
+					npc.doCast(FIREBALL.getSkill());
+				}
+				break;
+			}
+			case "SPAWN1":
+			{
+				ZONE.getCharactersInside().forEach(c => {
+					c.disableAllSkills();
+					c.setInvul(true);
+					c.setImmobilized(true);
+				});
+
+				_camera1 = addSpawn(29120, new Location(16323, 213142, -9357));
+				_camera2 = addSpawn(29121, new Location(16323, 210741, -9357));
+				_camera3 = addSpawn(29122, new Location(16323, 213170, -9357));
+				_camera4 = addSpawn(29123, new Location(16323, 214917, -9356));
+				ZONE.broadcastPacket(new PlaySound(1, "BS07_A", 1, _camera1.getObjectId(), _camera1.getX(), _camera1.getY(), _camera1.getZ()));
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 400, 75, -25, 0, 2500, 0, 0, 1, 0, 0));
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 400, 75, -25, 0, 2500, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN2", 300);
+				break;
+			}
+			case "SPAWN2":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 1800, -45, -45, 5000, 5000, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN3", 4900);
+				break;
+			}
+			case "SPAWN3":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 2500, -120, -45, 5000, 5000, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN4", 4900);
+				break;
+			}
+			case "SPAWN4":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera2, 2200, 130, 0, 0, 1500, -20, 15, 1, 0, 0));
+				startScriptTimer("SPAWN5", 1400);
+				break;
+			}
+			case "SPAWN5":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera2, 2300, 100, 0, 2000, 4500, 0, 10, 1, 0, 0));
+				startScriptTimer("SPAWN6", 2500);
+				break;
+			}
+			case "SPAWN6":
+			{
+				Door door = DoorData.getInstance().getDoor(DOOR1);
+				door.closeMe();
+
+				ZONE.broadcastPacket(new StaticObjectInfo(door, false));
+				ZONE.broadcastPacket(new DoorStatusUpdate(door));
+				startScriptTimer("SPAWN7", 1700);
+				break;
+			}
+			case "SPAWN7":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera4, 1500, 210, 0, 0, 1500, 0, 0, 1, 0, 0));
+				ZONE.broadcastPacket(new SpecialCamera(_camera4, 900, 255, 0, 5000, 6500, 0, 10, 1, 0, 0));
+				startScriptTimer("SPAWN8", 6000);
+				break;
+			}
+			case "SPAWN8":
+			{
+				_whirpool = addSpawn(WHIRPOOL, new Location(16323, 214917, -9356));
+				ZONE.broadcastPacket(new SpecialCamera(_camera4, 900, 255, 0, 0, 1500, 0, 10, 1, 0, 0));
+				startScriptTimer("SPAWN9", 1000);
+				break;
+			}
+			case "SPAWN9":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera4, 1000, 255, 0, 7000, 17000, 0, 25, 1, 0, 0));
+				startScriptTimer("SPAWN10", 3000);
+				break;
+			}
+			case "SPAWN10":
+			{
+				_beleth = addSpawn(REAL_BELETH, new Location(16321, 214211, -9352, 49369));
+				_beleth.disableAllSkills();
+				_beleth.setInvul(true);
+				_beleth.setImmobilized(true);
+
+				startScriptTimer("SPAWN11", 200);
+				break;
+			}
+			case "SPAWN11":
+			{
+				ZONE.broadcastPacket(new SocialAction(_beleth.getObjectId(), 1));
+				for (int i = 0; i < 6; i++)
+				{
+					int x = (int) ((150 * JMath.cos(i * 1.046666667)) + 16323);
+					int y = (int) ((150 * JMath.sin(i * 1.046666667)) + 213059);
+					Npc minion = addSpawn(FAKE_BELETH, new Location(x, y, -9357, 49152));
+					minion.setShowSummonAnimation(true);
+					minion.decayMe();
+
+					_minions.add(minion);
+				}
+
+				startScriptTimer("SPAWN12", 6800);
+				break;
+			}
+			case "SPAWN12":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_beleth, 0, 270, -5, 0, 4000, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN13", 3500);
+				break;
+			}
+			case "SPAWN13":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_beleth, 800, 270, 10, 3000, 6000, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN14", 5000);
+				break;
+			}
+			case "SPAWN14":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera3, 100, 270, 15, 0, 5000, 0, 0, 1, 0, 0));
+				ZONE.broadcastPacket(new SpecialCamera(_camera3, 100, 270, 15, 0, 5000, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN15", 100);
+				break;
+			}
+			case "SPAWN15":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera3, 100, 270, 15, 3000, 6000, 0, 5, 1, 0, 0));
+				startScriptTimer("SPAWN16", 1400);
+				break;
+			}
+			case "SPAWN16":
+			{
+				_beleth.teleToLocation(BELETH_SPAWN);
+
+				startScriptTimer("SPAWN17", 200);
+				break;
+			}
+			case "SPAWN17":
+			{
+				ZONE.broadcastPacket(new MagicSkillUse(_beleth, _beleth, 5532, 1, 2000, 0));
+				startScriptTimer("SPAWN18", 2000);
+				break;
+			}
+			case "SPAWN18":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera3, 700, 270, 20, 1500, 8000, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN19", 6900);
+				break;
+			}
+			case "SPAWN19":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera3, 40, 260, 0, 0, 4000, 0, 0, 1, 0, 0));
+				foreach (Npc fakeBeleth in Each(_minions))
+				{
+					fakeBeleth.spawnMe();
+					fakeBeleth.disableAllSkills();
+					fakeBeleth.setInvul(true);
+					fakeBeleth.setImmobilized(true);
+				}
+
+				startScriptTimer("SPAWN20", 3000);
+				break;
+			}
+			case "SPAWN20":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera3, 40, 280, 0, 0, 4000, 5, 0, 1, 0, 0));
+				startScriptTimer("SPAWN21", 3000);
+				break;
+			}
+			case "SPAWN21":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera3, 5, 250, 5, 0, 13000, 20, 15, 1, 0, 0));
+				startScriptTimer("SPAWN22", 1000);
+				break;
+			}
+			case "SPAWN22":
+			{
+				ZONE.broadcastPacket(new SocialAction(_beleth.getObjectId(), 3));
+				startScriptTimer("SPAWN23", 4000);
+				break;
+			}
+			case "SPAWN23":
+			{
+				ZONE.broadcastPacket(new MagicSkillUse(_beleth, _beleth, 5533, 1, 2000, 0));
+				startScriptTimer("SPAWN24", 6800);
+				break;
+			}
+			case "SPAWN24":
+			{
+				_beleth.deleteMe();
+				_beleth = null;
+				foreach (Npc fakeBeleth in Each(_minions))
+				{
+					fakeBeleth.deleteMe();
+				}
+
+				_minions.clear();
+
+				_camera1.deleteMe();
+				_camera2.deleteMe();
+				_camera3.deleteMe();
+				_camera4.deleteMe();
+
+				foreach (Creature c in Each(ZONE.getCharactersInside()))
+				{
+					c.enableAllSkills();
+					c.setInvul(false);
+					c.setImmobilized(false);
+				}
+
+				_lastAttack = JSystem.currentTimeMillis();
+				startScriptTimer("CHECK_ATTACK", 60000);
+				startScriptTimer("SPAWN25", 60000);
+				break;
+			}
+			case "SPAWN25":
+			{
+				_minions.clear();
+
+				Npc spawn;
+				int a = 0;
+				for (int i = 0; i < 16; i++)
+				{
+					a++;
+
+					int x = (int) ((650 * JMath.cos(i * 0.39)) + 16323);
+					int y = (int) ((650 * JMath.sin(i * 0.39)) + 213170);
+					spawn = addSpawn(FAKE_BELETH, new Location(x, y, -9357, 49152));
+					_minions.add(spawn);
+
+					if (a >= 2)
+					{
+						spawn.setOverloaded(true);
+						a = 0;
+					}
+				}
+
+				int[] xm = new int[16];
+				int[] ym = new int[16];
+				for (int i = 0; i < 4; i++)
+				{
+					xm[i] = (int) ((1700 * JMath.cos((i * 1.57) + 0.78)) + 16323);
+					ym[i] = (int) ((1700 * JMath.sin((i * 1.57) + 0.78)) + 213170);
+					spawn = addSpawn(FAKE_BELETH, new Location(xm[i], ym[i], -9357, 49152));
+					spawn.setImmobilized(true);
+					_minions.add(spawn);
+				}
+
+				xm[4] = (xm[0] + xm[1]) / 2;
+				ym[4] = (ym[0] + ym[1]) / 2;
+				spawn = addSpawn(FAKE_BELETH, new Location(xm[4], ym[4], -9357, 49152));
+				spawn.setImmobilized(true);
+				_minions.add(spawn);
+				xm[5] = (xm[1] + xm[2]) / 2;
+				ym[5] = (ym[1] + ym[2]) / 2;
+				spawn = addSpawn(FAKE_BELETH, new Location(xm[5], ym[5], -9357, 49152));
+				spawn.setImmobilized(true);
+				_minions.add(spawn);
+				xm[6] = (xm[2] + xm[3]) / 2;
+				ym[6] = (ym[2] + ym[3]) / 2;
+				spawn = addSpawn(FAKE_BELETH, new Location(xm[6], ym[6], -9357, 49152));
+				spawn.setImmobilized(true);
+				_minions.add(spawn);
+				xm[7] = (xm[3] + xm[0]) / 2;
+				ym[7] = (ym[3] + ym[0]) / 2;
+				spawn = addSpawn(FAKE_BELETH, new Location(xm[7], ym[7], -9357, 49152));
+				spawn.setImmobilized(true);
+				_minions.add(spawn);
+				xm[8] = (xm[0] + xm[4]) / 2;
+				ym[8] = (ym[0] + ym[4]) / 2;
+				_minions.add(addSpawn(FAKE_BELETH, new Location(xm[8], ym[8], -9357, 49152)));
+				xm[9] = (xm[4] + xm[1]) / 2;
+				ym[9] = (ym[4] + ym[1]) / 2;
+				_minions.add(addSpawn(FAKE_BELETH, new Location(xm[9], ym[9], -9357, 49152)));
+				xm[10] = (xm[1] + xm[5]) / 2;
+				ym[10] = (ym[1] + ym[5]) / 2;
+				_minions.add(addSpawn(FAKE_BELETH, new Location(xm[10], ym[10], -9357, 49152)));
+				xm[11] = (xm[5] + xm[2]) / 2;
+				ym[11] = (ym[5] + ym[2]) / 2;
+				_minions.add(addSpawn(FAKE_BELETH, new Location(xm[11], ym[11], -9357, 49152)));
+				xm[12] = (xm[2] + xm[6]) / 2;
+				ym[12] = (ym[2] + ym[6]) / 2;
+				_minions.add(addSpawn(FAKE_BELETH, new Location(xm[12], ym[12], -9357, 49152)));
+				xm[13] = (xm[6] + xm[3]) / 2;
+				ym[13] = (ym[6] + ym[3]) / 2;
+				_minions.add(addSpawn(FAKE_BELETH, new Location(xm[13], ym[13], -9357, 49152)));
+				xm[14] = (xm[3] + xm[7]) / 2;
+				ym[14] = (ym[3] + ym[7]) / 2;
+				_minions.add(addSpawn(FAKE_BELETH, new Location(xm[14], ym[14], -9357, 49152)));
+				xm[15] = (xm[7] + xm[0]) / 2;
+				ym[15] = (ym[7] + ym[0]) / 2;
+				_minions.add(addSpawn(FAKE_BELETH, new Location(xm[15], ym[15], -9357, 49152)));
+				_allowedObjId = getRandomEntry(_minions).getObjectId();
+				break;
+			}
+			case "SPAWN_REAL":
+			{
+				_beleth = addSpawn(REAL_BELETH, new Location(16323, 213170, -9357, 49152));
+				GrandBossManager.getInstance().addBoss((Npc) _beleth);
+				break;
+			}
+			case "SPAWN26":
+			{
+				_beleth.doDie(null);
+
+				_camera1 = addSpawn(29122, new Location(16323, 213170, -9357));
+				_camera1.broadcastPacket(new PlaySound(1, "BS07_D", 1, _camera1.getObjectId(), _camera1.getX(), _camera1.getY(), _camera1.getZ()));
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 400, 290, 25, 0, 10000, 0, 0, 1, 0, 0));
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 400, 290, 25, 0, 10000, 0, 0, 1, 0, 0));
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 400, 110, 25, 4000, 10000, 0, 0, 1, 0, 0));
+				ZONE.broadcastPacket(new SocialAction(_beleth.getObjectId(), 5));
+				startScriptTimer("SPAWN27", 4000);
+				break;
+			}
+			case "SPAWN27":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 400, 295, 25, 4000, 5000, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN28", 4500);
+				break;
+			}
+			case "SPAWN28":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 400, 295, 10, 4000, 11000, 0, 25, 1, 0, 0));
+				startScriptTimer("SPAWN29", 9000);
+				break;
+			}
+			case "SPAWN29":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 250, 90, 25, 0, 1000, 0, 0, 1, 0, 0));
+				ZONE.broadcastPacket(new SpecialCamera(_camera1, 250, 90, 25, 0, 10000, 0, 0, 1, 0, 0));
+				startScriptTimer("SPAWN30", 2000);
+				break;
+			}
+			case "SPAWN30":
+			{
+				_priest.spawnMe();
+				_beleth.deleteMe();
+
+				_camera2 = addSpawn(29121, new Location(14056, 213170, -9357));
+				startScriptTimer("SPAWN31", 3500);
+				break;
+			}
+			case "SPAWN31":
+			{
+				ZONE.broadcastPacket(new SpecialCamera(_camera2, 800, 180, 0, 0, 4000, 0, 10, 1, 0, 0));
+				ZONE.broadcastPacket(new SpecialCamera(_camera2, 800, 180, 0, 0, 4000, 0, 10, 1, 0, 0));
+
+				Door door2 = DoorData.getInstance().getDoor(DOOR2);
+				door2.openMe();
+
+				ZONE.broadcastPacket(new StaticObjectInfo(door2, false));
+				ZONE.broadcastPacket(new DoorStatusUpdate(door2));
+				DoorData.getInstance().getDoor(DOOR3).openMe();
+
+				_camera1.deleteMe();
+				_camera2.deleteMe();
+				_whirpool.deleteMe();
+
+				foreach (Creature c in Each(ZONE.getCharactersInside()))
+				{
+					c.enableAllSkills();
+					c.setInvul(false);
+					c.setImmobilized(false);
+				}
+				break;
+			}
+			case "CHECK_ATTACK":
+			{
+				if ((_lastAttack + 900000) < JSystem.currentTimeMillis())
+				{
+					GrandBossManager.getInstance().setStatus(REAL_BELETH, ALIVE);
+					foreach (Creature creature in Each(ZONE.getCharactersInside()))
+					{
+						if (creature != null)
+						{
+							if (creature.isNpc())
+							{
+								creature.deleteMe();
+							}
+							else if (creature.isPlayer())
+							{
+								creature.teleToLocation(MapRegionData.getInstance().getTeleToLocation(creature, TeleportWhereType.TOWN));
+							}
+						}
+					}
+
+					_minions.clear();
+					_killedCount = 0;
+
+					cancelScriptTimer("CHECK_ATTACK");
+				}
+				else
+				{
+					startScriptTimer("CHECK_ATTACK", 60000);
+				}
+				break;
+			}
+		}
+	}
+
+	/**
+	 * This method is called when a {@code Creature} enters a specific {@code ZoneType}.<br>
+	 * It checks if the creature is a player and updates the boss status.<br>
+	 * If conditions are met, it removes certain entities and starts a quest timer.
+	 * @param creature The {@code Creature} that entered the zone.
+	 * @param zone The type of {@code ZoneType} entered.
+	 */
+	public override void onEnterZone(Creature creature, ZoneType zone)
+	{
+		if (creature.isPlayer() && (GrandBossManager.getInstance().getStatus(REAL_BELETH) == INIT))
+		{
+			if (_priest != null)
+			{
+				_priest.deleteMe();
+			}
+
+			if (_stone != null)
+			{
+				_stone.deleteMe();
+			}
+
+			GrandBossManager.getInstance().setStatus(REAL_BELETH, FIGHT);
+			startScriptTimer("SPAWN1", 300000);
+		}
+	}
+
+	/**
+	 * Handles the logic when an {@code Npc} sees a specific skill being used.<br>
+	 * This method checks if the boss should react to healing effects.<br>
+	 * If triggered, the boss will target the player and cast a counter skill.
+	 * @param npc The {@code Npc} instance performing the action.
+	 * @param player The {@code Player} who initiated the skill.
+	 * @param skill The {@code Skill} object being used by the player.
+	 * @param targets A list of {@code WorldObject} entities targeted by the skill.
+	 * @param isSummon A boolean indicating if the action was performed by a summon.
+	 */
+	public override void onSkillSee(Npc npc, Player player, Skill skill, List<WorldObject> targets, bool isSummon)
+	{
+		if (!npc.isDead() && (npc.getId() == REAL_BELETH) && !npc.isCastingNow() && skill.hasEffectType(EffectType.HEAL) && (getRandom(100) < 80))
+		{
+			npc.setTarget(player);
+			npc.doCast(HORN_OF_RISING.getSkill());
+		}
+	}
+
+	/**
+	 * This method is called when a player enters the aggro range of an {@code Npc}.<br>
+	 * It has a 40% chance to make the {@code Npc} target the {@code Player} and cast a skill.<br>
+	 * The action only occurs if the {@code Npc} is alive and not currently casting.
+	 * @param npc The {@code Npc} entity that detects the player.
+	 * @param player The {@code Player} who entered the aggro range.
+	 * @param isSummon Indicates whether the player is a summon.
+	 */
+	public override void onAggroRangeEnter(Npc npc, Player player, bool isSummon)
+	{
+		if (!npc.isDead() && !npc.isCastingNow())
+		{
+			if ((getRandom(100) < 40) && (World.getFirstVisibleObjectInRange<Player>(npc, 200) != null))
+			{
+				npc.doCast(BLEED.getSkill());
+				return;
+			}
+
+			npc.setTarget(player);
+			npc.doCast(FIREBALL.getSkill());
+		}
+	}
+
+	/**
+	 * This method is called when a spell finishes casting.<br>
+	 * It handles the logic for selecting the next target or action.<br>
+	 * The {@code npc} will chase the {@code player} if they are far away.<br>
+	 * If the {@code player} is close, the {@code npc} casts a fireball.
+	 * @param npc The {@code Npc} that finished casting the spell.
+	 * @param player The {@code Player} who was targeted by the spell.
+	 * @param skill The {@code Skill} that was just completed.
+	 */
+	public override void onSpellFinished(Npc npc, Player player, Skill skill)
+	{
+		if (!npc.isDead() && !npc.isCastingNow())
+		{
+			if ((player != null) && !player.isDead())
+			{
+				double distance2 = npc.calculateDistance2D(player);
+				if ((distance2 > 890) && !npc.isMovementDisabled())
+				{
+					npc.setTarget(player);
+					npc.getAI().setIntentionFollow(player);
+					startScriptTimer("CAST", (int) (((distance2 - 890) / (npc.isRunning() ? npc.getRunSpeed() : npc.getWalkSpeed())) * 1000), npc);
+				}
+				else if (distance2 < 890)
+				{
+					npc.setTarget(player);
+					npc.doCast(FIREBALL.getSkill());
+				}
+				return;
+			}
+
+			if ((getRandom(100) < 40) && (World.getFirstVisibleObjectInRange<Player>(npc, 200) != null))
+			{
+				npc.doCast(LIGHTENING.getSkill());
+				return;
+			}
+
+			Player fireballTarget = World.getFirstVisibleObjectInRange<Player>(npc, 950);
+			if (fireballTarget != null)
+			{
+				npc.setTarget(fireballTarget);
+				npc.doCast(FIREBALL.getSkill());
+				return;
+			}
+
+			npc.asAttackable().clearAggroList();
+		}
+	}
+
+	/**
+	 * This method is called when the {@code Npc} first spawns.<br>
+	 * It initializes the NPC state and handles initial actions.<br>
+	 * It may cast a skill if players are nearby.<br>
+	 * It sets the respawn delay for specific boss IDs.
+	 * @param npc The {@code Npc} instance that was just spawned.
+	 */
+	public override void onSpawn(Npc npc)
+	{
+		npc.setRunning();
+		if ((World.getFirstVisibleObjectInRange<Player>(npc, 300) != null) && (getRandom(100) < 60))
+		{
+			npc.doCast(BLEED.getSkill());
+		}
+
+		if (npc.getId() == REAL_BELETH)
+		{
+			npc.getSpawn().setRespawnDelay(0);
+		}
+	}
+
+	/**
+	 * Handles the interaction when a {@code Player} talks to an {@code Npc}.<br>
+	 * It checks if the player is the one who killed the boss.<br>
+	 * If they are, it rewards them with a ring and shows a specific message.<br>
+	 * Otherwise, it displays a standard message.
+	 * @param npc The {@code Npc} being interacted with.
+	 * @param player The {@code Player} initiating the talk.
+	 * @return The HTML content to be displayed to the player.
+	 */
+	public override string onTalk(Npc npc, Player player)
+	{
+		string html;
+		if ((_killer != null) && (player.getObjectId() == _killer.getObjectId()))
+		{
+			_killer = null;
+			giveItems(player, RING);
+			html = "32470a.htm";
+		}
+		else
+		{
+			html = "32470b.htm";
+		}
+
+		return HtmCache.getInstance().getHtm(player, "data/html/default/" + html);
+	}
+
+	/**
+	 * Handles the dialogue when a {@code Player} speaks to an {@code Npc} for the first time.<br>
+	 * This method delegates the logic to the standard {@code onTalk} method.
+	 * @param npc The {@code Npc} entity being interacted with.
+	 * @param player The {@code Player} initiating the conversation.
+	 * @return The dialogue string to be displayed to the player.
+	 */
+	public override string onFirstTalk(Npc npc, Player player)
+	{
+		return onTalk(npc, player);
+	}
+
+	/**
+	 * Handles the logic when an {@code Npc} is attacked by a {@code Player}.<br>
+	 * This method triggers specific skills based on distance and random chances.<br>
+	 * It can cause minions or the boss to cast {@code FIREBALL} or {@code LIGHTENING}.
+	 * @param npc The {@code Npc} being attacked.
+	 * @param attacker The {@code Player} performing the attack.
+	 * @param damage The amount of damage dealt.
+	 * @param isSummon Whether the attack comes from a summon.
+	 */
+	public override void onAttack(Npc npc, Player attacker, int damage, bool isSummon)
+	{
+		if (getRandom(100) < 40)
+		{
+			return;
+		}
+
+		double distance = npc.calculateDistance2D(attacker);
+		if ((distance > 500) || (getRandom(100) < 80))
+		{
+			foreach (Npc beleth in Each(_minions))
+			{
+				if ((beleth != null) && !beleth.isDead() && LocationUtil.checkIfInRange(900, beleth, attacker, false) && !beleth.isCastingNow())
+				{
+					beleth.setTarget(attacker);
+					beleth.doCast(FIREBALL.getSkill());
+				}
+			}
+
+			if ((_beleth != null) && !_beleth.isDead() && LocationUtil.checkIfInRange(900, _beleth, attacker, false) && !_beleth.isCastingNow())
+			{
+				_beleth.setTarget(attacker);
+				_beleth.doCast(FIREBALL.getSkill());
+			}
+		}
+		else if (!npc.isDead() && !npc.isCastingNow())
+		{
+			if ((World.getFirstVisibleObjectInRange<Player>(npc, 200) != null))
+			{
+				npc.doCast(LIGHTENING.getSkill());
+				return;
+			}
+
+			npc.asAttackable().clearAggroList();
+		}
+	}
+
+	/**
+	 * This method is called when an {@code Npc} is killed.<br>
+	 * It handles the logic for resetting boss states and spawning new entities.<br>
+	 * If the killed entity is the main boss, it updates the respawn timer and clears the area.<br>
+	 * It also tracks kill counts for specific objects to trigger progression timers.
+	 * @param npc The {@code Npc} that was just killed.
+	 * @param killer The {@code Player} who dealt the killing blow.
+	 * @param isSummon Indicates if the kill was performed by a summon.
+	 */
+	public override void onKill(Npc npc, Player killer, bool isSummon)
+	{
+		if (npc.getId() == REAL_BELETH)
+		{
+			cancelScriptTimer("CHECK_ATTACK");
+			setBelethKiller(killer);
+
+			GrandBossManager.getInstance().setStatus(REAL_BELETH, DEAD);
+
+			long baseIntervalMillis = GrandBossConfig.BELETH_SPAWN_INTERVAL * 3600000;
+			long randomRangeMillis = GrandBossConfig.BELETH_SPAWN_RANDOM * 3600000;
+			long respawnTime = baseIntervalMillis + getRandom((int) -randomRangeMillis, (int) randomRangeMillis);
+			StatSet info = GrandBossManager.getInstance().getStatSet(REAL_BELETH);
+			info.set("respawn_time", JSystem.currentTimeMillis() + respawnTime);
+			GrandBossManager.getInstance().setStatSet(REAL_BELETH, info);
+			startScriptTimer("BELETH_UNLOCK", respawnTime);
+
+			deleteAll();
+			npc.deleteMe();
+
+			foreach (Creature c in Each(ZONE.getCharactersInside()))
+			{
+				c.disableAllSkills();
+				c.setInvul(true);
+				c.setImmobilized(true);
+			}
+
+			_beleth = addSpawn(REAL_BELETH, new Location(16323, 213170, -9357, 49152));
+			_beleth.disableAllSkills();
+			_beleth.setInvul(true);
+			_beleth.setImmobilized(true);
+
+			_priest = addSpawn(ELF, new Location(_beleth));
+			_priest.setShowSummonAnimation(true);
+			_priest.decayMe();
+
+			_stone = addSpawn(STONE_COFFIN, new Location(12470, 215607, -9381, 49152));
+
+			_killedCount = 0;
+
+			startScriptTimer("SPAWN26", 1000);
+		}
+		else if (npc.getObjectId() == _allowedObjId)
+		{
+			deleteAll();
+
+			_killedCount++;
+			if (_killedCount >= 5)
+			{
+				startScriptTimer("SPAWN_REAL", 60000);
+			}
+			else
+			{
+				startScriptTimer("SPAWN25", 60000);
+			}
+		}
+	}
+
+	/**
+	 * Sets the primary killer for the boss.<br>
+	 * This method determines if the {@code Player} is in a party.<br>
+	 * If they are, it sets the leader as the killer.<br>
+	 * Otherwise, it sets the individual {@code Player} as the killer.
+	 * @param killer The {@code Player} who defeated the boss.
+	 */
+	private void setBelethKiller(Player killer)
+	{
+		if (killer.getParty() != null)
+		{
+			Party party = killer.getParty();
+			if (party.getCommandChannel() != null)
+			{
+				_killer = party.getCommandChannel().getLeader();
+			}
+			else
+			{
+				_killer = party.getLeader();
+			}
+		}
+		else
+		{
+			_killer = killer;
+		}
+	}
+
+	/**
+	 * Removes all active minions from the world.<br>
+	 * This method stops their actions and clears the internal list.<br>
+	 * It also resets the {@code _allowedObjId} to {@code 0}.
+	 */
+	private void deleteAll()
+	{
+		foreach (Npc minion in Each(_minions))
+		{
+			if (!minion.isDead())
+			{
+				minion.abortCast();
+				minion.setTarget(null);
+				minion.getAI().setIntentionIdle();
+				minion.deleteMe();
+			}
+		}
+
+		_minions.clear();
+		_allowedObjId = 0;
+	}
+
+	/**
+	 * This is the entry point for the {@code Beleth} class.<br>
+	 * It initializes a new instance of the {@code Beleth} object.
+	 * @param args Command line arguments passed to the application.
+	 */
+
+}

@@ -1,0 +1,231 @@
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649,0168,0169
+using HighFiveQuests;
+using static HighFiveWorld.Java;
+namespace HighFiveWorld;
+
+/**
+ * This class defines the artificial intelligence for the {@code PriestOfBlessing} NPC.<br>
+ * It handles the behavior and logic for this specific script type.
+ * @author Gnacik
+ */
+internal class PriestOfBlessing : WorldScript
+{
+	// NPC
+	private const int PRIEST = 32783;
+
+	// Spawn state
+	private bool SPAWNED = false;
+
+	// Items
+	private const int NEVIT_VOICE = 17094;
+	private static readonly int[][] HOURGLASSES = new int[][] {
+		// @formatter:off
+		new int[] { 17095, 17096, 17097, 17098, 17099 },
+		new int[] { 17100, 17101, 17102, 17103, 17104 },
+		new int[] { 17105, 17106, 17107, 17108, 17109 },
+		new int[] { 17110, 17111, 17112, 17113, 17114 },
+		new int[] { 17115, 17116, 17117, 17118, 17119 },
+		new int[] { 17120, 17121, 17122, 17123, 17124 },
+		new int[] { 17125, 17126, 17127, 17128, 17129 }
+		// @formatter:on
+	};
+
+	// Prices
+	private const int PRICE_VOICE = 100000;
+	private static readonly int[] PRICE_HOURGLASS = new int[] {
+		4000,
+		30000,
+		110000,
+		310000,
+		970000,
+		2160000,
+		5000000
+	};
+
+	// Locations
+	private static readonly Location[] SPAWNS = new Location[] {
+		new Location(-84144, 243148, -3713, 8473),
+		new Location(-119694, 44553, 365, 33023),
+		new Location(45412, 48358, -3060, 50020),
+		new Location(115626, -177944, -905, 38058),
+		new Location(12086, 16583, -4587, 63000),
+		new Location(-45032, -113561, -192, 32767),
+		new Location(-83123, 150921, -3132, 2280),
+		new Location(-13921, 121937, -2989, 30212),
+		new Location(87123, -141327, -1340, 49153),
+		new Location(43520, -47590, -792, 43738),
+		new Location(148060, -55314, -2728, 40961),
+		new Location(82801, 149381, -3464, 53707),
+		new Location(82431, 53281, -1496, 16383),
+		new Location(147063, 25943, -2013, 49151),
+		new Location(111169, 221052, -3549, 0),
+		new Location(15907, 142901, -2688, 14324),
+		new Location(116973, 77245, -2697, 41760)
+	};
+
+	/**
+	 * Initializes the {@code PriestOfBlessing} script.<br>
+	 * Registers the NPC IDs and talk events.<br>
+	 * Sets up the spawn locations if they have not been added yet.
+	 */
+	private PriestOfBlessing()
+	{
+		addStartNpc(PRIEST);
+		addFirstTalkId(PRIEST);
+		addTalkId(PRIEST);
+
+		if (!SPAWNED)
+		{
+			foreach (Location spawn in Each(SPAWNS))
+			{
+				addSpawn(PRIEST, spawn, false, 0);
+			}
+
+			SPAWNED = true;
+		}
+	}
+
+	/**
+	 * Handles specific events for the Priest of Blessing NPC.<br>
+	 * It manages the purchase logic for voices and hourglasses based on player level.<br>
+	 * The method checks if the player has enough {@code adena} and verifies cooldown timers.
+	 * @param event The name of the event to trigger.
+	 * @param npc The {@code Npc} instance involved in the interaction.
+	 * @param player The {@code Player} interacting with the NPC.
+	 * @return A string representing the HTML text or {@code null} if the action was successful.
+	 */
+	public override string onEvent(string @event, Npc npc, Player player)
+	{
+		string htmltext = @event;
+		if (@event.equalsIgnoreCase("buy_voice"))
+		{
+			long adena = player.getAdena();
+			if (adena >= PRICE_VOICE)
+			{
+				string value = player.getVariables().getString("PriestOfBlessing_voice", "");
+				long reuseTime = value.isEmpty() ? 0 : JLong.parseLong(value);
+				if (JSystem.currentTimeMillis() > reuseTime)
+				{
+					takeItems(player, Inventory.ADENA_ID, PRICE_VOICE);
+					giveItems(player, NEVIT_VOICE, 1);
+					player.getVariables().set("PriestOfBlessing_voice", JLong.toString(JSystem.currentTimeMillis() + (20 * 3600000)));
+				}
+				else
+				{
+					long remainingTime = (reuseTime - JSystem.currentTimeMillis()) / 1000;
+					int hours = (int) (remainingTime / 3600);
+					int minutes = (int) ((remainingTime % 3600) / 60);
+					SystemMessage sm = new SystemMessage(SystemMessageId.S1_WILL_BE_AVAILABLE_FOR_RE_USE_AFTER_S2_HOUR_S_S3_MINUTE_S);
+					sm.addItemName(NEVIT_VOICE);
+					sm.addInt(hours);
+					sm.addInt(minutes);
+					player.sendPacket(sm);
+				}
+
+				return null;
+			}
+
+			htmltext = "32783-adena.htm";
+		}
+		else if (@event.equalsIgnoreCase("buy_hourglass"))
+		{
+			int index = getHGIndex(player.getLevel());
+			int priceHourglass = PRICE_HOURGLASS[index];
+			long adena = player.getAdena();
+			if (adena >= priceHourglass)
+			{
+				string value = player.getVariables().getString("PriestOfBlessing_hg_" + index, "");
+				long reuseTime = value.isEmpty() ? 0 : JLong.parseLong(value);
+				if (JSystem.currentTimeMillis() > reuseTime)
+				{
+					int[] hg = HOURGLASSES[index];
+					int nevitHourglass = hg[getRandom(0, hg.Length - 1)];
+					takeItems(player, Inventory.ADENA_ID, priceHourglass);
+					giveItems(player, nevitHourglass, 1);
+					player.getVariables().set("PriestOfBlessing_hg_" + index, JLong.toString(JSystem.currentTimeMillis() + (20 * 3600000)));
+				}
+				else
+				{
+					long remainingTime = (reuseTime - JSystem.currentTimeMillis()) / 1000;
+					int hours = (int) (remainingTime / 3600);
+					int minutes = (int) ((remainingTime % 3600) / 60);
+					SystemMessage sm = new SystemMessage(SystemMessageId.S1_WILL_BE_AVAILABLE_FOR_RE_USE_AFTER_S2_HOUR_S_S3_MINUTE_S);
+					sm.addString("Nevit's Hourglass");
+					sm.addInt(hours);
+					sm.addInt(minutes);
+					player.sendPacket(sm);
+				}
+
+				return null;
+			}
+
+			htmltext = "32783-adena.htm";
+		}
+
+		return htmltext;
+	}
+
+	/**
+	 * Handles the first interaction between a player and an NPC.<br>
+	 * It retrieves the correct HTML content based on the player's level.<br>
+	 * The price of the hourglass is dynamically replaced in the text.
+	 * @param npc The {@code Npc} entity that was interacted with.
+	 * @param player The {@code Player} who initiated the conversation.
+	 * @return A formatted string containing the NPC dialogue.
+	 */
+	public override string onFirstTalk(Npc npc, Player player)
+	{
+		string content = getHtm(player, "32783.htm");
+		content = content.replace("%donate%", FormatUtil.formatAdena(PRICE_HOURGLASS[getHGIndex(player.getLevel())]));
+		return content;
+	}
+
+	/**
+	 * Determines the correct index for an hourglass based on a player level.<br>
+	 * This method maps specific level ranges to corresponding positions in the {@code HOURGLASSES} array.
+	 * @param level The current level of the character.
+	 * @return The calculated index for the required item.
+	 */
+	private int getHGIndex(int level)
+	{
+		int index = 0;
+		if (level < 20)
+		{
+			index = 0;
+		}
+		else if (level < 40)
+		{
+			index = 1;
+		}
+		else if (level < 52)
+		{
+			index = 2;
+		}
+		else if (level < 61)
+		{
+			index = 3;
+		}
+		else if (level < 76)
+		{
+			index = 4;
+		}
+		else if (level < 80)
+		{
+			index = 5;
+		}
+		else if (level < 86)
+		{
+			index = 6;
+		}
+
+		return index;
+	}
+
+	/**
+	 * This is the entry point for the {@code PriestOfBlessing} class.<br>
+	 * It initializes a new instance of the script.
+	 * @param args The command line arguments.
+	 */
+
+}
