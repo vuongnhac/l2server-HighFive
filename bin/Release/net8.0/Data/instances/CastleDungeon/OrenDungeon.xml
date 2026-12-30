@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Castle Dungeon -->
-<instance id="16" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/instance.xsd">
-	<time duration="60" empty="4" />
-	<reenter apply="ON_ENTER">
-		<reset time="14400000" />
-	</reenter>
-</instance>
