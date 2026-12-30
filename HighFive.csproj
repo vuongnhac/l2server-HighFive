@@ -9,5 +9,5 @@
 
   <ItemGroup><None Update="*.xml;*.json;StartingClass/*.xml;Skills/*.xml;Data/**/*" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" /></ItemGroup>
-  <PropertyGroup><RestoreSources>$(MSBuildProjectDirectory)/packages</RestoreSources></PropertyGroup>
+  <PropertyGroup><RestoreSources>$(MSBuildProjectDirectory)/packages;https://api.nuget.org/v3/index.json</RestoreSources></PropertyGroup>
 </Project>
