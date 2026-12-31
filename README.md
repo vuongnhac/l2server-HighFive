@@ -17,6 +17,13 @@ Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng cl
 | tools | Bộ sinh mã và dữ liệu. Chạy từ thư mục HighFive |
 | docs | Tiến độ, báo cáo, phần còn thiếu. docs/history là báo cáo cũ |
 
+## Đợt chiến trường, sự kiện và lệnh GM (31/12/2026)
+
+- Biến hình đổi bảng kỹ năng, có kỹ năng hủy biến hình.
+- Cờ pháo đài, công thành clan hall, vũ khí nguyền rủa, Mammon, Festival, câu cá, Dimensional Rift, Monster Race, Loto, Underground Coliseum, Krateis nhiều người, lính đánh thuê, Nevit, Decoy, dấu ấn đất.
+- Cưới, bán hàng khi thoát, tự chơi, premium, PC Cafe, champion, 11 sự kiện và toàn bộ lệnh GM trừ ba lệnh người chơi giả. Phần tùy chỉnh bật tắt trong Data/world/config/ini/Custom.
+- Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md). Chi tiết ở cuối [báo cáo](docs/IMPLEMENTATION_REPORT.md). Các phần này chưa được xác nhận trên client thật.
+
 ## Đợt thế giới chung
 
 - **Quái thường:** mọi quái, boss, rương và lính gác ngoài đồng nằm trong thế giới chung. Mọi người thấy cùng một con, cùng vết thương, cùng xác và một lần rơi đồ. Core, Queen Ant, Orfen và Etis chỉ có một bản. Quái ban ngày và ban đêm thay nhau.

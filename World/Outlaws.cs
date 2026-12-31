@@ -89,7 +89,8 @@ internal sealed partial class Player
     /// <summary>What becomes of a character that killed another, or another's creature.</summary>
     internal void onKillUpdatePvPKarma(Creature victim)
     {
-        if(!victim.isPlayable()||victim.asPlayer() is not {} dead||dead==this||isCursedWeaponEquipped())return;
+        if(!victim.isPlayable()||victim.asPlayer() is not {} dead||dead==this)return;
+        if(isCursedWeaponEquipped()){if(victim is Player)Curses.Of(this)?.Killed();return;}
         if(InOlympiad||dead.InOlympiad||DuelId!=0&&dead.DuelId!=0)return;
         if(victim is Player&&(isInsideZone(ZoneId.SIEGE)&&dead.isInsideZone(ZoneId.SIEGE)||isSiegeEnemy(dead)))
         {
@@ -109,7 +110,7 @@ internal sealed partial class Player
     void Victory(Creature victim)
     {
         if(victim is not Player)return;
-        P.PvpKills++;Changed();
+        P.PvpKills++;PvpColours.Update(this);Changed();
     }
 
     const int ALTERED=0x08,BATTLE=0x0B,PEACEFUL=0x0C,SIGNS=0x0D,ARENA=0x0E,GENERAL=0x0F;
@@ -129,13 +130,14 @@ internal sealed partial class Player
     /// <summary>Experience won in battle or for a deed; it washes off karma outside arenas.</summary>
     internal void Learn(long xp,long sp)
     {
-        if(P.Karma>0&&xp>0&&!isInsideZone(ZoneId.PVP)&&KarmaLoss(getLevel(),xp) is >0 and var clean)
+        if(P.Karma>0&&xp>0&&!isCursedWeaponEquipped()&&!isInsideZone(ZoneId.PVP)&&KarmaLoss(getLevel(),xp) is >0 and var clean)
         {
             int before=P.Karma;
             setKarma(before-clean);
             if(P.Karma>0)sendPacket(new SystemMessage(M.YOUR_KARMA_HAS_BEEN_CHANGED_TO_S1).addInt(P.Karma));
         }
-        P.Xp=Math.Max(0,P.Xp+xp);P.Sp=(int)Math.Clamp(P.Sp+sp,0,Math.Min(int.MaxValue,PlayerConfig.MAX_SP));Changed();
+        if(xp>0&&getVariables().getBoolean(Voiced.NO_EXP))xp=0;
+        P.Xp=Math.Max(0,P.Xp+xp);P.Sp=(int)Math.Clamp(P.Sp+sp,0,Math.Min(int.MaxValue,PlayerConfig.MAX_SP));if(xp>0)Nevit.Hunting(this);Changed();
     }
     /// <summary>Takes experience, a level with it when there is not enough left.</summary>
     internal void Forfeit(long xp)
@@ -166,12 +168,13 @@ internal sealed partial class Player
     /// <summary>The share of the level a death takes (calculateDeathExpPenalty).</summary>
     internal long DeathLoss(Creature killer,bool war)
     {
+        if(Nevit.Blesses(this))return 0;
         int level=getLevel();
         double percent=Realm.Data.PercentLost(level)*Effects.Modify("reduceExpLostBy"+Kind(killer),1);
         if(getKarma()>0)percent*=RatesConfig.RATE_KARMA_EXP_LOST;
         long span=Realm.Data.ExpForLevel(level+1)-Realm.Data.ExpForLevel(level);
         long lost=Math.Min((long)Math.Round(span*percent/100),span/10);
-        return war?lost/4:lost;
+        return war||Festival.Takes(this)?lost/4:lost;
     }
     /// <summary>Gives back part of what the last death took.</summary>
     internal void restoreExp(double percent)
@@ -184,7 +187,11 @@ internal sealed partial class Player
     {
         P.XpBeforeDeath=0;
         var foe=killer?.asPlayer();
-        if(killer!=null&&foe?.isCursedWeaponEquipped()!=true&&!isCursedWeaponEquipped())
+        // Whoever bears a cursed sword or a flag loses that and nothing else.
+        bool spared=false;
+        if(killer!=null&&Curses.Of(this) is {} curse){curse.Fall(this);spared=true;}
+        else if(killer!=null)spared=FortFlags.Lost(this);
+        if(killer!=null&&!spared&&foe?.isCursedWeaponEquipped()!=true&&!isCursedWeaponEquipped())
         {
             bool siege=isInsideZone(ZoneId.SIEGE),arena=isInsideZone(ZoneId.PVP),peace=PlayerConfig.PEACE_ZONE_DEATH_NO_PENALTY&&isInsideZone(ZoneId.PEACE),war=foe!=null&&foe!=this&&AtWar(this,foe);
             if(!peace&&!isInsideZone(ZoneId.ONLY_PVE))Scatter(killer,foe,siege,arena);
@@ -225,7 +232,7 @@ internal sealed partial class Player
         if(siege&&getKarma()<=0||arena&&foe!=null&&!siege||isGM()&&!PvpConfig.KARMA_DROP_GM)return;
         int chance,item,equip,weapon,limit;bool murderer=getKarma()>0&&getPkKills()>=PvpConfig.KARMA_PK_LIMIT;
         if(murderer)(chance,item,equip,weapon,limit)=(RatesConfig.KARMA_RATE_DROP,RatesConfig.KARMA_RATE_DROP_ITEM,RatesConfig.KARMA_RATE_DROP_EQUIP,RatesConfig.KARMA_RATE_DROP_EQUIP_WEAPON,RatesConfig.KARMA_DROP_LIMIT);
-        else if(!killer.isPlayable()&&getLevel()>4)(chance,item,equip,weapon,limit)=(RatesConfig.PLAYER_RATE_DROP,RatesConfig.PLAYER_RATE_DROP_ITEM,RatesConfig.PLAYER_RATE_DROP_EQUIP,RatesConfig.PLAYER_RATE_DROP_EQUIP_WEAPON,RatesConfig.PLAYER_DROP_LIMIT);
+        else if(!killer.isPlayable()&&getLevel()>4&&!Festival.Takes(this))(chance,item,equip,weapon,limit)=(RatesConfig.PLAYER_RATE_DROP,RatesConfig.PLAYER_RATE_DROP_ITEM,RatesConfig.PLAYER_RATE_DROP_EQUIP,RatesConfig.PLAYER_RATE_DROP_EQUIP_WEAPON,RatesConfig.PLAYER_DROP_LIMIT);
         else return;
         if(siege)chance/=4;
         if(chance<=0||Rnd.get(100)>=chance)return;
@@ -263,7 +270,7 @@ internal static class Outlaws
     internal static bool Shielded(Creature from,Creature to)
     {
         static bool Blessed(Creature c,Creature other)=>c.asPlayer() is {} weak&&other.asPlayer() is {} strong&&weak.Effects.Running("ProtectionBlessing")&&strong.getKarma()>0&&strong.getLevel()-weak.getLevel()>=10&&!weak.isInsideZone(ZoneId.PVP);
-        return from.isPlayable()&&to.isPlayable()&&(Blessed(to,from)||Blessed(from,to));
+        return from.isPlayable()&&to.isPlayable()&&(Blessed(to,from)||Blessed(from,to)||from.asPlayer() is {} a&&to.asPlayer() is {} b&&a!=b&&Curses.TooYoung(a,b));
     }
     /// <summary>The same for a harmful skill.</summary>
     internal static bool MayCurse(Player by,Creature on,bool force)
@@ -312,7 +319,7 @@ internal static class Outlaws
         if(from.asPlayer() is not {} who)return;
         foreach(var c in hits)
         {
-            if(skill.isBad()){if(c.isPlayable())who.updatePvPStatus(c);else if(c.isRaid()&&PvpConfig.FLAG_PLAYER_ON_RAID_ATTACK)who.updatePvPStatus();continue;}
+            if(skill.isBad()){if(c.isPlayable())who.updatePvPStatus(c);else if(c.isRaid()&&PvpConfig.FLAG_PLAYER_ON_RAID_ATTACK||c is Npc {Champion:true}&&PvpConfig.FLAG_PLAYER_ON_CHAMPION_ATTACK)who.updatePvPStatus();continue;}
             if(c.asPlayer()==who)continue;
             bool guarded=c.asPlayer() is {} ally&&PvpConfig.SUPPORT_FLAGGED_ALLY_NO_FLAG&&(who.Q.Group!=null&&who.Q.Group==ally.Q.Group||who.getClan()!=null&&who.getClan()==ally.getClan()||who.isInSiege());
             if(skill.getEffectPoint()>0&&c.isMonster()||c.asPlayer() is {} other&&c.isPlayable()&&(other.Flagged&&!guarded||other.getKarma()>0))who.updatePvPStatus();

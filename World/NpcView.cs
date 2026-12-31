@@ -10,7 +10,7 @@ internal static class NpcView
     static readonly string[] elements=["Fire","Water","Wind","Earth","Holy","Dark"];
     static readonly Lazy<Dictionary<(string,int),string>> icons=new(()=>File.ReadLines(Path.Combine(AppContext.BaseDirectory,"Data","icons.tsv"))
         .Select(l=>l.Split('\t')).ToDictionary(c=>(c[0],int.Parse(c[1],CultureInfo.InvariantCulture)),c=>c[2]));
-    static string Icon(string kind,int id,string otherwise)=>icons.Value.GetValueOrDefault((kind,id),otherwise);
+    internal static string Icon(string kind,int id,string otherwise)=>icons.Value.GetValueOrDefault((kind,id),otherwise);
     internal static bool Allowed(Player p)=>p.isGM()||NpcConfig.ALT_GAME_VIEWNPC;
     internal static bool Knows(string command)=>command.StartsWith(COMMAND,StringComparison.Ordinal);
 

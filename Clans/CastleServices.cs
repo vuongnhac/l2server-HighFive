@@ -92,10 +92,13 @@ internal sealed partial class Siege
 {
     public HashSet<int> Attackers {get;}=[];
     public int RegistrationStartsUnix {get;set;}
-    public string NextDate=>NextUnix<=0?"Unscheduled":DateTimeOffset.FromUnixTimeSeconds(NextUnix).ToString("u");
+    public string NextDate=>NextUnix<=0?"Unscheduled":DateTimeOffset.FromUnixTimeSeconds(NextUnix).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
     public long getNextSiegeTime()=>NextUnix*1000L;
+    /// <summary>Whether registration is over and the battle has not begun, asked of whoever runs the battle.</summary>
+    internal Func<bool>? Waiting;
     public bool isWaitingBattle()
     {
+        if(Waiting!=null)return Waiting();
         var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         return RegistrationStartsUnix>0&&RegistrationStartsUnix<=now&&now<NextUnix&&!isInProgress();
     }

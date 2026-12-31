@@ -3,7 +3,7 @@ using static Wire;
 using W=HighFiveWorld;
 
 /// <summary>A field monster of one session, seen by the shared world's skills and companions. Nobody else meets it.</summary>
-internal sealed class FieldPrey:W.Npc
+internal class FieldPrey:W.Npc
 {
     internal readonly Mob Mob;
     readonly Adventure home;
@@ -87,18 +87,19 @@ internal sealed partial class Adventure
     internal void Calm(Mob m,bool own,bool companion)
     {
         if(own)m.OwnHarm=0;if(companion)m.CompanionHarm=0;
-        if(!m.Aggro||m.OwnHarm+m.CompanionHarm>0)return;
+        if(!m.Aggro||m.OwnHarm+m.CompanionHarm>0||m.Strangers.Count>0)return;
         m.Aggro=false;m.Next=scene.Now+3000;player.Outbox.Enqueue(Packet(38,m.Id));
     }
     internal void Dismiss(Mob m){scene.Wrap(m).deleteMe();FlushScene().GetAwaiter().GetResult();}
     internal void Wound(Mob m,int damage,W.Creature? from,W.Skill? skill,bool overTime)
     {
-        bool summon=from is W.Summon;
-        Harm(self,m,scene.Now,damage,Own(skill),summon,skill!=null&&!overTime?Math.Max(0,damage-m.Hp):0,summon||skill?.isMagic()==true?0:player.P.QuestWeapon).GetAwaiter().GetResult();
+        bool summon=from is W.Summon;var other=from?.asPlayer() is {} by&&by!=avatar?from:null;
+        Harm(self,m,scene.Now,damage,Own(skill),summon,skill!=null&&!overTime?Math.Max(0,damage-m.Hp):0,other!=null||summon||skill?.isMagic()==true?0:player.P.QuestWeapon,other).GetAwaiter().GetResult();
     }
     /// <summary>What follows from any blow against a field monster: quests, anger or death.</summary>
-    async Task Harm(Hero h,Mob m,long now,int damage,Skill? skill,bool summon,double overhit,int weapon)
+    async Task Harm(Hero h,Mob m,long now,int damage,Skill? skill,bool summon,double overhit,int weapon,W.Creature? other=null)
     {
+        if(other!=null){await Helped(h,m,now,damage,other,weapon);return;}
         foreach(var q in scripts.Where(q=>q.Attacks.Contains(m.T.Id)&&Active(q)&&q is TerritoryWarSuperClass))
             q.onAttack(scene.Wrap(m),player,damage,summon,skill);
         if(damage>0&&m.T.Id is 25725 or 25726 or 25727)scene.Wrap(m).Contributors.Add(player);
@@ -114,10 +115,18 @@ internal sealed partial class Adventure
         else if(m.CoreDisabled){if(!summon)Stop();}
         else if(!m.Aggro){m.Aggro=true;m.Next=now+700;await send(Packet(37,m.Id));await Alert(m,now);}
     }
-    /// <summary>The companion a monster has turned to, because it was hurt more by it than by its master.</summary>
-    W.Summon? Rival(Mob m)=>m.CompanionHarm>m.OwnHarm&&avatar?.Beast is {Present:true} s&&!s.isDead()&&s.InstanceId==avatar.InstanceId?s:null;
+    /// <summary>A blow by somebody else. The quest hears of the death only, as if its own character had struck it.</summary>
+    async Task Helped(Hero h,Mob m,long now,int damage,W.Creature other,int weapon)
+    {
+        m.Strangers[other]=m.Strangers.GetValueOrDefault(other)+Math.Min(damage,m.Hp);
+        m.Hp=Math.Max(m.Undying?1:0,m.Hp-damage);
+        await send(Health(m.Id,m.Hp,m.T.Hp));
+        if(m.Hp==0){m.KillingWeapon=weapon;await Kill(h,m,now);}
+        else if(!m.CoreDisabled&&!m.Aggro){m.Aggro=true;m.Next=now+700;await send(Packet(37,m.Id));}
+    }
     void TickPreys(long now)
     {
+        Reflect();
         foreach(var (m,prey) in preys.ToArray())
         {
             if(avatar==null||m.Hp<=0||nearby.GetValueOrDefault(m.Id)!=m||prey.T!=m.T)
@@ -131,7 +140,13 @@ internal sealed partial class Adventure
             if(!prey.Effects.isEmpty())prey.Effects.Tick(W.GameWorld.Now);
         }
     }
-    bool Held(Mob m,out bool rooted){var prey=preys.GetValueOrDefault(m);rooted=prey?.isRooted()==true;return prey!=null&&(prey.isControlBlocked()||prey.isAfraid()||prey.Effects.Has(W.EffectFlag.PASSIVE));}
+    bool Held(Mob m,out bool rooted)
+    {
+        var prey=preys.GetValueOrDefault(m);var image=mirages.GetValueOrDefault(m.Id);
+        rooted=prey?.isRooted()==true||image?.isRooted()==true;
+        static bool Tied(FieldPrey? p)=>p!=null&&(p.isControlBlocked()||p.isAfraid()||p.Effects.Has(W.EffectFlag.PASSIVE));
+        return Tied(prey)||Tied(image);
+    }
 
     // The companion as the character's own quests know it
     void W.IWorldSession.Companion(W.Summon s,string what,W.Creature? by)

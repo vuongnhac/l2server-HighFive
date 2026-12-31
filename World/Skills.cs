@@ -207,10 +207,14 @@ internal static class EffectNames
 }
 internal sealed class SkillData
 {
+    /// <summary>Skills of those who lead a siege, with those of nobles and lords.</summary>
+    internal static readonly int[] SiegeSkills=[246,247,326,844,845];
     static readonly SkillData instance=new();
     public static SkillData getInstance()=>instance;
     readonly Dictionary<int,Dictionary<int,XElement>> files=[];
     readonly Dictionary<(int,int),Skill?> levels=[];
+    /// <summary>Skills are read from the files again when they are next asked for.</summary>
+    internal void Forget(){files.Clear();levels.Clear();}
     XElement? Source(int id)
     {
         int block=id/100;
@@ -608,7 +612,7 @@ internal static class SkillEffects
         if(to is Player {DuelId:not 0} fighter&&skill.isDebuff())Duels.Curse(fighter,skill.getId());
         to.Effects.Add(new(from,to,skill,time<=0?long.MaxValue:GameWorld.Now+time*1000L){Effects=effects});
         foreach(var e in effects)if(e.Name=="Fear")Flee(from,to);
-        if(to is Player p&&effects.FirstOrDefault(e=>e.Name=="Transformation") is {} form)p.Q.Transform(form.Int("id"),time<=0?-1:time);
+        if(to is Player p&&effects.FirstOrDefault(e=>e.Name=="Transformation") is {} form)p.transform(form.Int("id"),time<=0?-1:time);
         return true;
     }
     /// <summary>What a skill does to its own user, once and whether or not it hit anyone.</summary>
@@ -690,6 +694,8 @@ internal static class SkillEffects
                 {
                     var f=row.Split(',');int limit=f.Length>1&&int.TryParse(f[1],out int q)?q:99;
                     to.Effects.Remove(b=>b.getSkill().HasAbnormalType&&b.getSkill().getAbnormalType().ToString()==f[0]&&(limit<0||b.getSkill().getAbnormalLevel()<=limit));
+                    // Forms given by quests have no effect behind them.
+                    if(f[0]=="TRANSFORM"&&limit<0&&to is Player{} beast&&beast.getTransformation()!=null)beast.untransform();
                 }
                 break;
             case "DispelBySlotProbability":
@@ -713,9 +719,14 @@ internal static class SkillEffects
                 to.broadcastPacket(new FlyToLocation(to,x,y,height,0));
                 if(to is Player flown)flown.Session.Shift(new(x,y,height,to.Heading));else to.setXYZ(x,y,height);
                 break;
+            case "Teleport" or "Escape" when to is Player held&&!Arenas.Releases(held):break;
             case "Teleport":to.teleToLocation(e.Int("x"),e.Int("y"),e.Int("z"));break;
             case "Escape":to.teleToLocation(TeleportWhereType.TOWN);break;
             case "CallSkill":if(SkillData.getInstance().getSkill(e.Int("skillId"),e.Int("skillLevel",1)) is {} next)Follow(next,from,to);break;
+            case "SummonNpc" when NpcData.getInstance().getTemplate(e.Int("npcId")) is {Kind:"Decoy" or "EffectPoint"} form:
+                if(to is not Player maker||maker.isAlikeDead()||maker.Watching!=null||maker.isMounted())break;
+                if(form.Kind=="Decoy")DecoyNpc.Make(maker,form,e.Int("despawnDelay",20000));else SymbolNpc.Lay(maker,form,skill.Target=="GROUND"&&maker.Spot is {} mark?mark:maker.getLocation());
+                break;
             case "SummonNpc":
                 var where=skill.Target=="GROUND"&&(from as Player)?.Spot is {} chosen?chosen:new Location(from.X+Rnd.get(-20,20),from.Y+Rnd.get(-20,20),from.Z,from.Heading);
                 for(int i=0;i<e.Int("npcCount",1);i++)
@@ -727,13 +738,15 @@ internal static class SkillEffects
             case "Spoil":
                 if(to is Npc prey&&prey.isMonster()&&prey.Spoiler==0&&from.asPlayer() is {} dwarf){prey.Spoiler=dwarf.ObjectId;dwarf.sendPacket(SystemMessageId.THE_SPOIL_CONDITION_HAS_BEEN_ACTIVATED);}
                 break;
+            case "Fishing":if(from is Player angler)Angling.Cast(angler);break;
+            case "Pumping" or "Reeling":if(from is Player puller)Angling.Pull(puller,skill,e.Number("power"),e.Name=="Reeling");break;
             case "Sow":if(from is Player farmer&&to is Npc field)ItemUses.Sowing(farmer,field);break;
             case "Harvesting":if(from is Player reaper&&to is Npc ripe)ItemUses.Harvesting(reaper,ripe);break;
             case "BookmarkTeleport":if(to is Player traveller)Bookmarks.Go(traveller);break;
             case "ConsumeBody":if(to is Npc body)body.endDecayTask();break;
             case "Resurrection":if(to is Player fallen&&Siege.NoReturn(fallen) is {} why)(from as Player)?.sendPacket(why);else if(from is Player healer2&&to.isDead()&&to is Player or Pet)Revival.Offer(healer2,to,power);else to.doRevive();break;
             case "TakeCastle":if(from is Player victor&&victor.getClan() is {} house)CastleManager.getInstance().getCastle(victor)?.getSiege().Engrave(house,to);break;
-            case "HeadquarterCreate":if(from is Player settler)CastleManager.getInstance().getCastle(settler)?.getSiege().Pitch(settler,e.Text("isAdvanced")=="true");break;
+            case "HeadquarterCreate":if(from is Player settler)Siege.Pitch(settler,e.Text("isAdvanced")=="true");break;
             case "GiveRecommendation":if(to is Player praised)Esteem.Grant(from as Player,praised,e.Int("amount"));break;
             case "FlipBlock":
                 if(from is Player flipper&&to is Npc{T.Kind:"Block"} cube&&flipper.getBlockCheckerArena() is not -1 and var arena)
@@ -818,7 +831,7 @@ internal static class SkillCaster
         if(!skill.isBad())return on is not Npc n||!n.IsEnemy||force||skill.Target=="ONE";
         if(on==who)return false;
         if(on.isPlayable())return Outlaws.MayCurse(who,on,force);
-        return on switch{Npc n=>n.isAutoAttackable(who)||force&&n.T.Attackable,Door d=>d.isEnemy(),_=>false};
+        return on switch{Npc{SkillProof:true}=>false,Npc n=>n.isAutoAttackable(who)||force&&n.T.Attackable,Door d=>d.isEnemy(),_=>false};
     }
     /// <summary>What a skill acts on: the caster, its companion, its master or whatever it has picked.</summary>
     internal static Creature? Resolve(Creature who,Skill skill)=>skill.Target switch
@@ -833,6 +846,7 @@ internal static class SkillCaster
         if(SkillConditions.Fails(who,skill,on)!=null)return;
         who.broadcastPacket(new MagicSkillUse(who,on,skill.getId(),skill.getLevel(),0,0));
         var hits=Targets(who,on,skill);
+        hits.RemoveAll(t=>Curses.Refuses(who,t,skill));
         foreach(var t in hits)SkillEffects.Apply(skill,who,t,0);
         SkillEffects.ApplySelf(skill,who);
         if(skill.isBad())Outlaws.Cast(who,hits,skill);
@@ -972,12 +986,17 @@ internal static class SkillCaster
     {
         if(who.Casting!=skill||who.isDead()||!who.Present)return;
         who.Unchannel?.Invoke();who.Unchannel=null;
-        hits.RemoveAll(t=>!t.Present||t.InstanceId!=who.InstanceId);
+        hits.RemoveAll(t=>!t.Present||t.InstanceId!=who.InstanceId||Curses.Refuses(who,t,skill));
         if(who is Player spender&&!spender.Pay(skill)){Abort(who);return;}
         Shots.Empowered(who,skill,()=>{foreach(var t in hits)
         {
             SkillEffects.Apply(skill,who,t,0);
-            if(who.isPlayable()&&t is Npc n&&skill.isBad()&&!n.isDead())n.addDamageHate(who,0,Math.Max(1,-skill.getEffectPoint()));
+            if((who.isPlayable()||who is DecoyNpc)&&t is Npc n&&skill.isBad()&&!n.isDead())
+            {
+                n.addDamageHate(who,0,Math.Max(1,-skill.getEffectPoint()));
+                // It notices a harmful spell at once, even one that does not wound.
+                if(!skill.hasEffectType(EffectType.HATE)&&n.getAI() is NpcAI mind)mind.Attacked(who,0);
+            }
         }
         SkillEffects.ApplySelf(skill,who);});
         (who as Player)?.Paid();

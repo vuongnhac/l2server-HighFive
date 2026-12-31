@@ -636,6 +636,8 @@ import world_port
 manual.update(world_port.generate(data))
 import item_port
 item_port.generate(data)
+import signs_port
+signs_port.generate(data)
 for src in files:
     if src.relative_to(data).as_posix() in manual:continue
     translated=convert(src)

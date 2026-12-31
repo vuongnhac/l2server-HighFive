@@ -38,7 +38,7 @@ internal sealed class SkillTreeData
 {
     static readonly SkillTreeData instance=new();
     public static SkillTreeData getInstance()=>instance;
-    readonly Map<int,SkillLearn> subClass=Read("subClassSkillTree"),transform=Read("transformSkillTree"),squad=Read("subPledgeSkillTree"),pledge=Read("pledgeSkillTree"),collect=Read("collectSkillTree");
+    readonly Map<int,SkillLearn> subClass=Read("subClassSkillTree"),transform=Read("transformSkillTree"),squad=Read("subPledgeSkillTree"),pledge=Read("pledgeSkillTree"),collect=Read("collectSkillTree"),fishing=Read("fishingSkillTree");
     readonly Lazy<Dictionary<int,Map<int,SkillLearn>>> classes=new(()=>new[]{"StartingClass","1stClass","2ndClass","3rdClass"}
         .SelectMany(d=>Directory.GetFiles(DataFile.At("skillTrees",d),"*.xml")).SelectMany(f=>XElement.Load(f).Elements("skillTree")).Where(t=>t.Attribute("classId")!=null)
         .GroupBy(t=>(int)t.Attribute("classId")!).ToDictionary(g=>g.Key,g=>Rows(g.First())));
@@ -88,6 +88,8 @@ internal sealed class SkillTreeData
     /// <summary>Skills a trainer offers now: the next level of each, forgotten scrolls and automatic ones left out.</summary>
     public List<SkillLearn> getAvailableSkills(Player p,PlayerClass job)=>getCompleteClassSkillTree(job).Values.Where(s=>s.isLearnedByNpc()&&p.getLevel()>=s.getGetLevel()&&Next(p,s)).ToList();
     public Map<int,SkillLearn> getCollectSkillTree()=>collect;
+    public Map<int,SkillLearn> getFishingSkillTree()=>fishing;
+    public List<SkillLearn> getAvailableFishingSkills(Player p)=>fishing.Values.Where(s=>s.isLearnedByNpc()&&p.getLevel()>=s.getGetLevel()&&(s.getRaces().Count==0||s.getRaces().Contains(p.getRace()))&&Next(p,s)).ToList();
     public List<SkillLearn> getAvailableCollectSkills(Player p)=>collect.Values.Where(s=>p.getLevel()>=s.getGetLevel()&&Next(p,s)).ToList();
     public List<SkillLearn> getAvailableTransferSkills(Player p)=>getTransferSkillTree(p.getPlayerClass()).Values.Where(s=>p.getKnownSkill(s.getSkillId())==null).ToList();
     public Map<int,SkillLearn> getTransformSkillTree()=>transform;
@@ -120,7 +122,7 @@ internal sealed class SkillTreeData
     public SkillLearn? getSkillLearn(AcquireSkillType type,int id,int level,Player p)
     {
         var tree=type switch{AcquireSkillType.TRANSFORM=>transform,AcquireSkillType.SUBPLEDGE=>squad,AcquireSkillType.PLEDGE=>pledge,AcquireSkillType.TRANSFER=>getTransferSkillTree(p.getPlayerClass()),AcquireSkillType.SUBCLASS=>subClass,
-            AcquireSkillType.CLASS=>getCompleteClassSkillTree(p.getPlayerClass()),AcquireSkillType.COLLECT=>collect,_=>null};
+            AcquireSkillType.CLASS=>getCompleteClassSkillTree(p.getPlayerClass()),AcquireSkillType.COLLECT=>collect,AcquireSkillType.FISHING=>fishing,_=>null};
         return tree?.GetValueOrDefault(Key(id,level));
     }
 }
@@ -139,7 +141,7 @@ internal static class RequestAcquireSkill
                 if(SkillData.getInstance().getSkill(s.getSkillId(),s.getSkillLevel())!=null){list.addSkill(s.getSkillId(),s.getSkillLevel(),s.getSkillLevel(),s.getLevelUpSp(),0);any=true;}
         if(any)p.sendPacket(list);else p.sendPacket(SystemMessageId.THERE_ARE_NO_OTHER_SKILLS_TO_LEARN);
     }
-    static bool Teaches(AcquireSkillType type)=>type is AcquireSkillType.TRANSFORM or AcquireSkillType.TRANSFER or AcquireSkillType.SUBCLASS or AcquireSkillType.SUBPLEDGE or AcquireSkillType.PLEDGE or AcquireSkillType.CLASS or AcquireSkillType.COLLECT;
+    static bool Teaches(AcquireSkillType type)=>type is AcquireSkillType.TRANSFORM or AcquireSkillType.TRANSFER or AcquireSkillType.SUBCLASS or AcquireSkillType.SUBPLEDGE or AcquireSkillType.PLEDGE or AcquireSkillType.CLASS or AcquireSkillType.COLLECT or AcquireSkillType.FISHING;
     /// <returns>False when the shared world does not teach this kind of skill, so the session may.</returns>
     internal static bool Describe(Player p,Npc trainer,int id,int level,AcquireSkillType type)
     {
@@ -178,6 +180,7 @@ internal static class RequestAcquireSkill
                 if(Pay(p,trainer,s)){Give(p,trainer,skill,type);SkillLists.Show(p,trainer);}
                 break;
             case AcquireSkillType.COLLECT:if(trainer.getId()==SkillLists.TOLONIS&&Pay(p,trainer,s)){Give(p,trainer,skill,type);SkillLists.Show(p,trainer);}break;
+            case AcquireSkillType.FISHING:if(trainer.T.Kind=="Fisherman"&&Pay(p,trainer,s)){Give(p,trainer,skill,type);FishingContest.Lessons(p);}break;
             case AcquireSkillType.SUBCLASS:Certificate(p,trainer,s,skill,known);break;
             case AcquireSkillType.SUBPLEDGE:Squad(p,trainer,s);break;
             case AcquireSkillType.PLEDGE:if(!s.Residential)PledgeSkills.Learn(p,s);break;
@@ -288,6 +291,7 @@ internal static class NpcLinks
                 MultisellData.getInstance().separateAndSend(shop,p,npc,verb=="exc_multisell");return true;
             case "buy" when int.TryParse(rest,out int list):npc.showBuyWindow(p,list);return true;
             case "skilllist":SkillLists.Show(p,npc);return true;
+            case "fishskilllist" or "fishingchampionship" or "fishingreward":return FishingContest.Link(p,npc,verb);
             case "itemauction":return ItemAuctions.Own.Link(p,npc,rest);
             case "supportmagic" or "supportmagicservitor":return Novices.Bless(p,npc,verb=="supportmagicservitor");
             case "giveblessing":return Novices.Protect(p,npc);
@@ -313,6 +317,14 @@ internal static class NpcLinks
             case "observe" or "observesiege" or "observeoracle":return Audience.Tower(p,npc,verb,rest);
             case "observation" when npc.T.Kind=="BroadcastingTower"&&int.TryParse(rest,out int view)&&view>=0:npc.showChatWindow(p,Audience.TowerPage(npc,view));return true;
             case "olympiaddesc" or "olympiadnoble" or "olybuff" or "olympiad" or "watchmatch":return OlympiadManager.Link(p,npc,verb,rest);
+            case "sevensigns" or "sevensignsdesc":return Priests.Run(p,npc,verb,rest);
+            case "necro" or "cata" or "exit" or "goto" when npc.T.Kind=="DungeonGatekeeper":return Priests.Gate(p,npc,verb,rest);
+            case "enterrift" or "changeriftroom" or "exitrift":return Rift.Run(p,npc,verb,rest);
+            case "festival" or "festivaldesc":return Festival.Run(p,npc,verb,rest);
+            case "register" or "seelist" or "cancel" or "teleporttofi" or "teletoarena" or "telefromarena" when npc.T.Kind is "KrateisCubeManager" or "KrateisMatchManager":return CubeHall.Own.Link(p,npc,verb,rest);
+            case "register" or "cancel" or "bestteam" or "listteams" or "coliseum" when npc.T.Kind is "UCManager" or "UCHelper":return Coliseum.Own.Link(p,npc,verb,rest);
+            case "loto":return Lottery.Own.Link(p,npc,rest);
+            case "buyticket" or "showodds" or "showinfo" or "showtickets" or "showticket" or "calculatewin" or "viewhistory" when npc.T.Kind=="RaceManager":return MonsterRace.Own.Link(p,npc,verb,rest);
             case "releaseattribute":return Attributes.CancelWindow(p);
         }
         return false;

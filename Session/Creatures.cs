@@ -31,7 +31,7 @@ internal sealed partial class Species
     public Loot[] Spoils;
     /// <summary>Size once a skill has made it grow, 0 when it cannot.</summary>
     public double GrownRadius,GrownHeight;
-    public bool Hostile=>Kind is "Monster" or "RaidBoss" or "GrandBoss" or "RiftInvader" or "FestivalMonster" or "Chest" or "Minion" or "DungeonMonster";
+    public bool Hostile=>Kind is "Monster" or "RaidBoss" or "GrandBoss" or "RiftInvader" or "FestivalMonster" or "Chest" or "Minion" or "DungeonMonster" or "EventMonster";
     public Species(XElement x)
     {
         static double V(XElement? row,string key,double def)=>(double?)row?.Attribute(key)??def;
@@ -127,13 +127,15 @@ internal static class Zone
     static Zone()
     {
         var random=new Random(273);
-        IEnumerable<XElement> Load(string folder,string tag)=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data",folder),"*.xml",SearchOption.AllDirectories)
-            .Where(f=>!f.Contains("/custom/")&&!f.Contains("\\custom\\")).OrderBy(f=>f,StringComparer.Ordinal)
+        IEnumerable<XElement> Load(string folder,string tag,bool custom=false)=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data",folder),"*.xml",SearchOption.AllDirectories)
+            .Where(f=>(f.Contains("/custom/")||f.Contains("\\custom\\"))==custom).OrderBy(f=>f,StringComparer.Ordinal)
             .SelectMany(f=>XElement.Load(f).Elements(tag));
         foreach(var e in Load("npcs","npc"))
         {
             var species=new Species(e);Types[species.Id]=species;
         }
+        // The kinds of the custom folder (the wedding manager among them) stand nowhere by themselves.
+        foreach(var e in Load("npcs","npc",true)){var species=new Species(e);Types.TryAdd(species.Id,species);}
         var areas=Load("spawns","spawn").Where(e=>(string?)e.Attribute("name")!="FakePlayers"&&(bool?)e.Attribute("spawnByDefault")!=false).ToArray();
         var aux=new Random(2106);
         foreach(var (area,n,source) in Active(areas,aux))
@@ -215,7 +217,7 @@ internal sealed class Mob(Spawn home)
     public Spawn Home=home; public bool NoRespawn;
     public Species T=home.Type;
     public int Roars=0,Mp=home.Type.MaxMp;
-    public bool Running;
+    public bool Running,Champion;
     internal readonly HighFiveQuests.AuraList Auras=new();
     public bool Invulnerable;
     public int PainLevel;
@@ -224,6 +226,8 @@ internal sealed class Mob(Spawn home)
     public double Overhit {get;set;}
     /// <summary>What the character and its companion have done to it, which decides whom it fights.</summary>
     public long OwnHarm,CompanionHarm;
+    /// <summary>What others have done to it.</summary>
+    internal readonly Dictionary<HighFiveWorld.Creature,long> Strangers=[];
     public int KillDelay {get;set;}
     public bool CoreDisabled,Rooted,CanReturn=true;
     public long ReflectUntil;

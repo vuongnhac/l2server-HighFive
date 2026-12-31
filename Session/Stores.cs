@@ -30,7 +30,7 @@ internal static class Stores
     static bool Dwarf(Player p)=>p.getRace()==Race.DWARF;
     internal static bool MayOpen(Player p)=>!p.isDead()&&!p.isMounted()&&!p.isInsideZone(ZoneId.NO_STORE)&&!p.isCastingNow();
     static void Open(Player p,int type){p.Stall=new(type);p.Changed();}
-    internal static void Close(Player p){if(p.Stall==null)return;p.Stall=null;p.Changed();}
+    internal static void Close(Player p){if(p.Stall==null)return;p.Stall=null;p.Changed();OfflineTrade.Closed(p);}
     static bool Quit(Player p){Close(p);p.StandUp();return true;}
 
     // Setting up
@@ -182,7 +182,7 @@ internal static class Stores
             if((offer.Count-=count)<=0)list.Remove(offer);
             Told(seller,buyer,moved,count);
         }
-        seller.Changed();buyer.Changed();
+        seller.Changed();buyer.Changed();OfflineTrade.Traded(seller);OfflineTrade.Traded(buyer);
     }
     internal static bool Buy(Player p,int ownerId,(int Oid,long Count,long Price)[] rows)
     {

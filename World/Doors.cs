@@ -56,7 +56,7 @@ internal sealed class Door:Creature
     public override int getId()=>t.Id;
     public override int getLevel()=>t.Level;
     public override string getName()=>t.Name;
-    public override double BaseStat(string stat)=>stat switch{"maxHp"=>t.Hp*ratio,"pDef"=>t.PDef,"mDef"=>t.MDef,_=>0};
+    public override double BaseStat(string stat)=>stat switch{"maxHp"=>t.Hp*ratio,"pDef"=>t.PDef*SignsKeeper.Gates(false),"mDef"=>t.MDef*SignsKeeper.Gates(true),_=>0};
     public override double getCollisionRadius()=>50;
     public override bool isDoor()=>true;
     /// <summary>The band in which it stands in the way. It reaches down to the ground, which may lie below the door's own foot.</summary>
@@ -64,6 +64,7 @@ internal sealed class Door:Creature
     internal int Tall=>t.High-t.Low;
     internal (int X,int Y) Middle=>t.NodeX.Length==4?(t.NodeX.Sum()/4,t.NodeY.Sum()/4):(X,Y);
     internal Barrier? Barrier=>open||isDead()||!Present||t.NodeX.Length!=4?null:new(t.NodeX,t.NodeY,LowEnd,t.High);
+    internal (int[] X,int[] Y,int Low,int High) Corners=>(t.NodeX,t.NodeY,t.Low,t.High);
     internal readonly (int MinX,int MinY,int MaxX,int MaxY) Bounds;
     public override bool isMovementDisabled()=>true;
     public bool isOpen()=>open;
@@ -82,13 +83,15 @@ internal sealed class Door:Creature
     public int getEmitter()=>t.Emitter;
     public bool isAttackableDoor()=>attackable;
     public void setIsAttackableDoor(bool v)=>attackable=v;
-    public bool isEnemy()=>t.ShowHp&&(Castle?.getSiege()?.isInProgress()==true||Fort?.getSiege()?.isInProgress()==true);
+    public bool isEnemy()=>t.ShowHp&&(Castle?.getSiege()?.isInProgress()==true||Fort?.getSiege()?.isInProgress()==true||War?.Battling==true);
+    HallWar? War=>t.Hall>0?HallWar.Of(t.Hall):null;
     Castle? Castle=>CastleManager.getInstance().Near(X,Y,Z);
     Fort? Fort=>FortManager.getInstance().Near(X,Y,Z);
     /// <summary>Whether a player may strike this door now.</summary>
     internal bool AttackableBy(Player p)
     {
         if(attackable)return true;
+        if(War is {} war)return war.isInProgress()&&war.Breakable&&war.checkIsAttacker(p.getClan());
         if(!t.ShowHp)return false;
         if(Castle is {} c&&c.getSiege()?.isInProgress()==true)return !c.getSiege()!.checkIsDefender(p.getClan())&&(p.getClan()==null||p.getClan()!.Id!=c.getOwnerId());
         if(Fort is {} f&&f.getSiege()?.isInProgress()==true)return p.getClan()==null||p.getClan()!=f.getOwnerClan();
@@ -153,7 +156,7 @@ internal sealed class Door:Creature
     public override void doRevive(){if(!isDead())return;setDead(false);setCurrentHp(getMaxHp());open=t.Open;broadcastStatusUpdate();}
     internal override IEnumerable<byte[]> Appearance(Player viewer)
     {
-        yield return new StaticObjectInfo(this,Castle!=null||Fort!=null).Encode();
+        yield return new StaticObjectInfo(this,Castle!=null||Fort!=null||War!=null).Encode();
         yield return new DoorStatusUpdate(this).Encode();
         if(t.Emitter>0)yield return new OnEventTrigger(t.Emitter,!open).Encode();
     }

@@ -306,6 +306,7 @@ internal sealed class OlympiadManager
     {
         if(!All.InSession)return Tell(p,M.THE_GRAND_OLYMPIAD_GAMES_ARE_NOT_CURRENTLY_IN_PROGRESS);
         if(All.Left<OlympiadConfig.CLOSING)return Tell(p,M.PARTICIPATION_REQUESTS_ARE_NO_LONGER_BEING_ACCEPTED);
+        if(p.isFishing())return Tell(p,M.YOU_CANNOT_DO_THAT_WHILE_FISHING);
         if(Olympiad.LeftThisWeek(p.ObjectId,null)<1)return Tell(p,M.THE_MAXIMUM_MATCHES_YOU_CAN_PARTICIPATE_IN_1_WEEK_IS_70);
         const M full=M.THE_TOTAL_NUMBER_OF_MATCHES_THAT_CAN_BE_ENTERED_IN_1_WEEK_IS_60_CLASS_IRRELEVANT_INDIVIDUAL_MATCHES_30_SPECIFIC_MATCHES_AND_10_TEAM_MATCHES;
         if(type!=CompetitionType.TEAMS)

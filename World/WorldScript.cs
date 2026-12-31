@@ -22,7 +22,24 @@ internal abstract class WorldScript
         // The converted quests read the newbie guide's progress from one shared record.
         journal=GetType().Name=="NewbieGuide"?Quest.Guide:new Journal(-(1_000_000+(int)(hash%100_000_000)));
     }
-    public string getName()=>GetType().Name;
+    /// <summary>The units it brought into the world while it was set up.</summary>
+    readonly List<Npc> crew=[];
+    /// <summary>Creates a script and connects it. Its units go with it when it is taken out of service.</summary>
+    internal static WorldScript Raise(Type type,Action<WorldScript> register)
+    {
+        // The constructor already spawns, so its units are gathered before the script is known.
+        var before=gathering;var mine=gathering=[];
+        try
+        {
+            var script=(WorldScript)Activator.CreateInstance(type,true)!;register(script);script.crew.AddRange(mine);return script;
+        }
+        finally{gathering=before;}
+    }
+    static List<Npc>? gathering;
+    /// <summary>Connects the script and gathers what it brings into the world on the way.</summary>
+    internal void Rise(){var before=gathering;gathering=crew;try{Initialize();}finally{gathering=before;}}
+    internal void Dismiss(){foreach(var n in crew)n.deleteMe();crew.Clear();}
+    public virtual string getName()=>GetType().Name;
     public virtual string getScriptName()=>getName();
     /// <summary>Script directory below data/scripts, for its HTML.</summary>
     public string getPath()=>HtmCache.ScriptPath(getName());
@@ -201,6 +218,7 @@ internal abstract class WorldScript
         var spawn=new SpawnPoint(npcId);
         spawn.setInstanceId(instanceId);spawn.setHeading(heading);spawn.setXYZ(x,y,z);spawn.stopRespawn();
         var npc=spawn.doSpawn(isSummonSpawn);
+        if(npc!=null)gathering?.Add(npc);
         if(npc==null)return null;
         if(despawnDelay>0)npc.scheduleDespawn(despawnDelay);
         if(summoner!=null)npc.setSummoner(summoner);
@@ -328,7 +346,11 @@ internal abstract class WorldScript
         foreach(int item in items)takeItems(player,item,(long)amount);
         return true;
     }
-    public static void addExpAndSp(Player player,long exp,int sp)=>player.addExpAndSp((long)(exp*RatesConfig.RATE_QUEST_REWARD_XP),(int)(sp*RatesConfig.RATE_QUEST_REWARD_SP));
+    public static void addExpAndSp(Player player,long exp,int sp)
+    {
+        (exp,sp)=QuestRates.Privileged(player,exp,sp);player.addExpAndSp((long)(exp*RatesConfig.RATE_QUEST_REWARD_XP),(int)(sp*RatesConfig.RATE_QUEST_REWARD_SP));
+        CafePoints.Hunted(player,exp*RatesConfig.RATE_QUEST_REWARD_XP);
+    }
     public static void playSound(Player player,string sound)=>player.sendPacket(new PlaySound(sound));
     public static void playSound(Player player,PlaySound sound)=>player.sendPacket(sound);
     public static void addRadar(Player player,int x,int y,int z)=>player.sendPacket(new RawPacket(Packets.RadarControl(0,1,x,y,z)));

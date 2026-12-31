@@ -66,15 +66,19 @@ internal static class WorldPackets
         int hp=V("maxHp"),mp=V("maxMp"),cp=V("maxCp");
         double slowed=slow?.7:1;var clan=seen?.getClan();
         var (element,power)=sheet.Attack;var haste=sheet.Haste(sheet.Total("runSpd")*slowed,V("pAtkSpd"));
-        return Packet(50,h.X,h.Y,h.Z,seen?.Vessel?.ObjectId??0,h.Id,h.Name,t.Race,h.Sex,h.Profession,h.Level,h.Progress.Xp,h.Ratio,new[]{V("STR"),V("DEX"),V("CON"),V("INT"),V("WIT"),V("MEN")},
+        return Packet(50,h.X,h.Y,h.Z,seen?.Vessel?.ObjectId??0,h.Id,p.Shape?.Name??h.Name,t.Race,h.Sex,h.Profession,h.Level,h.Progress.Xp,h.Ratio,new[]{V("STR"),V("DEX"),V("CON"),V("INT"),V("WIT"),V("MEN")},
             hp,currentHp??hp,mp,currentMp??mp,p.Sp,(int)Math.Min(int.MaxValue,p.Bag.Weight),V("weightLimit"),p.Bag.Worn(Doll.RHAND)!=null?40:20,Paper(h,i=>i.Oid),Paper(h),Paper(h,i=>i.Augment),
             GearSheet.Talismans(p),GearSheet.Cloak(p)?1:0,V("pAtk"),V("pAtkSpd"),V("pDef"),V("rEvas"),V("accCombat"),V("critRate"),V("mAtk"),V("mAtkSpd"),V("pAtkSpd"),V("mDef"),seen?.getPvpFlag()??0,p.Karma,
-            (int)sheet.BarePace("runSpd"),(int)sheet.BarePace("walkSpd"),50,50,0,0,0,0,
-            haste.Move,haste.Attack,(double)shape.Element("radius")!,(double)shape.Element("height")!,
-            h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,HighFiveWorld.Access.Staff(p.AccessLevel)?1:0,seen is {} s&&s.isGM()&&s.isInvisible()?"[Invisible]":p.Title,p.ClanId,clan?.CrestId??0,clan?.AllyId??0,clan?.AllyCrestId??0,seen==null?0:(seen.isClanLeader()?0x40:0)|seen.getSiegeState()switch{1=>0x180,2=>0x80,_=>0},(byte)(seen?.getMountType()??0),(byte)(seen?.Stall?.Type??0),p.Learned.ContainsKey(248),p.PkKills,p.PvpKills,Cubes(seen),
+            (int)sheet.BarePace("runSpd"),(int)sheet.BarePace("walkSpd"),50,50,Wings(seen,sheet),
+            haste.Move,haste.Attack,Girth(h,shape,true),Girth(h,shape,false),
+            h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,HighFiveWorld.Access.Staff(p.AccessLevel)?1:0,seen is {} s&&s.isGM()&&s.isInvisible()?"[Invisible]":p.Shape?.Title??p.Title,p.ClanId,clan?.CrestId??0,clan?.AllyId??0,clan?.AllyCrestId??0,seen==null?0:(seen.isClanLeader()?0x40:0)|seen.getSiegeState()switch{1=>0x180,2=>0x80,_=>0},(byte)(seen?.getMountType()??0),(byte)(seen?.Stall?.Type??0),p.Learned.ContainsKey(248),p.PkKills,p.PvpKills,Cubes(seen),
             false,seen==null?0:seen.isInvisible()?seen.Effects.VisualMask|HighFiveWorld.AbnormalVisualEffect.STEALTH:seen.Effects.VisualMask,(byte)(seen?.isInsideZone(HighFiveWorld.ZoneId.WATER)==true?1:seen?.isFlyingMounted()==true?2:0),clan?.PowersOf(h.Id,p)??0,(short)p.EsteemLeft,(short)p.Esteem,seen?.getMountNpcId() is >0 and var ride?ride+1000000:0,(short)Places(h),h.Profession,0,cp,(int)(seen?.getCurrentCp()??cp),seen?.isMounted()==true||seen?.Vessel is HighFiveWorld.ClanAirShip craft&&craft.IsCaptain(seen)?(byte)0:Glow(h),team,clan?.CrestLargeId??0,
-            h.Progress.Noble,h.Progress.HeroStatus,false,0,0,0,p.NameColor,seen?.Walking!=true,seen==null?0:HighFiveWorld.PledgeSkills.ClassOf(seen.Q),p.AcademyMember?-1:p.ClanUnitId,p.TitleColor,0,seen?.getTransformationId()??0,(short)(element<0?-2:element),(short)power,Resists(sheet),seen?.Agathion??0,p.Fame,1,p.Vitality,seen?.Effects.SpecialMask??0);
+            h.Progress.Noble,h.Progress.HeroStatus,seen?.isFishing()==true,Hook(seen)?.getX()??0,Hook(seen)?.getY()??0,Hook(seen)?.getZ()??0,p.NameColor,seen?.Walking!=true,seen==null?0:HighFiveWorld.PledgeSkills.ClassOf(seen.Q),p.AcademyMember?-1:p.ClanUnitId,p.TitleColor,HighFiveWorld.Curses.LevelOf(seen),seen?.FormDisplay??0,(short)(element<0?-2:element),(short)power,Resists(sheet),seen?.Agathion??0,p.Fame,1,p.Vitality,seen?.Effects.SpecialMask??0);
     }
+    /// <summary>Speeds in the air, as fast as on foot.</summary>
+    static int[] Wings(HighFiveWorld.Player? p,GearSheet s){int run=(int)s.BarePace("runSpd"),walk=(int)s.BarePace("walkSpd");return p?.isFlying()==true?[run,walk,run,walk]:new int[4];}
+    /// <summary>Size of the body: that of the form, or of the class.</summary>
+    static double Girth(Hero h,System.Xml.Linq.XElement body,bool radius)=>h.Progress.Shape?.Of(h.Sex==1) is {} f&&(radius?f.Radius:f.Height) is >0 and var size?size:(double)body.Element(radius?"radius":"height")!;
     /// <summary>How many cubics fly around a character, and which.</summary>
     static short[] Cubes(HighFiveWorld.Player? p){var ids=p?.getCubicList().Select(c=>(short)c.Id).ToArray()??[];return [(short)ids.Length,..ids];}
     /// <summary>Object ids, item ids and augmentations of everything worn.</summary>
@@ -84,32 +88,32 @@ internal static class WorldPackets
     internal static int Places(Hero h)=>Limits(h)[0];
     static readonly int[] visibleSlots=[0,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25];
     /// <summary>How this character looks to other players (CharInfo).</summary>
-    public static byte[] Look(Hero h,HighFiveWorld.Player p,bool dead,bool fighting)
+    public static byte[] Look(Hero h,HighFiveWorld.Player p,bool dead,bool fighting,HighFiveWorld.Npc? image=null)
     {
         var t=Realm.Jobs[h.Job];
         var shape=t.Static.Element(h.Sex==0?"collisionMale":"collisionFemale")!;
         var paper=Paper(h);var glint=Paper(h,i=>i.Augment);
         var sheet=new GearSheet(h.Progress,t);var haste=sheet.Haste(p.getRunSpeed(),p.getPAtkSpd());
-        var clan=p.getClan();
-        return Packet((int)ServerPackets.CHAR_INFO,p.Deck?.getX()??p.X,p.Deck?.getY()??p.Y,p.Deck?.getZ()??p.Z,p.Vessel?.ObjectId??0,h.Id,h.Name,t.Race,h.Sex,p.getBaseClass(),visibleSlots.Select(i=>paper[i]).ToArray(),visibleSlots.Select(i=>glint[i]).ToArray(),
-            GearSheet.Talismans(h.Progress),GearSheet.Cloak(h.Progress)?1:0,p.getPvpFlag(),p.getKarma(),p.getMAtkSpd(),p.getPAtkSpd(),0,(int)sheet.BarePace("runSpd"),(int)sheet.BarePace("walkSpd"),50,50,0,0,0,0,haste.Move,haste.Attack,(double)shape.Element("radius")!,(double)shape.Element("height")!,
-            h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,h.Progress.Title,clan?.Id??0,clan?.CrestId??0,clan?.AllyId??0,clan?.AllyCrestId??0,
+        var clan=p.isCursedWeaponEquipped()?null:p.getClan();
+        return Packet((int)ServerPackets.CHAR_INFO,image?.X??p.Deck?.getX()??p.X,image?.Y??p.Deck?.getY()??p.Y,image?.Z??p.Deck?.getZ()??p.Z,image!=null?0:p.Vessel?.ObjectId??0,image?.ObjectId??h.Id,p.ShownName,t.Race,h.Sex,p.getBaseClass(),visibleSlots.Select(i=>paper[i]).ToArray(),visibleSlots.Select(i=>glint[i]).ToArray(),
+            GearSheet.Talismans(h.Progress),GearSheet.Cloak(h.Progress)?1:0,p.getPvpFlag(),p.getKarma(),p.getMAtkSpd(),p.getPAtkSpd(),0,(int)sheet.BarePace("runSpd"),(int)sheet.BarePace("walkSpd"),50,50,Wings(p,sheet),haste.Move,haste.Attack,Girth(h,shape,true),Girth(h,shape,false),
+            h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,p.ShownTitle,clan?.Id??0,clan?.CrestId??0,clan?.AllyId??0,clan?.AllyCrestId??0,
             !p.Sitting,!p.Walking,fighting,dead||p.Feigning,p.isInvisible(),(byte)p.getMountType(),(byte)(p.Stall?.Type??0),Cubes(p),false,p.Effects.VisualMask,
             (byte)(p.isInsideZone(HighFiveWorld.ZoneId.WATER)?1:p.isFlyingMounted()?2:0),(short)h.Progress.Esteem,p.getMountNpcId()+1000000,h.Profession,0,p.isMounted()?(byte)0:Glow(h),(byte)p.getTeam(),clan?.CrestLargeId??0,
-            p.isNoble(),p.isHero(),false,0,0,0,h.Progress.NameColor,p.Heading,HighFiveWorld.PledgeSkills.ClassOf(p.Q),h.Progress.AcademyMember?-1:h.Progress.ClanUnitId,h.Progress.TitleColor,0,clan?.Reputation??0,p.getTransformationId(),p.Agathion,1,p.Effects.SpecialMask);
+            p.isNoble(),p.isHero(),p.isFishing(),Hook(p)?.getX()??0,Hook(p)?.getY()??0,Hook(p)?.getZ()??0,p.Shade??h.Progress.NameColor,image?.Heading??p.Heading,HighFiveWorld.PledgeSkills.ClassOf(p.Q),h.Progress.AcademyMember?-1:h.Progress.ClanUnitId,h.Progress.TitleColor,HighFiveWorld.Curses.LevelOf(p),clan?.Reputation??0,p.FormDisplay,p.Agathion,1,p.Effects.SpecialMask);
     }
     /// <summary>One item as every inventory window reads it.</summary>
     internal static IEnumerable<object> Entry(ItemStack i,long? count=null)
     {
         var t=i.T;
-        return [i.Oid,i.Id,i.Worn?i.Slot:i.Place,count??i.Count,(short)(t?.getType2()??5),(short)0,(short)(i.Worn?1:0),t?.getBodyPart()??0,(short)i.Enchant,(short)(i.Named?1:0),i.Augment,i.Mana,
+        return [i.Oid,i.Id,i.Worn?i.Slot:i.Place,count??i.Count,(short)(t?.getType2()??5),(short)i.Kind1,(short)(i.Worn?1:0),t?.getBodyPart()??0,(short)i.Enchant,(short)(i.Named?1:i.Kind2),i.Augment,i.Mana,
             i.Expires==0?-9999:(int)Math.Max(0,(i.Expires-DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())/1000),..Aspects(i)];
     }
     /// <summary>One item as trade and store windows read it.</summary>
     internal static IEnumerable<object> TradeEntry(ItemStack i,long? count=null)
     {
         var t=i.T;
-        return [(short)(t?.Type1??4),i.Oid,i.Id,count??i.Count,(short)(t?.getType2()??5),(short)0,t?.getBodyPart()??0,(short)i.Enchant,(short)0,(short)(i.Named?1:0),..Aspects(i)];
+        return [(short)(t?.Type1??4),i.Oid,i.Id,count??i.Count,(short)(t?.getType2()??5),(short)i.Kind1,t?.getBodyPart()??0,(short)i.Enchant,(short)0,(short)(i.Named?1:i.Kind2),..Aspects(i)];
     }
     /// <summary>Attributes and enchant options, the end of every item entry.</summary>
     internal static IEnumerable<object> Aspects(ItemStack i)
@@ -153,14 +157,22 @@ internal static class WorldPackets
         skills=[..skills.Where(s=>!learned.ContainsKey(s.Id)),..learned.OrderBy(s=>s.Key).Select(s=>(s.Key,s.Value))];
         var worn=GearSheet.Skills(h.Progress).GroupBy(s=>s.Id).Select(g=>(Id:g.Key,Level:g.Max(s=>s.Level))).Where(s=>!skills.Any(o=>o.Id==s.Id)).ToArray();
         var gear=worn.Select(s=>s.Id).ToHashSet();skills=[..skills,..worn];
-        List<object> fields=[skills.Length];
+        // A transformed character has the skills of its form instead of its own, which only go on working where they are passive.
+        var form=h.Progress.Shape?.SkillsAt(h.Sex==1,h.Level);
+        if(h.Progress.Shape?.isFlying()==true)
+            foreach(var s in HighFiveWorld.SkillTreeData.getInstance().getCollectSkillTree().Values)
+                if(learned.TryGetValue(s.getSkillId(),out int known)&&known>form!.GetValueOrDefault(s.getSkillId()))form![s.getSkillId()]=known;
+        if(form!=null)skills=[..skills.Where(s=>Passive(s)&&!form.ContainsKey(s.Id))];
+        bool Passive((int Id,int Level) s)=>learned.ContainsKey(s.Id)||gear.Contains(s.Id)?HighFiveWorld.SkillData.getInstance().getSkill(s.Id,s.Level)?.isPassive()==true:s.Id is not (3 or 1177 or 1216 or 1001 or 254);
+        List<object> fields=[skills.Length+(form?.Count??0)];
         foreach(var s in skills)
         {
-            bool passive=learned.ContainsKey(s.Id)||gear.Contains(s.Id)?HighFiveWorld.SkillData.getInstance().getSkill(s.Id,s.Level)?.isPassive()==true:s.Id is not (3 or 1177 or 1216 or 1001 or 254);
-            fields.AddRange([passive?1:0,s.Level,s.Id,false,HighFiveWorld.EnchantRoutes.Of(s.Id) is {} ways&&s.Level>=ways.Top]);
+            fields.AddRange([Passive(s)?1:0,s.Level,s.Id,false,HighFiveWorld.EnchantRoutes.Of(s.Id) is {} ways&&s.Level>=ways.Top]);
         }
+        foreach(var (id,level) in form??[])fields.AddRange([0,level,id,false,false]);
         return Packet(95,fields.ToArray());
     }
+    static HighFiveWorld.Location? Hook(HighFiveWorld.Player? p)=>p?.Angler?.Hook;
     public static byte[] Extended(ServerPackets op,params object[] data)
     {
         if (((int)op & 255)!=254) throw new ArgumentException(nameof(op));
@@ -190,7 +202,8 @@ internal static class WorldPackets
         yield return HighFiveWorld.Bookmarks.List(h.Progress);
         yield return Skills(h);
         yield return Shortcuts(h);
-        yield return Extended(ServerPackets.EX_BASIC_ACTION_LIST,Actions.Length,Actions);
+        var actions=h.Progress.Shape?.Of(h.Sex==1) is {Actions.Length:>0} form?form.Actions:Actions;
+        yield return Extended(ServerPackets.EX_BASIC_ACTION_LIST,actions.Length,actions);
         yield return HighFiveWorld.Henna.Info(h.Progress,h.Profession,HighFiveQuests.Player.Tier(h.Profession));
         yield return Adventure.Journal(h);
         yield return Extended(ServerPackets.EX_ROTATION,h.Id,0);

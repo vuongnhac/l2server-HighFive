@@ -7,7 +7,7 @@ namespace HighFiveWorld;
 internal static class SiegeCalendar
 {
     const int CYCLE=14;
-    static readonly Lazy<Dictionary<int,(DayOfWeek Day,int Hour,int Most)>> rows=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","SiegeSchedule.xml")).Elements("schedule")
+    static readonly Table<Dictionary<int,(DayOfWeek Day,int Hour,int Most)>> rows=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","SiegeSchedule.xml")).Elements("schedule")
         .Where(e=>(bool?)e.Attribute("siegeEnabled")==true)
         .ToDictionary(e=>(int)e.Attribute("castleId")!,e=>(Enum.Parse<DayOfWeek>((string?)e.Attribute("day")??"SUNDAY",true),(int?)e.Attribute("hour")??16,(int?)e.Attribute("maxConcurrent")??5)));
     internal static bool Holds(int castle)=>rows.Value.ContainsKey(castle);
@@ -26,9 +26,9 @@ internal static class SiegeCalendar
 internal sealed partial class Siege
 {
     const int LENGTH=120*60000,DAY=86400000,MOST_FLAGS=1,CAMP_GAP=400;
-    const int TAKEN=1500,DEFENDED=750,LOST=3000,HEADQUARTERS=35062,WRECK=13003,FLAME_WRECK=13005;
+    const int TAKEN=1500,DEFENDED=750,LOST=3000,WRECK=13003,FLAME_WRECK=13005;
     /// <summary>The headquarters of an attacking clan, one of the few things siege weapons may fire at.</summary>
-    internal static bool IsCamp(Creature c)=>c.getId()==HEADQUARTERS;
+    internal static bool IsCamp(Creature c)=>c.getId()==Camps.HEADQUARTERS;
     const int ENGRAVE=246,CAMP=247,STRONG_CAMP=326;
     static readonly int[] hours=[16,20];
     static readonly int[] marks=[3600,600,300,10];
@@ -39,7 +39,7 @@ internal sealed partial class Siege
     internal bool isFirstMidVictory()=>battle&&(shifted|=castle.getOwnerId()!=first);
     readonly List<Npc> towers=[],flames=[],wrecks=[];
     readonly Dictionary<Npc,List<SpawnPoint>> garrisons=[];
-    readonly Dictionary<int,List<Npc>> camps=[];
+    public Camps Camps {get;}=new();
     readonly Dictionary<int,int> engraved=[];
     readonly Dictionary<Player,long> fighters=[];
     static long Millis=>GameWorld.Millis;
@@ -155,7 +155,7 @@ internal sealed partial class Siege
         {
             if(!fighters.TryGetValue(p,out long since)){fighters[p]=GameWorld.Now;continue;}
             if(GameWorld.Now-since<PlayerConfig.CASTLE_ZONE_FAME_TASK_FREQUENCY*1000L)continue;
-            fighters[p]=GameWorld.Now;p.setFame(p.getFame()+PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS);p.sendPacket(new SystemMessage(M.YOU_HAVE_ACQUIRED_S1_REPUTATION).addInt(PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS));
+            fighters[p]=GameWorld.Now;if(p.Detached&&!OfflineTradeConfig.OFFLINE_FAME)continue;p.setFame(p.getFame()+PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS);p.sendPacket(new SystemMessage(M.YOU_HAVE_ACQUIRED_S1_REPUTATION).addInt(PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS));
         }
     }
     Npc? Raise(int id,int x,int y,int z,int heading=0)
@@ -207,7 +207,7 @@ internal sealed partial class Siege
         }
         else Everyone(new SystemMessage(M.THE_SIEGE_OF_S1_HAS_ENDED_IN_A_DRAW).addCastleId(id));
         Honour(owner);
-        foreach(int c in camps.Keys.ToArray())Strike(c);
+        Camps.StrikeAll();
         foreach(var p in castle.Zone.getPlayersInside())if(p.getClanId()==0||p.getClanId()!=castle.getOwnerId())p.teleToLocation(TeleportWhereType.TOWN);
         var both=Members(DefendingClans.Concat(Inner.Attackers));
         RazeTowers();RestoreDoors(false);fighters.Clear();Inner.Towers=1;
@@ -244,12 +244,12 @@ internal sealed partial class Siege
         var before=DefendingClans.ToHashSet();
         if(castle.getOwner() is {} old){old.Castle=0;old.broadcastClanStatus();}
         if(clan.Fort>0){clan.Fort=0;clan.ContractedCastle=0;}
-        clan.Castle=castle.getResidenceId();clan.broadcastClanStatus();CastleManager.getInstance().Watch();
+        clan.Castle=castle.getResidenceId();clan.broadcastClanStatus();CastleManager.getInstance().Watch();Discharge();
         Inner.Attackers.Remove(clan.Id);
         if(before.Count==0&&(Inner.Attackers.Count==0||clan.AllyId!=0&&Inner.Attackers.All(c=>Of(c)?.AllyId==clan.AllyId))){Inner.EndsAt=0;Watch();return;}
         Inner.Attackers.UnionWith(before);Inner.Defenders.Clear();
         foreach(int ally in Inner.Attackers.Where(c=>clan.AllyId!=0&&Of(c)?.AllyId==clan.AllyId).ToArray()){Inner.Attackers.Remove(ally);Inner.Defenders.Add(ally);}
-        foreach(int c in DefendingClans)Strike(c);
+        foreach(int c in DefendingClans)Camps.Strike(c);
         foreach(var p in castle.Zone.getPlayersInside())
             if(checkIsAttacker(p.getClan()))p.teleToLocation(TeleportWhereType.SIEGEFLAG);
             else if(!checkIsDefender(p.getClan()))p.teleToLocation(TeleportWhereType.TOWN);
@@ -258,16 +258,10 @@ internal sealed partial class Siege
     }
 
     // Headquarters
-    internal Location? CampOf(Clan? clan)=>clan!=null&&camps.GetValueOrDefault(clan.Id)?.FirstOrDefault(n=>!n.isDead()) is {} n?new(n.X,n.Y,n.Z):null;
-    void Strike(int clan){if(camps.Remove(clan,out var all))foreach(var n in all){n.Fallen=null;n.deleteMe();}}
-    internal void Pitch(Player p,bool strong)
+    internal Location? CampOf(Clan? clan)=>Camps.Of(clan);
+    internal static void Pitch(Player p,bool strong)
     {
-        if(p.getClan() is not {} clan||!p.isClanLeader()||!isInProgress()||!checkIsAttacker(clan)||Raise(HEADQUARTERS,p.X,p.Y,p.Z+50,p.Heading) is not {} flag)return;
-        flag.setTitle(clan.Name);flag.Prey=_=>true;flag.Toughness=strong?2:1;
-        if(!camps.TryGetValue(clan.Id,out var mine))camps[clan.Id]=mine=[];
-        mine.Add(flag);flag.Fallen=()=>{mine.Remove(flag);if(mine.Count==0)camps.Remove(clan.Id);};
-        long quiet=0;
-        flag.Wounded=()=>{if(GameWorld.Now<quiet)return;quiet=GameWorld.Now+20000;foreach(var m in Members([clan.Id]))m.sendPacket(M.YOUR_BASE_IS_BEING_ATTACKED);};
+        if(p.getClan() is {} clan&&p.isClanLeader()&&Camps.Around(p) is {} field&&field.checkIsAttacker(clan))field.Camps.Pitch(clan,p,strong);
     }
     /// <summary>Whether a leader may start one of the siege skills here. Says why not.</summary>
     internal static bool Allows(Player p,Skill skill,Creature target)
@@ -275,19 +269,19 @@ internal sealed partial class Siege
         int id=skill.getId();if(id is not (ENGRAVE or CAMP or STRONG_CAMP))return true;
         bool No(M why){p.sendPacket(why);return false;}
         bool Unsuitable(){p.sendPacket(new SystemMessage(M.S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS).addSkillName(skill));return false;}
-        var clan=p.getClan();var hold=CastleManager.getInstance().getCastle(p);
-        if(clan==null||!p.isClanLeader()||p.isAlikeDead()||hold==null||!hold.getSiege().isInProgress()||!hold.getSiege().checkIsAttacker(clan))return Unsuitable();
-        var s=hold.getSiege();
+        var clan=p.getClan();var field=Camps.Around(p);
+        if(clan==null||!p.isClanLeader()||p.isAlikeDead()||field==null||!field.checkIsAttacker(clan))return Unsuitable();
         if(id==ENGRAVE)
         {
+            if(field is not Siege s)return Unsuitable();
             if(clan.AllyId!=0&&s.DefendingClans.Any(c=>Of(c)?.AllyId==clan.AllyId))return Unsuitable();
             if(!s.Artefacts.Contains(target))return No(M.INVALID_TARGET);
             if(!LocationUtil.checkIfInRange(skill.getCastRange(),p,target,true)||Math.Abs(p.Z-target.Z)>45)return No(M.THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED);
             s.Tell(new SystemMessage(M.THE_OPPOSING_CLAN_HAS_STARTED_TO_ENGRAVE_THE_HOLY_ARTIFACT),false);return true;
         }
-        if(s.camps.GetValueOrDefault(clan.Id)?.Count>=MOST_FLAGS)return Unsuitable();
+        if(field.Camps.Count(clan)>=(field is HallWar?ConquerableHallSiegeConfig.CHS_MAX_FLAGS_PER_CLAN:MOST_FLAGS))return Unsuitable();
         if(!p.isInsideZone(ZoneId.HQ))return No(M.YOU_CANNOT_SET_UP_A_BASE_HERE);
-        return !World.getVisibleObjectsInRange<Npc>(p,CAMP_GAP).Any(n=>n.getId()==HEADQUARTERS)||No(M.YOU_MAY_NOT_BUILD_YOUR_HEADQUARTERS_IN_CLOSE_PROXIMITY_TO_ANOTHER_HEADQUARTERS);
+        return !World.getVisibleObjectsInRange<Npc>(p,CAMP_GAP).Any(IsCamp)||No(M.YOU_MAY_NOT_BUILD_YOUR_HEADQUARTERS_IN_CLOSE_PROXIMITY_TO_ANOTHER_HEADQUARTERS);
     }
     internal static Siege? At(Creature c)=>CastleManager.getInstance().getCastle(c)?.getSiege() is {} s&&s.isInProgress()?s:null;
     /// <summary>Why the fallen may not be raised on this battlefield, or null.</summary>
@@ -295,15 +289,17 @@ internal sealed partial class Siege
     {
         if(At(p) is not {} s||!p.isInsideZone(ZoneId.SIEGE))return null;
         if(s.checkIsDefender(p.getClan()))return s.getControlTowerCount()==0?M.THE_GUARDIAN_TOWER_HAS_BEEN_DESTROYED_AND_RESURRECTION_IS_NOT_POSSIBLE:null;
-        if(s.checkIsAttacker(p.getClan()))return s.CampOf(p.getClan())==null?M.IF_A_BASE_CAMP_DOES_NOT_EXIST_RESURRECTION_IS_NOT_POSSIBLE:null;
+        if(s.checkIsAttacker(p.getClan()))return s.Camps.Of(p.getClan())==null?M.IF_A_BASE_CAMP_DOES_NOT_EXIST_RESURRECTION_IS_NOT_POSSIBLE:null;
         return M.IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEFIELDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE;
     }
+    /// <summary>The own headquarters, or the place a clan hall keeps for those who fight for it.</summary>
+    internal static Location? Refuge(Player p)=>Camps.For(p)??(Camps.Around(p) is HallWar w?w.Inside(p):null);
     /// <summary>Where the death window offers to return to: clan hall, castle, headquarters, spoil, on the spot, fortress.</summary>
     internal static int[] Choices(Player p)
     {
         if(p.getClan() is not {} c)return new int[6];
         var s=At(p);bool hold=s?.checkIsDefender(c)==true;
-        return [c.Hideout>0?1:0,c.Castle>0||hold?1:0,s!=null&&!hold&&s.CampOf(c)!=null?1:0,0,0,c.Fort>0?1:0];
+        return [c.Hideout>0?1:0,c.Castle>0||hold?1:0,Refuge(p)!=null?1:0,0,0,c.Fort>0?1:0];
     }
     /// <summary>Skills that come with an office: the siege skills of a leader and what a castle or fortress gives its clan.</summary>
     internal static SkillHolder[] Offices(HighFiveQuests.Player q)
@@ -320,6 +316,6 @@ internal sealed partial class Siege
         }
         return [..list];
     }
-    static readonly Lazy<ILookup<int,SkillHolder>> residence=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","skillTrees","pledgeSkillTree.xml")).Descendants("skill")
+    static readonly Table<ILookup<int,SkillHolder>> residence=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","skillTrees","pledgeSkillTree.xml")).Descendants("skill")
         .Where(s=>(bool?)s.Attribute("residenceSkill")==true).SelectMany(s=>s.Elements("residenceId").Select(r=>((int)r,new SkillHolder((int)s.Attribute("skillId")!,(int)s.Attribute("skillLevel")!)))).ToLookup(x=>x.Item1,x=>x.Item2));
 }

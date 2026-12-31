@@ -40,20 +40,33 @@ internal sealed class WorldSave
 
     /// <summary>Names pets already carry, by the kind of their collar.</summary>
     public HashSet<string> PetNames {get;set;}=[];
+    public HighFiveQuests.SignsRecord Signs {get;set;}=new();
+    /// <summary>The holders of the cursed swords.</summary>
+    public List<CurseRecord> Curses {get;set;}=[];
     public List<Letter> Mail {get;set;}=[];
     public int LastMail {get;set;}
+    public FishingRecord Fishing {get;set;}=new();
     public Dictionary<string,int> TerritoryPoints {get;set;}=[];
     public OlympiadRecord Olympiad {get;set;}=new();
     public BoardArchive Boards {get;set;}=new();
     public List<PenaltyRecord> Penalties {get;set;}=[];
     public List<FeedbackRecord> Feedback {get;set;}=[];
     public List<NoticeLine> Announcements {get;set;}=[];
+    public List<CoupleRecord> Couples {get;set;}=[];
+    /// <summary>Stores and hunters whose player has left.</summary>
+    public List<TraderRecord> OfflineTraders {get;set;}=[];
+    public List<HunterRecord> OfflineHunters {get;set;}=[];
+    /// <summary>Until when an account or character has better rates, in unix milliseconds.</summary>
+    public Dictionary<string,long> Premium {get;set;}=[];
     /// <summary>NPCs the staff placed for good.</summary>
     public List<PlacedNpc> Placed {get;set;}=[];
     /// <summary>Points for raid bosses, by character and boss.</summary>
     public Dictionary<int,Dictionary<int,int>> RaidPoints {get;set;}=[];
     public List<ItemAuctionRecord> ItemAuctions {get;set;}=[];
     public int LastItemAuction {get;set;}
+    public List<LotteryRound> Lottery {get;set;}=[];
+    public RaceRecord Races {get;set;}=new();
+    public PitRecord Coliseum {get;set;}=new();
     /// <summary>Points of the shop, by account, and what each character bought there, the latest last.</summary>
     public Dictionary<string,long> GamePoints {get;set;}=[];
     public Dictionary<int,List<int>> Purchases {get;set;}=[];
@@ -101,6 +114,7 @@ internal sealed class GameWorld
     {
         now=start;epoch=unixMillis-start;Started=start;Save=save??new();Realm=realm;
         Clans=realm?.Clans??new();Globals=realm?.Globals??new();Signs=realm?.Signs??new();Infinity=realm?.Seed??new();
+        Signs.Continue(Save.Signs);
         Current=this;
     }
     /// <summary>Creates every shared script once and brings its NPCs into the world.</summary>
@@ -109,32 +123,35 @@ internal sealed class GameWorld
         Current=this;
         foreach(var type in ScriptTypes.Where(t=>only==null||only(t)))
         {
-            var script=(WorldScript)Activator.CreateInstance(type,true)!;
-            Scripts[script.getName()]=script;
+            WorldScript.Raise(type,s=>Scripts[s.getName()]=s);
         }
-        foreach(var s in Scripts.Values.ToArray())s.Initialize();
+        foreach(var s in Scripts.Values.ToArray())s.Rise();
         if(only==null)foreach(var fort in FortManager.getInstance().getForts())foreach(int id in fort.Staff)Events.Claim(id);
         // Shops, warehouses, trainers and gatekeepers answer to everyone, so they stand in the shared world too.
         if(only==null)
         {
-            foreach(var type in Zone.Types.Values.Where(t=>Stewards.Kinds.Contains(t.Kind)||t.Kind is "Merchant" or "Warehouse" or "Fisherman" or "PetManager" or "Teleporter" or "Trainer" or "Artefact" or "OlympiadManager" or "BroadcastingTower"))Events.Claim(type.Id);
+            foreach(var type in Zone.Types.Values.Where(t=>Stewards.Kinds.Contains(t.Kind)||t.Kind is "Merchant" or "Warehouse" or "Fisherman" or "PetManager" or "Teleporter" or "Trainer" or "Artefact" or "OlympiadManager" or "BroadcastingTower" or "DawnPriest" or "DuskPriest" or "SignsPriest" or "FestivalGuide" or "DungeonGatekeeper" or "RaceManager" or "UCManager" or "UCHelper" or "KrateisCubeManager" or "KrateisMatchManager"))Events.Claim(type.Id);
             foreach(int id in Henna.Artists)Events.Claim(id);
             foreach(int id in ItemAuctions.Own.Brokers)Events.Claim(id);Service<Daily>();
         }
         // Everything that can be fought stands there for all to see, with the treasures and the guards.
-        if(only==null)foreach(var type in Zone.Types.Values.Where(t=>t.Kind is "Monster" or "RaidBoss" or "GrandBoss" or "Chest" or "FriendlyMob" or "Guard"))Events.Claim(type.Id);
+        if(only==null)foreach(var type in Zone.Types.Values.Where(t=>t.Kind is "Monster" or "FestivalMonster" or "RiftInvader" or "RaidBoss" or "GrandBoss" or "Chest" or "FriendlyMob" or "Guard"))Events.Claim(type.Id);
         // Escorts are spawned by their leader, so a script for the escort needs the leader here too.
         foreach(var type in Zone.Types.Values)if(!Events.Claimed.Contains(type.Id)&&type.Packs.Values.Any(p=>p.Any(m=>Events.Claimed.Contains(m.Id))))Events.Claim(type.Id);
         SpawnData.getInstance().Populate();
         Service<DayAndNight>().Open();
         Service<IslandPopulation>().Open();
         if(only==null)foreach(var fort in FortManager.getInstance().getForts())fort.Populate();
+        StaticObjectData.getInstance();
         if(only==null)Service<Vessels>().OpenFerries();
         if(only==null)foreach(var castle in CastleManager.getInstance().getCastles())castle.getSiege().Plan();
         if(only==null)DoorData.getInstance().OpenAll();
         if(only==null){ClanHallTable.getInstance().Open();HallAuctions.Own.Open();}
+        if(only==null)FenceData.getInstance().Load();
         if(only==null&&OlympiadConfig.OLYMPIAD_ENABLED)Service<Olympiad>().Open();
         foreach(var one in Save.Placed)Guard(()=>Placing.Raise(one));
+        if(only==null){Service<SignsKeeper>().Open();Mercenaries.Own.Open();Service<FishingContest>().Open();Lottery.Own.Open();MonsterRace.Own.Open();CubeHall.Own.Open();Coliseum.Own.Open();}
+        foreach(var e in Scripts.Values.OfType<LongTimeEvent>())Guard(e.Open);
         Bulletins.Start();
         return this;
     }
@@ -147,6 +164,16 @@ internal sealed class GameWorld
     /// <summary>Puts bosses and lairs into the save before the realm goes down.</summary>
     internal void Close(){Current=this;foreach(var s in Scripts.Values.ToArray())Guard(s.onSave);Service<Vessels>().Store();GrandBossManager.getInstance().storeMe();}
     internal int NextId()=>nextId++;
+    /// <summary>Whom the server lets in.</summary>
+    internal readonly Reception Reception=new();
+    internal readonly Exile Exile=new();
+    /// <summary>Starts one more script while the world runs.</summary>
+    internal bool Launch(Type type)
+    {
+        bool done=false;
+        Guard(()=>{WorldScript.Raise(type,s=>{Scripts[s.getName()]=s;s.Rise();});done=true;});
+        return done;
+    }
     internal ScheduledFuture Schedule(Action run,long delay,long every)
     {
         var task=new ScheduledFuture(run,now+Math.Max(0,delay),every,order++);
@@ -164,7 +191,7 @@ internal sealed class GameWorld
             if(p.Looked!=Cell(p.X,p.Y))See(p);
         }
         if(now>=nextSight){nextSight=now+500;foreach(var p in players.Values.ToArray())See(p);Events.LookAround();}
-        foreach(var p in players.Values.ToArray()){ItemDesk.Upkeep(p);PetRides.Tick(p);if(p.Beast is {} s)Guard(s.Keep);}
+        foreach(var p in players.Values.ToArray()){p.SyncForm();ItemDesk.Upkeep(p);PetRides.Tick(p);if(p.Beast is {} s)Guard(s.Keep);}
         if(now>=nextPost){nextPost=now+10000;Guard(Mail.Sweep);}
         if(now>=nextWatch){nextWatch=now+1000;Guard(Penalties.Watch);}
         Service<Vessels>().Tick(now);
@@ -173,7 +200,7 @@ internal sealed class GameWorld
         {
             if(!n.Present)continue;
             n.Walk(now);
-            if(n.Present&&!n.isDead())Guard(()=>n.getAI().Think(now));
+            if(n.Present&&!n.isDead()&&n.Thinks)Guard(()=>n.getAI().Think(now));
         }
         foreach(var c in Fighters())c.Effects.Tick(now);
         if(now>=nextRegen)
@@ -254,7 +281,7 @@ internal sealed class GameWorld
         InstanceManager.getInstance().Returned(p);ZoneManager.getInstance().Revalidate(p);
         Players.Raise(EventType.ON_PLAYER_LOGIN,p,new OnPlayerLogin(p));
         See(p);Show(p);Friends.Presence(p,true);Mail.Entered(p);if(p.P.Macros.Count>0)Macros.Send(p);
-        PetCalls.Return(p);Audience.Entered(p);Boards.Entered(p);Access.Entered(p);Bulletins.Entered(p);Esteem.Entered(p);ClanHallTable.Entered(p);p.Recover();
+        PetCalls.Return(p);Audience.Entered(p);Boards.Entered(p);Access.Entered(p);StaffSkills.Entered(p);PvpColours.Update(p);Bulletins.Entered(p);RunningEvents.Entered(p);Esteem.Entered(p);Nevit.Entered(p);ClanHallTable.Entered(p);Curses.Entered(p);SignsKeeper.Entered(p);Rift.Entered(p);Festival.Discard(p);FortFlags.Lost(p);Premium.Entered(p);Couples.Entered(p);Voiced.Entered(p);AutoPlay.Entered(p);p.Recover();
         if(p.P.Dimensional.Count>0)p.Post(Packets.ExNotifyPremiumItem());
         if(p.getClan() is {} clan)p.Post(PledgeSkills.List(clan));
         return p;
@@ -264,7 +291,7 @@ internal sealed class GameWorld
         Current=this;
         if(!p.Present)return;
         Barter.Cancel(p);p.Stall=null;Friends.Presence(p,false);PartyRooms.Gone(p);OlympiadManager.Gone(p);PetCalls.Part(p);p.Vessel?.Oust(p);
-        p.Leaving=true;p.getCubicList().stopAll();p.getTrap()?.deleteMe();Esteem.Left(p);p.P.LeftAt=Millis;
+        p.Easel.Close();p.Leaving=true;p.getCubicList().stopAll();p.getTrap()?.deleteMe();p.getDecoy()?.deleteMe();Esteem.Left(p);Nevit.Gone(p);FortFlags.Lost(p);Arenas.Left(p);CafePoints.Gone(p);Potions.Stop(p);p.Angler?.Drop();p.P.LeftAt=Millis;
         p.getWorldInstance()?.onPlayerLogout(p);
         AerialCleftManager.getInstance().onLogout(p);if(p.getBlockCheckerArena()!=-1)HandysBlockCheckerManager.getInstance().onDisconnect(p);
         foreach(var script in Scripts.Values)script.CancelTimersOf(p);
@@ -313,7 +340,7 @@ internal sealed class GameWorld
             if(cells.TryGetValue((cx+i,cy+j),out var set))foreach(var o in set)yield return o;
     }
     internal IEnumerable<WorldObject> Within(WorldObject from,int range)
-        =>Around(from.X,from.Y,Math.Max(1,(range>>11)+1)).Where(o=>o!=from&&o.InstanceId==from.InstanceId&&from.calculateDistance3D(o)<=range);
+        =>Around(from.X,from.Y,Math.Max(1,(range>>11)+1)).Where(o=>o!=from&&o.InstanceId==from.InstanceId&&from.calculateDistance3D(o)<=range&&!(o is Mirage image&&(from as Creature)?.asPlayer() is {} own&&!image.ShownTo(own)));
     internal IEnumerable<Creature> PlayablesNear(Npc n,int range)
     {
         foreach(var o in Around(n.X,n.Y).ToArray())
@@ -350,7 +377,7 @@ internal sealed class GameWorld
         Objects.Remove(n.ObjectId);getInstanceOf(n)?.RemoveNpc(n);
         foreach(var other in Objects.Values.OfType<Npc>())if(other.Hate.Count>0)other.Hate.Remove(n);
     }
-    static bool Sees(Player p,WorldObject n)=>n!=p&&n is Npc or Door or DroppedItem or HighFiveWorld.Vessel or Player {Leaving:false}&&n!=p&&n.Present&&n.InstanceId==p.InstanceId&&!n.isInvisible()&&(n as Npc)?.isDecayed()!=true&&(n as Npc)?.ShownTo(p)!=false&&InSight(p,n)&&Math.Abs(p.Z-n.Z)<=3500;
+    static bool Sees(Player p,WorldObject n)=>n!=p&&n is Npc or Door or Fence or StaticObject or DroppedItem or HighFiveWorld.Vessel or Player {Leaving:false}&&n!=p&&n.Present&&n.InstanceId==p.InstanceId&&!n.isInvisible()&&(n as Npc)?.isDecayed()!=true&&(n as Npc)?.ShownTo(p)!=false&&InSight(p,n)&&Math.Abs(p.Z-n.Z)<=3500;
     /// <summary>Java shows everything in the player's part of the world and the eight around it, up to two parts of 2048 away.</summary>
     static bool InSight(Player p,WorldObject n)
     {
@@ -394,6 +421,7 @@ internal sealed class GameWorld
     }
     internal void Broadcast(WorldObject from,byte[] packet,int radius=int.MaxValue)
     {
+        if(from is Player me)packet=me.Session.Abroad(packet);
         foreach(var p in players.Values)
             if(p!=from&&p.InstanceId==from.InstanceId&&(p.Visible.ContainsKey(from)||from is Player&&InSight(p,from))&&(radius==int.MaxValue||p.calculateDistance2D(from)<=radius))p.Post(packet);
     }
@@ -424,7 +452,7 @@ internal static class World
     }
     public static WorldObject? findObject(int id)=>W.Objects.GetValueOrDefault(id) is {Present:true} o?o:null;
     /// <summary>The first unit of a kind, as Java looks it up by template id.</summary>
-    public static Npc? getNpc(int npcId)=>W.Objects.Values.OfType<Npc>().FirstOrDefault(n=>n.Present&&n.getId()==npcId);
+    public static Npc? getNpc(int npcId)=>W.Objects.Values.OfType<Npc>().FirstOrDefault(n=>n.Present&&n is not Mirage&&n.getId()==npcId);
     public static Player? getPlayer(int id)=>findObject(id) as Player;
     public static Player? getPlayer(string name)=>W.AllPlayers.FirstOrDefault(p=>p.getName().Equals(name,StringComparison.OrdinalIgnoreCase));
     public static List<Player> getPlayers()=>W.AllPlayers.ToList();

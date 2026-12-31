@@ -12,8 +12,10 @@ internal sealed record EnchantStep(int Adena,int Sp,int[] Chances)
 /// <summary>The routes one skill can be enchanted along.</summary>
 internal sealed class EnchantRoutes(int top,SortedDictionary<int,int> routes)
 {
-    static readonly Dictionary<int,EnchantStep[]> groups=XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","EnchantSkillGroups.xml")).Elements("group").ToDictionary(g=>(int)g.Attribute("id")!,
-        g=>g.Elements("enchant").Select(e=>new EnchantStep((int?)e.Attribute("adena")??0,(int?)e.Attribute("sp")??0,Enumerable.Range(76,24).Select(l=>(int?)e.Attribute("chance"+l)??0).ToArray())).ToArray());
+    static readonly Table<Dictionary<int,EnchantStep[]>> table=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","EnchantSkillGroups.xml")).Elements("group").ToDictionary(g=>(int)g.Attribute("id")!,
+        g=>g.Elements("enchant").Select(e=>new EnchantStep((int?)e.Attribute("adena")??0,(int?)e.Attribute("sp")??0,Enumerable.Range(76,24).Select(l=>(int?)e.Attribute("chance"+l)??0).ToArray())).ToArray()));
+    static Dictionary<int,EnchantStep[]> groups=>table.Value;
+    internal static void Forget()=>known.Clear();
     static readonly Dictionary<int,EnchantRoutes?> known=[];
     internal static EnchantRoutes? Of(int skill)
     {
@@ -40,7 +42,7 @@ internal static class SkillEnchanting
     {
         if(p.getPlayerClass().level()<3)return No(p,M.YOU_CANNOT_USE_THE_SKILL_ENHANCING_FUNCTION_IN_THIS_CLASS_YOU_CAN_USE_CORRESPONDING_FUNCTION_WHEN_COMPLETING_THE_THIRD_CLASS_CHANGE);
         if(p.getLevel()<76)return No(p,M.YOU_CANNOT_USE_THE_SKILL_ENHANCING_FUNCTION_ON_THIS_LEVEL_YOU_CAN_USE_THE_CORRESPONDING_FUNCTION_ON_LEVELS_HIGHER_THAN_76LV);
-        if(p.isTransformed()||p.isInCombat()||p.isCastingNow()||p.isInVehicle())
+        if(p.isTransformed()||p.isInStance()||p.isInCombat()||p.isCastingNow()||p.isInVehicle())
             return No(p,M.YOU_CANNOT_USE_THE_SKILL_ENHANCING_FUNCTION_IN_THIS_CLASS_YOU_CAN_USE_THE_SKILL_ENHANCING_FUNCTION_UNDER_OFF_BATTLE_STATUS_AND_CANNOT_USE_THE_FUNCTION_WHILE_TRANSFORMING_BATTLING_AND_ON_BOARD);
         return true;
     }

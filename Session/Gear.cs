@@ -13,7 +13,7 @@ internal static class GearData
         internal bool AllSix(Bag b)=>b.Worn(Doll.CHEST)?.Enchant>=6&&Parts.All(p=>p.Fits.Count==0||b.Worn(p.Slot)?.Enchant>=6);
     }
     static string At(params string[] path)=>Path.Combine([AppContext.BaseDirectory,"Data",..path]);
-    static readonly Lazy<Dictionary<int,Set>> sets=new(()=>
+    static readonly HighFiveWorld.Table<Dictionary<int,Set>> sets=new(()=>
     {
         var all=new Dictionary<int,Set>();
         foreach(var f in Directory.GetFiles(At("armorsets"),"*.xml").Order())
@@ -28,11 +28,11 @@ internal static class GearData
         return all;
     });
     internal static Set? SetOf(Bag b)=>b.Worn(Doll.CHEST) is {} chest?sets.Value.GetValueOrDefault(chest.Id):null;
-    static readonly Lazy<Dictionary<string,double[]>> bonus=new(()=>XElement.Load(At("statBonus.xml")).Elements().ToDictionary(e=>e.Name.LocalName,
+    static readonly HighFiveWorld.Table<Dictionary<string,double[]>> bonus=new(()=>XElement.Load(At("statBonus.xml")).Elements().ToDictionary(e=>e.Name.LocalName,
         e=>e.Elements("stat").OrderBy(s=>(int)s.Attribute("value")!).Select(s=>(double)s.Attribute("bonus")!).ToArray()));
     /// <summary>What a point value of STR, DEX, CON, INT, WIT or MEN multiplies by.</summary>
     internal static double Bonus(string attribute,double points){var row=bonus.Value[attribute];return row[Math.Clamp((int)points,0,row.Length-1)];}
-    static readonly Lazy<Dictionary<string,int[]>> hp=new(()=>XElement.Load(At("enchantHPBonus.xml")).Elements("enchantHP").ToDictionary(e=>(string)e.Attribute("grade")!,e=>e.Elements("bonus").Select(b=>int.Parse(b.Value.Trim())).ToArray()));
+    static readonly HighFiveWorld.Table<Dictionary<string,int[]>> hp=new(()=>XElement.Load(At("enchantHPBonus.xml")).Elements("enchantHP").ToDictionary(e=>(string)e.Attribute("grade")!,e=>e.Elements("bonus").Select(b=>int.Parse(b.Value.Trim())).ToArray()));
     internal static int EnchantHp(ItemStack i)
     {
         if(i.Enchant<=0||i.T is not {} t||!hp.Value.TryGetValue(t.BaseGrade,out var row)||row.Length==0)return 0;
@@ -40,7 +40,7 @@ internal static class GearData
     }
     /// <summary>Effects and skills an augmentation or an enchanted special item adds.</summary>
     internal sealed record Option(EffectDef[] Effects,HighFiveWorld.SkillHolder[] Skills,(HighFiveWorld.SkillHolder Skill,double Chance,string When)[] Triggers);
-    static readonly Lazy<Dictionary<int,Option>> options=new(()=>
+    static readonly HighFiveWorld.Table<Dictionary<int,Option>> options=new(()=>
     {
         var all=new Dictionary<int,Option>();
         foreach(var f in Directory.GetFiles(At("augmentation","options"),"*.xml"))
@@ -51,7 +51,7 @@ internal static class GearData
                 e.Elements().Where(x=>x.Name.LocalName is "attack_skill" or "critical_skill" or "magic_skill").Select(x=>(new HighFiveWorld.SkillHolder((int)x.Attribute("id")!,(int?)x.Attribute("level")??1),(double?)x.Attribute("chance")??0,x.Name.LocalName)).ToArray());
         return all;
     });
-    static readonly Lazy<Dictionary<(int,int),int[]>> enchantOptions=new(()=>XElement.Load(At("EnchantItemOptions.xml")).Elements("item").SelectMany(i=>i.Elements("options").Select(o=>
+    static readonly HighFiveWorld.Table<Dictionary<(int,int),int[]>> enchantOptions=new(()=>XElement.Load(At("EnchantItemOptions.xml")).Elements("item").SelectMany(i=>i.Elements("options").Select(o=>
         (Key:((int)i.Attribute("id")!,(int)o.Attribute("level")!),Ids:new[]{(int?)o.Attribute("option1")??0,(int?)o.Attribute("option2")??0,(int?)o.Attribute("option3")??0}))).ToDictionary(x=>x.Key,x=>x.Ids));
     internal static int[] EnchantOptions(ItemStack i)=>enchantOptions.Value.GetValueOrDefault((i.Id,i.Enchant))??[0,0,0];
     internal static Option? OptionOf(int id)=>options.Value.GetValueOrDefault(id);
@@ -70,7 +70,10 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
     internal static int Expertise(int level)=>level switch{<20=>0,<40=>1,<52=>2,<61=>3,<76=>4,<80=>5,<84=>6,_=>7};
     Bag Bag=>p.Bag;
     int Level=>p.Level;
-    double LevelMod=>(Level+89)/100.0;
+    /// <summary>The form at work. Its base values come before those of weapon and class (Java IStatFunction).</summary>
+    readonly HighFiveWorld.Transform? shape=p.Shape;
+    HighFiveWorld.FormTemplate? Form=>shape?.Of(p.Female);
+    double LevelMod=>(shape?.isStance()==false?Form?.LevelMod(Level):null)??(Level+89)/100.0;
     internal double Final(string stat,double value)=>modify==null?value:modify(stat,value);
     internal bool Usable(ItemStack i)=>i.T?.GradeLevel<=Expertise(Level);
     /// <summary>One of the six attributes with symbols and armor set, before skills.</summary>
@@ -83,7 +86,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
     }
     double Bonus(string stat)=>GearData.Bonus(stat,Final(stat,Points(stat)));
     ItemStack? Weapon=>Bag.Worn(Doll.RHAND) is {T:{} t} w&&t.isWeapon()?w:null;
-    double FromWeapon(string stat,double bare)=>Weapon?.T!.Stat(stat,bare)??bare;
+    double FromWeapon(string stat,double bare)=>Form?.Own(stat,Level) is >0 and var own?own:shape is {UsesWeapon:false}?bare:Weapon?.T!.Stat(stat,bare)??bare;
     double FromAll(string stat)=>Bag.Wearing.Sum(i=>i.T?.Stat(stat,0)??0);
     double Enchanted(string stat)
     {
@@ -157,7 +160,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
     internal double MaxHpFlat()=>Bag.Wearing.Where(i=>i.T?.isArmor()==true&&i.T.getBodyPart() is Part.CHEST or Part.FEET or Part.GLOVES or Part.HEAD or Part.LEGS or Part.BACK or Part.FULL_ARMOR or Part.UNDERWEAR or Part.L_HAND or Part.BELT).Sum(GearData.EnchantHp);
     /// <summary>Speed on foot or in the saddle as the template has it, before attributes, skills and buffs.</summary>
     internal double BarePace(string stat)
-        =>p.Mounted is {} ride?stat=="runSpd"?ride.Run:ride.Walk:(double)body.Static.Element("baseMoveSpd")!.Element(stat=="runSpd"?"run":"walk")!;
+        =>shape?.isStance()==false&&Form is {} form?form.Number(stat=="runSpd"?"run":"walk"):p.Mounted is {} ride?stat=="runSpd"?ride.Run:ride.Walk:(double)body.Static.Element("baseMoveSpd")!.Element(stat=="runSpd"?"run":"walk")!;
     /// <summary>
     /// How many times faster than its template the character moves and strikes. The client takes the bare speeds and these
     /// two (Java getMovementSpeedMultiplier and getAttackSpeedMultiplier), and plays its animations faster by them.
@@ -177,6 +180,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
     /// <summary>Skill ids of the penalties for equipment above one's grade.</summary>
     const int WEAPON_PENALTY=6209,ARMOR_PENALTY=6213,OVERWEIGHT=4270;
     const int DEATH_PENALTY=5076;
+    const int ZARICHE=3603,AKAMANAH=3629;
     internal static IEnumerable<HighFiveWorld.SkillHolder> Skills(Progress p)
     {
         foreach(var s in p.Offices)yield return s;
@@ -201,6 +205,8 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
         if(Over(false) is >0 and var a)yield return new(ARMOR_PENALTY,a);
         if(Burden(p) is >0 and var b)yield return new(OVERWEIGHT,b);
         if(p.DeathPenaltyLevel>0)yield return new(DEATH_PENALTY,p.DeathPenaltyLevel);
+        if(p.StrifeMark>0)yield return new(p.StrifeMark,1);
+        if(p.CurseSkill>0)yield return new(p.Cursed==8190?ZARICHE:AKAMANAH,p.CurseSkill);
     }
     /// <summary>0-4: how much the load slows a character down.</summary>
     internal static int Burden(Progress p)

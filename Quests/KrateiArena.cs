@@ -24,8 +24,12 @@ internal sealed class KrateiArena
     {
         if(!points.ContainsKey(p))return;
         points[p]+=rewards[isPlayer?"pointPerPlayer":"pointPerMob"];
-        p.Post(Packets.ExPVPMatchCCMyRecord(points[p]));
-        var fields=new List<object>{1,Math.Min(points.Count,25)};
+        p.Post(Packets.ExPVPMatchCCMyRecord(points[p]));Publish();
+    }
+    /// <summary>Shows everybody the ranking: 0 for the final one, 1 while the match goes on.</summary>
+    internal void Publish(int state=1)
+    {
+        var fields=new List<object>{state,Math.Min(points.Count,25)};
         foreach(var pair in points.OrderByDescending(x=>x.Value).Take(25)){fields.Add(pair.Key.getName());fields.Add(pair.Value);}
         var packet=WorldPackets.Extended(ServerPackets.EX_PVP_MATCH_CC_RECORD,fields.ToArray());
         foreach(var member in points.Keys)member.Post(packet);

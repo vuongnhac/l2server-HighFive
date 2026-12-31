@@ -55,7 +55,7 @@ internal static partial class Admin
         {
             if(Hold(c) is not {} hold)return true;
             if(c.Int(2) is not {} id||!Zone.Types.ContainsKey(id))return false;
-            hold.Data.Guards.Add(new(){Npc=id,X=c.GM.X,Y=c.GM.Y,Z=c.GM.Z,Heading=c.GM.Heading,Amount=1,Respawn=60});GameWorld.Current.SaveRequested=true;
+            hold.Data.Guards.Add(new(){Npc=id,X=c.GM.X,Y=c.GM.Y,Z=c.GM.Z,Heading=c.GM.Heading,Amount=1,Respawn=600});GameWorld.Current.SaveRequested=true;
             return c.Say($"{Zone.Types[id].Name} will guard {hold.getName()} in every siege.");
         });
         On("list_siege_clans",null,c=>{Hold(c)?.getSiege().listRegisterClan(c.GM);return true;});
@@ -136,14 +136,18 @@ internal static partial class Admin
             if(c.Arg(2) is not {} text)return c.Say("The date format is incorrect. Try again.");
             if(!DateTime.TryParseExact(text,["d-M-yyyy;H:mm","dd-MM-yyyy;HH:mm"],CultureInfo.InvariantCulture,DateTimeStyles.AssumeLocal,out var at))return c.Say("You have to specify this format DD-MM-YYYY;HH:MM");
             long when=new DateTimeOffset(at).ToUnixTimeSeconds();
+            if(HallWar.Of(hall.getId()) is not {} war)return c.Say(NO_WAR);
+            if(war.Stage!=HallWar.Phase.REGISTERING)return c.Say("Cannot change siege date while hall is in siege");
             if(when*1000<=GameWorld.Millis)return c.Say("The given time is in the past!");
-            var siege=GameWorld.Current.Clans.Hall(hall.getId()).getSiege();siege.NextUnix=(int)when;siege.RegistrationStartsUnix=(int)(GameWorld.Millis/1000);
+            war.Appoint(when*1000);
             c.GM.sendMessage(hall.getName()+" siege: "+Day(when*1000));return HallPage(c,hall);
         });
         On("chsiege_addAttacker chsiege_removeAttacker",null,c=>
         {
             if(Arena(c) is not {} hall)return true;
-            bool add=c.Name.Equals("chsiege_addAttacker",StringComparison.OrdinalIgnoreCase);var on=GameWorld.Current.Clans.Hall(hall.getId()).getSiege().Attackers;
+            bool add=c.Name.Equals("chsiege_addAttacker",StringComparison.OrdinalIgnoreCase);
+            if(HallWar.Of(hall.getId()) is not {} war)return c.Say(NO_WAR);
+            var on=war.Attackers;
             if(hall.isInSiege())return c.Say($"The clan hall is in siege, cannot {(add?"add":"remove")} attackers now.");
             Clan? clan;
             if(c.Arg(2) is {} name){clan=GameWorld.Current.Clans.Named(name);if(clan==null)return c.Say("The given clan does not exist!");}
@@ -153,13 +157,27 @@ internal static partial class Admin
             string whose=c.Arg(2)==null?"Your target's clan":"The given clan";
             if(add&&!on.Add(clan.Id))return c.Say(whose+" is alredy participating!");
             if(!add&&!on.Remove(clan.Id))return c.Say(whose+" is not participating!");
-            return HallPage(c,hall);
+            war.Keep();return HallPage(c,hall);
         });
         On("chsiege_clearAttackers",null,c=>
         {
             if(Arena(c) is not {} hall)return true;
             if(hall.isInSiege())return c.Say("The requested hall is in siege right now, cannot clear attacker list!");
-            GameWorld.Current.Clans.Hall(hall.getId()).getSiege().Attackers.Clear();return HallPage(c,hall);
+            if(HallWar.Of(hall.getId()) is not {} war)return c.Say(NO_WAR);
+            war.Attackers.Clear();war.Keep();return HallPage(c,hall);
+        });
+        On("chsiege_startSiege chsiege_endsSiege chsiege_listAttackers chsiege_forwardSiege",null,c=>
+        {
+            if(Arena(c) is not {} hall)return true;
+            if(HallWar.Of(hall.getId()) is not {} war)return c.Say(NO_WAR);
+            switch(c.Name.ToLowerInvariant())
+            {
+                case "chsiege_startsiege":if(war.isInProgress())c.Say("The requested clan hall is alredy in siege!");else war.StartNow();break;
+                case "chsiege_endssiege":if(war.isInProgress())war.Finish();else c.Say("The requested clan hall is not in siege!");break;
+                case "chsiege_listattackers":war.Show(c.GM);break;
+                default:war.Forward();break;
+            }
+            return HallPage(c,hall);
         });
         On("fortsiege",null,c=>Keep(c) is {} fort?FortPage(c,fort):true);
         On("add_fortattacker",null,c=>
@@ -267,6 +285,12 @@ internal static partial class Admin
         On("grandboss_respawn","Usage: //grandboss_respawn Id",c=>Rouse(c,"RESPAWN_ANTHARAS","RESPAWN_BAIUM"));
         On("grandboss_minions","Usage: //grandboss_minions Id",c=>Rouse(c,"DESPAWN_MINIONS","DESPAWN_MINIONS"));
         On("grandboss_abort","Usage: //grandboss_abort Id",c=>Rouse(c,"ABORT_FIGHT","ABORT_FIGHT"));
+        On("mammon_respawn",null,c=>
+        {
+            if(!GameWorld.Current.Signs.isSealValidationPeriod())return c.Tell(M.THE_SSQ_COMPETITION_PERIOD_IS_UNDERWAY);
+            foreach(var (id,name) in new[]{(31113,"Merchant"),(31126,"Blacksmith")})c.Say($"The {name} of Mammon will respawn in {(AutoSpawns.Own.Of(id)?.Wait??0)/60000} minute(s).");
+            return true;
+        });
         On("mammon_find","Usage: //mammon_find [teleportIndex] (where 1 = Blacksmith, 2 = Merchant)",c=>
         {
             if(c.Count>0&&c.Int(1)==null)return false;
@@ -303,6 +327,7 @@ internal static partial class Admin
         if(hall==null)c.Say("Clan hall "+c.Arg(1)+" does not exist.");
         return hall;
     }
+    const string NO_WAR="The given hall does not have any attached siege!";
     static ClanHall? Arena(Call c)
     {
         if(c.Arg(1)==null){c.Say("You have to specify the hall id at least");return null;}

@@ -19,7 +19,7 @@ internal static class Enchanting
         internal bool Suits(ItemStack i)=>i.T is {} t&&Improvable(t)&&(t.getType2() switch{0=>ForWeapons,1 or 2=>!ForWeapons,_=>false})&&(Max==0||i.Enchant<Max)&&t.BaseGrade==Grade;
     }
     static XElement Data(string file)=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data",file));
-    static readonly Lazy<(Dictionary<int,Tool> Scrolls,Dictionary<int,Tool> Supports,HashSet<int> Reserved)> tools=new(()=>
+    static readonly Table<(Dictionary<int,Tool> Scrolls,Dictionary<int,Tool> Supports,HashSet<int> Reserved)> tools=new(()=>
     {
         var x=Data("EnchantItemData.xml");
         Tool Read(XElement e)=>new((int)e.Attribute("id")!,(string?)e.Attribute("targetGrade")??"NONE",(int?)e.Attribute("maxEnchant")??ENDLESS,(double?)e.Attribute("bonusRate")??0,(int?)e.Attribute("scrollGroupId")??0,
@@ -28,7 +28,7 @@ internal static class Enchanting
         return (scrolls,x.Elements("support").Select(Read).ToDictionary(t=>t.Id),scrolls.Values.SelectMany(s=>s.Items).ToHashSet());
     });
     sealed record Row(string Group,int Mask,bool? Magic,int Item);
-    static readonly Lazy<(Dictionary<string,(int From,int To,double Chance)[]> Rates,Dictionary<int,Row[]> Groups)> chances=new(()=>
+    static readonly Table<(Dictionary<string,(int From,int To,double Chance)[]> Rates,Dictionary<int,Row[]> Groups)> chances=new(()=>
     {
         var x=Data("EnchantItemGroups.xml");
         (int,int,double) Range(XElement e){var r=((string)e.Attribute("enchant")!).Split('-');return (int.Parse(r[0]),int.Parse(r[^1]),double.Parse((string)e.Attribute("chance")!,CultureInfo.InvariantCulture));}
@@ -141,7 +141,7 @@ internal static class Attributes
     static readonly double[] chance=[PlayerConfig.ENCHANT_CHANCE_ELEMENT_STONE,PlayerConfig.ENCHANT_CHANCE_ELEMENT_STONE,PlayerConfig.ENCHANT_CHANCE_ELEMENT_CRYSTAL,PlayerConfig.ENCHANT_CHANCE_ELEMENT_JEWEL,PlayerConfig.ENCHANT_CHANCE_ELEMENT_ENERGY];
     static readonly int[] weapon=[0,25,75,150,175,225,300,325,375,450,475,525,600],armor=[0,12,30,60,72,90,120,132,150,180,192,210,240];
     const int FIRST=20,NEXT=5,LAYER=6,MOST=3;
-    static readonly Lazy<Dictionary<int,(int Element,int Kind)>> stones=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","ElementalAttributeData.xml")).Elements("item")
+    static readonly Table<Dictionary<int,(int Element,int Kind)>> stones=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","ElementalAttributeData.xml")).Elements("item")
         .ToDictionary(e=>(int)e.Attribute("id")!,e=>(Array.IndexOf(names,(string)e.Attribute("elemental")!),Array.IndexOf(kinds,(string)e.Attribute("type")!))));
     internal static int Opposite(int element)=>element^1;
     internal static bool Begin(Player p,ItemStack stone)
@@ -234,7 +234,7 @@ internal static class Augmenting
     static bool Free(Player p)
     {
         M? why=p.Stall!=null?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP_IS_IN_OPERATION:Barter.Of(p)!=null?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_ENGAGED_IN_TRADE_ACTIVITIES:
-            p.isDead()?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_DEAD:p.isParalyzed()?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_PARALYZED:p.Sitting?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_SITTING_DOWN:null;
+            p.isDead()?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_DEAD:p.isParalyzed()?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_PARALYZED:p.isFishing()?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_FISHING:p.Sitting?M.YOU_CANNOT_AUGMENT_ITEMS_WHILE_SITTING_DOWN:null;
         if(why is {} id){p.sendPacket(id);return false;}
         return !p.isCursedWeaponEquipped()&&!p.Desk.Enchanting&&!Barter.Busy(p);
     }
@@ -281,7 +281,7 @@ internal static class Augmenting
     }
 
     // Which options come out
-    static readonly Lazy<Dictionary<(bool Magic,int Stone),(int Variation,double Category,int Id,double Chance)[]>> table=new(()=>
+    static readonly Table<Dictionary<(bool Magic,int Stone),(int Variation,double Category,int Id,double Chance)[]>> table=new(()=>
     {
         static double N(XElement e,string a)=>double.Parse((string)e.Attribute(a)!,CultureInfo.InvariantCulture);
         return new[]{"retailchances.xml","retailchances_accessory.xml"}.SelectMany(f=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","augmentation",f)).Elements("weapon"))

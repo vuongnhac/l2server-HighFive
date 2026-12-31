@@ -56,7 +56,7 @@ internal sealed partial class ClanRegistry
     internal Member[] Members(Clan c)=>roster.Where(m=>m.Value.ClanId==c.Id).Select(m=>
     {
         var face=faces.GetValueOrDefault(m.Key,("",0,0));
-        return new Member(m.Key,face.Item1,face.Item2,face.Item3,m.Value,online.ContainsKey(m.Key));
+        return new Member(m.Key,face.Item1,face.Item2,face.Item3,m.Value,online.TryGetValue(m.Key,out var here)&&HighFiveWorld.GameWorld.Current?.Of(here)?.Detached!=true);
     }).OrderBy(m=>m.Id).ToArray();
     internal byte[]? CrestData(int id)=>id==0?null:clans.Values.Select(c=>c.Crests.GetValueOrDefault(id)).FirstOrDefault(b=>b!=null);
     /// <summary>Numbers are never used twice, because clients keep the pictures they have seen.</summary>
@@ -78,6 +78,8 @@ internal sealed partial class ClanRegistry
         foreach(var m in all.Where(m=>m.Unit!=0))
             yield return Packet((int)ServerPackets.PLEDGE_SHOW_MEMBER_LIST_ADD,m.Name,m.P.Level,m.Class,0,1,m.Online?m.Id:0,m.Unit);
     }
+    /// <summary>The client of a member is gone although the character stays.</summary>
+    internal void Away(Player p){if(p.Guild is {} c)Announce(c,p.getObjectId());}
     void Announce(Clan c,int id)
     {
         if(Members(c).FirstOrDefault(m=>m.Id==id) is not {} m)return;

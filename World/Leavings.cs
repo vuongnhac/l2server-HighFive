@@ -5,7 +5,7 @@ internal static class Leavings
 {
     const int ADENA=57;
     /// <summary>Raid, level of the victim, and who gets it. The killer is null for a character outside the shared world.</summary>
-    internal readonly record struct Kill(bool Raid,int Level,Player? Killer,int KillerLevel,bool Seeded=false);
+    internal readonly record struct Kill(bool Raid,int Level,Player? Killer,int KillerLevel,bool Seeded=false,bool Champion=false);
     static bool Herb(int item)=>ItemData.getInstance().getTemplate(item)?.hasExImmediateEffect()==true;
     /// <summary>Chance in percent that a killer above the victim gets anything from one entry.</summary>
     internal static double Gap(int difference,int most,int least,double chance)=>difference<=-most?chance:difference>=-least?100:chance+(difference+most)*(100-chance)/(most-least);
@@ -18,22 +18,22 @@ internal static class Leavings
     static double Skill(Kill k,string stat)=>k.Killer==null?1:1+k.Killer.Effects.Modify(stat,0)/100;
     static double ChanceRate(Kill k,int item)
     {
-        double rate=RatesConfig.RATE_DROP_CHANCE_BY_ID.TryGetValue(item,out var own)?item==ADENA?Math.Min(100,own):own
-            :Herb(item)?RatesConfig.RATE_HERB_DROP_CHANCE_MULTIPLIER:k.Raid?RatesConfig.RATE_RAID_DROP_CHANCE_MULTIPLIER:RatesConfig.RATE_DEATH_DROP_CHANCE_MULTIPLIER;
-        return rate*Skill(k,"bonusDropRate");
+        double rate=RatesConfig.RATE_DROP_CHANCE_BY_ID.TryGetValue(item,out var own)?item==ADENA?Math.Min(100,own*(k.Champion?ChampionMonstersConfig.CHAMPION_ADENAS_REWARDS_CHANCE:1)):own
+            :Herb(item)?RatesConfig.RATE_HERB_DROP_CHANCE_MULTIPLIER:k.Raid?RatesConfig.RATE_RAID_DROP_CHANCE_MULTIPLIER:RatesConfig.RATE_DEATH_DROP_CHANCE_MULTIPLIER*(k.Champion?ChampionMonstersConfig.CHAMPION_REWARDS_CHANCE:1);
+        return rate*Premium.Drop(k.Killer,item,!k.Raid&&!Herb(item),false)*Skill(k,"bonusDropRate");
     }
     static double AmountRate(Kill k,int item)
     {
-        double rate=RatesConfig.RATE_DROP_AMOUNT_BY_ID.TryGetValue(item,out var own)?own
-            :Herb(item)?RatesConfig.RATE_HERB_DROP_AMOUNT_MULTIPLIER:k.Raid?RatesConfig.RATE_RAID_DROP_AMOUNT_MULTIPLIER:RatesConfig.RATE_DEATH_DROP_AMOUNT_MULTIPLIER;
-        rate*=Skill(k,"bonusDropAmount");
+        double rate=RatesConfig.RATE_DROP_AMOUNT_BY_ID.TryGetValue(item,out var own)?own*(k.Champion&&item==ADENA?ChampionMonstersConfig.CHAMPION_ADENAS_REWARDS_AMOUNT:1)
+            :Herb(item)?RatesConfig.RATE_HERB_DROP_AMOUNT_MULTIPLIER:k.Raid?RatesConfig.RATE_RAID_DROP_AMOUNT_MULTIPLIER:RatesConfig.RATE_DEATH_DROP_AMOUNT_MULTIPLIER*(k.Champion?ChampionMonstersConfig.CHAMPION_REWARDS_AMOUNT:1);
+        rate*=Premium.Drop(k.Killer,item,!k.Raid&&!Herb(item),true)*Skill(k,"bonusDropAmount");
         return item==ADENA?rate*Skill(k,"bonusDropAdena"):rate;
     }
     /// <summary>What the settings and the character's skills make of a chance and an amount, for the page that lists the drops.</summary>
     internal static (double Chance,double Amount) Rates(Player p,bool raid,int item,bool spoil)
     {
         var k=new Kill(raid,0,p,0);
-        return spoil?(RatesConfig.RATE_SPOIL_DROP_CHANCE_MULTIPLIER*Skill(k,"bonusSpoilRate"),RatesConfig.RATE_SPOIL_DROP_AMOUNT_MULTIPLIER):(ChanceRate(k,item),AmountRate(k,item));
+        return spoil?(RatesConfig.RATE_SPOIL_DROP_CHANCE_MULTIPLIER*Premium.Spoil(p,false)*Skill(k,"bonusSpoilRate"),RatesConfig.RATE_SPOIL_DROP_AMOUNT_MULTIPLIER*Premium.Spoil(p,true)):(ChanceRate(k,item),AmountRate(k,item));
     }
     static (int Id,long Count) Portion(Kill k,global::Loot of)
     {
@@ -85,6 +85,8 @@ internal static class Leavings
             }
             all.AddRange(luck.End());
         }
+        if(k.Champion&&Rnd.get(100)<(k.Level<k.KillerLevel?ChampionMonstersConfig.CHAMPION_REWARD_LOWER_LEVEL_ITEM_CHANCE:ChampionMonstersConfig.CHAMPION_REWARD_HIGHER_LEVEL_ITEM_CHANCE))
+            all.AddRange(ChampionMonstersConfig.CHAMPION_REWARD_ITEMS.Select(r=>(r.Key,(long)r.Value)));
         // Ordinary seeds leave only adena and seal stones.
         if(k.Seeded)all.RemoveAll(d=>d.Id is not(ADENA or >=6360 and <=6362));
         return all.FindAll(d=>d.Count>0);
@@ -109,12 +111,12 @@ internal static class Leavings
     {
         var luck=new Luck(k.Raid);
         if(luck.None)return null;
-        double rate=RatesConfig.RATE_SPOIL_DROP_CHANCE_MULTIPLIER*Skill(k,"bonusSpoilRate");
+        double rate=RatesConfig.RATE_SPOIL_DROP_CHANCE_MULTIPLIER*Premium.Spoil(k.Killer,false)*Skill(k,"bonusSpoilRate");
         foreach(var item in of.Spoils)
         {
             luck.Room(item.Probability,true);
             if(Withheld(k,item.Id)||Rnd.nextDouble()*100>=item.Probability*rate)continue;
-            luck.Add((item.Id,(long)(Rnd.get((int)item.Min,(int)item.Max)*RatesConfig.RATE_SPOIL_DROP_AMOUNT_MULTIPLIER)),item.Probability*OwnRate(item.Id),true);
+            luck.Add((item.Id,(long)(Rnd.get((int)item.Min,(int)item.Max)*RatesConfig.RATE_SPOIL_DROP_AMOUNT_MULTIPLIER*Premium.Spoil(k.Killer,true))),item.Probability*OwnRate(item.Id),true);
         }
         var all=luck.End().Where(d=>d.Count>0).ToArray();
         return all.Length>0?all:null;
@@ -123,6 +125,8 @@ internal static class Leavings
 /// <summary>How the configuration changes what quests give.</summary>
 internal static class QuestRates
 {
+    /// <summary>What a privileged account makes of the experience of a quest.</summary>
+    internal static (long Xp,int Sp) Privileged(Player p,long xp,int sp)=>Premium.Has(p)?((long)(xp*PremiumSystemConfig.PREMIUM_RATE_QUEST_XP),(int)(sp*PremiumSystemConfig.PREMIUM_RATE_QUEST_SP)):(xp,sp);
     internal static long Given(int item,long count)=>count>0&&RatesConfig.QUEST_ITEM_DROP_AMOUNT_MULTIPLIER!=1&&ItemData.getInstance().getTemplate(item)?.IsQuestItem==true?(long)(count*RatesConfig.QUEST_ITEM_DROP_AMOUNT_MULTIPLIER):count;
     internal static long Reward(int item,long count)
     {

@@ -68,6 +68,16 @@ internal static class Settings
     static void Bad(string file,string key,string value)=>Console.Error.WriteLine($"Configuration {file}: \"{value}\" is not a valid value for {key}. The default is used.");
     /// <summary>Called by the static constructor of every configuration class.</summary>
     internal static void Fill(Type type)=>Fill(type,Read);
+    /// <summary>Reads the files again. A class that makes more of them than single values has a method Read for it.</summary>
+    internal static void Reload()
+    {
+        lock(files)files.Clear();
+        foreach(string name in Keys.Select(k=>k.Type).Distinct())
+        {
+            if(typeof(Settings).Assembly.GetType("HighFiveWorld."+name) is not {} type)continue;
+            if(type.GetMethod("Read",BindingFlags.Static|BindingFlags.NonPublic,[]) is {} read)read.Invoke(null,null);else Fill(type);
+        }
+    }
     internal static void Fill(Type type,Func<string,Dictionary<string,string>> read)
     {
         foreach(var key in Keys.Where(k=>k.Type==type.Name))

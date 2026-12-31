@@ -229,3 +229,16 @@ Ba bài Python cần gói pycryptodome.
 - **Nói chuyện từ xa.** Bấm vào NPC ngoài 250 đơn vị thì nhân vật tự chạy tới.
 - **Lệnh người chơi.** 61 mount, 88–90 chiến tranh clan, 93 và 97 kênh chỉ huy, 99 tình trạng công thành, 100 án phạt, 114 phụ bản, 126 sinh nhật (`World/SlashReports.cs`). Nhân vật có trước bản này không lưu ngày tạo, nên sinh nhật tính từ lần chạy đầu tiên của bản mới.
 - **Kiểm thử.** Bài mới: Limits, RealLand, RealFight, RealTalk. Các bài khác chạy trên đất trống, kể cả khi máy có tệp geodata, vì vị trí của chúng là giả định. Trong `WorldPortGeo.cs`, bài về sói đổi giá trị mong đợi vì sói thấp hơn người 14 đơn vị.
+
+## Biến hình, chiến trường, sự kiện và lệnh GM (31/12/2026)
+
+- **Bảng kỹ năng khi biến hình.** Trước đây client vẫn giữ kỹ năng cũ. Nay bảng đổi sang kỹ năng của hình dạng, gồm cả kỹ năng hủy biến hình (`World/Forms.cs`). Chờ xác nhận trên client.
+- **Đợt 1.** Cờ chiến đấu pháo đài, công thành clan hall (`HallSieges.cs`), vũ khí nguyền rủa (`Curses.cs`), Mammon và Seven Signs (`Signs.cs`), Festival (`Festival.cs`), câu cá và cuộc thi (`Fishing.cs`), Dimensional Rift (`Rift.cs`).
+- **Đợt 2.** Monster Race và Loto (`Games.cs`), Underground Coliseum và Krateis (`Arenas.cs`), lính đánh thuê (`Mercenaries.cs`), quái quest trong thế giới chung (`Session/Mirages.cs`), Nevit (`Nevit.cs`), Decoy và dấu ấn (`Symbols.cs`).
+- **Đợt 3.** Cưới (`Weddings.cs`), lệnh dấu chấm (`Voiced.cs`), cửa hàng khi thoát (`OfflineTrade.cs`), tự chơi (`AutoPlay.cs`), premium và PC Cafe (`Premium.cs`), champion, 11 sự kiện (`Ports/Events`), ba sự kiện do GM mở (`Ports/CustomEvents`).
+- **Nhân vật không có client.** `Network/Playing.cs` tách nhân vật khỏi kết nối. Cửa hàng và người tự chơi ở lại, và được mở lại khi máy chủ khởi động. Người mất kết nối khi đang đánh nhau còn đứng đó 15 giây.
+- **Lệnh GM.** `AdminMore`, `Sketches`, `Fences`, `AdminServer`, `Reloading`, `Forge`, `GameEvents` trong thư mục World. Hàng rào chặn cả tầm nhìn và đường đi. Bảng dữ liệu dùng `Table<T>`: tệp hỏng thì giữ dữ liệu cũ.
+- **Lỗi do bài thử tìm ra.** Quái loại EventMonster không bị coi là quái nên không ai đánh được.
+- **Bài thử cũ đã chỉnh.** SiegeGuards (WorldPortServices), FortFlags (WorldPortWars), SignsPriest giả (SignChecks), vị trí byte và bảng câu cá (WorldPortExtras), RealFight (WorldPortLand), QuestMonsters (WorldPortHired), integration.py (bỏ qua gói Nevit và Seven Signs, đọc qua dòng báo nhân vật còn ở lại), gameplay.py (chờ thoát tới 20 giây).
+- **Bài mới.** Backstage, Schedules, GameEvents và các nhóm của ba đợt; `Tests/Tcp/stay_test.py` cho cửa hàng khi thoát.
+- **Kết quả.** Build 0 lỗi, 0 cảnh báo. world-test 437/437, test 9.959 phép kiểm, game-test đạt, world-smoke 4 giờ mô phỏng không lỗi. TCP: integration, gameplay, party, walk, stay đạt. integration.py rớt một lần khi mọi bộ thử chạy cùng lúc, vì một gói USER_INFO tới xen giữa; bốn lần chạy sau đều đạt. gameplay, party và world-smoke chạy trước thay đổi cuối (điều kiện gọi golem công thành). Chạy trong bản sao của dự án, chưa phải trên client thật.

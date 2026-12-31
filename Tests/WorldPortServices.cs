@@ -177,10 +177,11 @@ internal static partial class WorldPortChecks
         });
         Add("SiegeGuards","guards chase intruders, spare the garrison, leave with the siege",()=>
         {
-            var t=TestWorld.With(typeof(SiegeGuards));t.Run(1000);var c=CastleManager.getInstance().getCastleById(1)!;var lord=Lone(t,80,Field);Lord(t,lord,1);Siege(t,c,true);
+            var t=TestWorld.With(typeof(SiegeGuards));t.Run(1000);var c=CastleManager.getInstance().getCastleById(1)!;var lord=Lone(t,80,Field);Siege(t,c,true);
             var ids=ResidenceData.Guards[1].Select(r=>int.Parse(r[1])).ToHashSet();var guards=t.W.Objects.Values.OfType<Npc>().Where(n=>n.Present&&ids.Contains(n.getId())&&n.getScriptValue()==1).ToArray();Check(guards.Length>5,"guards "+guards.Length);
             var g=guards.First(x=>x.getAggroRange()>100);var spy=Lone(t,80,g);t.Run(18_000);Check(guards.Any(x=>x.getHating(spy.World)>0),"attack an outsider");
-            lord.World.teleToLocation(g.getLocation());t.Run(18_000);Check(guards.All(x=>x.getHating(lord.World)<=0),"spare the defenders");
+            // Only a castle without a lord has this garrison. They now belong to whoever takes it.
+            Lord(t,lord,1);lord.World.teleToLocation(g.getLocation());t.Run(18_000);Check(guards.All(x=>x.getHating(lord.World)<=0),"spare the defenders");
             Siege(t,c,false);t.Run(1000);Check(guards.All(x=>!x.Present),"dismissed");
         });
         Add("SubclassCertification","certificates per level, once each",()=>

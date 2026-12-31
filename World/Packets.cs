@@ -16,10 +16,10 @@ internal sealed class RelationChanged(WorldObject shown,Player who,int relation,
     public const int RELATION_HAS_PARTY=0x20,RELATION_CLAN_MEMBER=0x40,RELATION_LEADER=0x80,RELATION_CLAN_MATE=0x100,RELATION_INSIEGE=0x200,RELATION_ATTACKER=0x400,
         RELATION_ALLY=0x800,RELATION_ENEMY=0x1000,RELATION_MUTUAL_WAR=0x4000,RELATION_1SIDED_WAR=0x8000,RELATION_ALLY_MEMBER=0x10000,RELATION_TERRITORY_WAR=0x80000;
 }
-internal sealed class ExBasicActionList():RawPacket(Extended(ServerPackets.EX_BASIC_ACTION_LIST,All.Length,All))
+internal sealed class ExBasicActionList(int[] actions):RawPacket(Extended(ServerPackets.EX_BASIC_ACTION_LIST,actions.Length,actions))
 {
     static readonly int[] All=[..Enumerable.Range(0,74),..Enumerable.Range(1000,99),..Enumerable.Range(5000,16)];
-    public static readonly ExBasicActionList STATIC_PACKET=new();
+    public static readonly ExBasicActionList STATIC_PACKET=new(All);
 }
 internal sealed class TutorialCloseHtml():RawPacket(Wired.Plain(ServerPackets.TUTORIAL_CLOSE_HTML)){public static readonly TutorialCloseHtml STATIC_PACKET=new();}
 internal sealed class ActionFailed():RawPacket(Packets.ActionFailed()){public static readonly ActionFailed STATIC_PACKET=new();}
@@ -93,6 +93,16 @@ internal sealed class SystemMessage(SystemMessageId id):ServerPacket
     internal override byte[] Encode()=>Wired.Plain(ServerPackets.SYSTEM_MESSAGE,[(int)id,count,..fields]);
     /// <summary>The same text as a question with a yes and a no button.</summary>
     internal byte[] Question(int time,int requester)=>Wired.Plain(ServerPackets.CONFIRM_DLG,[(int)id,count,..fields,time,requester]);
+}
+/// <summary>Speech that shows the name of the speaker.</summary>
+internal sealed class CreatureSay(Creature from,ChatType channel,string name,object text):ServerPacket
+{
+    public CreatureSay(Creature from,ChatType channel,NpcStringId text):this(from,channel,from.getName(),text){}
+    readonly List<string> parameters=[];
+    public void addStringParameter(string v)=>parameters.Add(v);
+    internal override byte[] Encode()=>text is NpcStringId id
+        ?Wired.Plain(ServerPackets.SAY2,[from.ObjectId,(int)channel,name,(int)id,..parameters])
+        :Wired.Plain(ServerPackets.SAY2,from.ObjectId,(int)channel,name,-1,text.ToString()!);
 }
 internal sealed class NpcSay(int from,ChatType channel,int npcId,object text):ServerPacket
 {

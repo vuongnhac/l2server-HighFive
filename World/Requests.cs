@@ -126,8 +126,7 @@ internal static class Requests
             case ClientPackets.REQUEST_DELETE_MACRO:return Macros.Delete(p,r.ReadInt32());
             case ClientPackets.REQUEST_SHOW_MINI_MAP:return ItemUses.Map(p,1665);
             case ClientPackets.REQUEST_SKILL_COOL_TIME:
-                var resting=p.Resting().ToArray();
-                p.Post(Packet((int)ServerPackets.SKILL_COOL_TIME,[resting.Length,..resting.SelectMany(s=>new object[]{s.Skill.getId(),s.Skill.getLevel(),s.Skill.getReuseDelay()/1000,(int)Math.Max(1,s.Left/1000)})]));return true;
+                p.Post(p.CoolTime());return true;
             case ClientPackets.BYPASS_USER_CMD:return UserCommands.Run(p,r.ReadInt32());
             case ClientPackets.APPEARING:if(p.Arriving)GameWorld.Current.Arrived(p);p.Changed();return true;
             case ClientPackets.START_ROTATING:
@@ -263,13 +262,13 @@ internal static class Requests
             case ExClientPackets.REQUEST_SEED_PHASE:return Extras.SeedMap(p);
             case ExClientPackets.REQUEST_CURSED_WEAPON_LIST:return Extras.CursedWeapons(p);
             // Only weapons somebody carries or dropped are shown, and none ever appears here.
-            case ExClientPackets.REQUEST_CURSED_WEAPON_LOCATION:return true;
+            case ExClientPackets.REQUEST_CURSED_WEAPON_LOCATION:return Curses.Places(p);
             // Skills, films and the client
             case ExClientPackets.REQUEST_EX_MAGIC_SKILL_USE_GROUND:
                 int gx=r.ReadInt32(),gy=r.ReadInt32(),gz=r.ReadInt32(),thrown=r.ReadInt32();return Extras.Throw(p,gx,gy,gz,thrown,r.ReadInt32()!=0);
             case ExClientPackets.END_SCENE_PLAYER:return Extras.FilmOver(p,r.ReadInt32());
             case ExClientPackets.REQUEST_HARDWARE_INFO:return Extras.Hardware(p,r);
-            case ExClientPackets.REQUEST_EX_FISH_RANKING:return Extras.FishTable(p);
+            case ExClientPackets.REQUEST_EX_FISH_RANKING:return FishingContest.Own.Standing(p);
             // The original server only writes these two down.
             case ExClientPackets.REQUEST_EX_CHANGE_NAME:int kind=r.ReadInt32();return Extras.Noted(p,$"asks to change a name ({kind}): {r.Text(64)}");
             case ExClientPackets.REQUEST_PCCAFE_COUPON_USE:return Extras.Noted(p,"uses the coupon "+r.Text(64));

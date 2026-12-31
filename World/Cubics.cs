@@ -11,7 +11,7 @@ internal sealed record CubicSkill(int Id,int Level,string Target,bool NeedsDebuf
 }
 internal sealed record CubicTemplate(int Id,int Level,int Duration,int Delay,int MostUses,bool UsedUp,int Power,string Choice,string Target,double? HpAbove,int? Range,CubicSkill[] Skills)
 {
-    static readonly Lazy<Dictionary<(int,int),CubicTemplate>> all=new(()=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data","cubics"),"*.xml").SelectMany(f=>XElement.Load(f).Elements("cubic")).Select(Read).ToDictionary(t=>(t.Id,t.Level)));
+    static readonly Table<Dictionary<(int,int),CubicTemplate>> all=new(()=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data","cubics"),"*.xml").SelectMany(f=>XElement.Load(f).Elements("cubic")).Select(Read).ToDictionary(t=>(t.Id,t.Level)));
     internal static CubicTemplate? Of(int id,int level)=>all.Value.GetValueOrDefault((id,level));
     internal static IEnumerable<CubicTemplate> All=>all.Value.Values;
     static CubicTemplate Read(XElement e)

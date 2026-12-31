@@ -111,6 +111,15 @@ internal sealed partial class ClanRegistry
         if(p.Guild is {} left&&left.Online.Remove(id))Announce(left,id);
         foreach(var key in offers.Where(x=>x.Value.Host==id).Select(x=>x.Key).ToArray())offers.Remove(key);
     }
+    /// <summary>A character has another name or sex now.</summary>
+    internal void Known(Hero h)
+    {
+        faces[h.Id]=(h.Name,h.Job,h.Sex);
+        if(!online.TryGetValue(h.Id,out var p)||p.Guild is not {} c)return;
+        if(c.Founder==h.Id)c.LeaderName=h.Name;
+        foreach(var mate in c.Online.Values)mate.Post(new PledgeShowInfoUpdate(c).PacketBytes());
+        Announce(c,h.Id);
+    }
     static void Attach(Player p,Clan c)
     {
         p.Guild=c;p.P.ClanId=c.Id;c.Online[p.getObjectId()]=p;if(c.Founder==p.getObjectId())c.LeaderName=p.Name;

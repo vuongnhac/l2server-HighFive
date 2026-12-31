@@ -368,7 +368,7 @@ internal static partial class Admin
         if(who.isDead())return;
         if(who is Player p&&!p.isGM())p.stopAllEffects();
         bool safe=who is not Player&&who.isInvul();if(safe)who.setInvul(false);
-        who.reduceCurrentHp(who.getMaxHp()+((who as Player)?.getMaxCp()??0)+1,gm,null);
+        who.reduceCurrentHp(who.getMaxHp()*(who is Npc {Champion:true}?Math.Max(1,ChampionMonstersConfig.CHAMPION_HP):1)+((who as Player)?.getMaxCp()??0)+1,gm,null);
         if(safe)who.setInvul(true);
     }
     static void Kick(Call c,string name,bool quiet)
@@ -406,7 +406,7 @@ internal static partial class Admin
         Access.Note(p,"You are now "+now);
         return p==c.GM||c.Say($"You made {p.getName()} {now}");
     }
-    static void Shape(Player p,int id){p.Q.Transform(id,-1);p.Changed();p.broadcastUserInfo();}
+    static void Shape(Player p,int id){if(p.transform(id))p.broadcastUserInfo();}
     /// <summary>//pledge. True when the menu is to follow.</summary>
     static bool Pledge(Call c)
     {

@@ -55,9 +55,9 @@ internal sealed class PetKind
 }
 internal static class PetBook
 {
-    static readonly Lazy<Dictionary<int,PetKind>> kinds=new(()=>Directory.GetFiles(DataFile.At("pets"),"*.xml").SelectMany(f=>XElement.Load(f).Elements("pet")).Select(e=>new PetKind(e)).ToDictionary(k=>k.Npc));
-    static readonly Lazy<Dictionary<int,PetKind>> collars=new(()=>kinds.Value.Values.Where(k=>k.Collar>0).ToDictionary(k=>k.Collar));
-    static readonly Lazy<ILookup<int,(int Id,int Level)>> servitors=new(()=>XElement.Load(DataFile.At("PetSkillData.xml")).Elements("skill").ToLookup(s=>(int)s.Attribute("npcId")!,s=>((int)s.Attribute("skillId")!,(int)s.Attribute("skillLevel")!)));
+    static readonly Table<Dictionary<int,PetKind>> kinds=new(()=>Directory.GetFiles(DataFile.At("pets"),"*.xml").SelectMany(f=>XElement.Load(f).Elements("pet")).Select(e=>new PetKind(e)).ToDictionary(k=>k.Npc));
+    static readonly Table<Dictionary<int,PetKind>> collars=new(()=>kinds.Value.Values.Where(k=>k.Collar>0).ToDictionary(k=>k.Collar));
+    static readonly Table<ILookup<int,(int Id,int Level)>> servitors=new(()=>XElement.Load(DataFile.At("PetSkillData.xml")).Elements("skill").ToLookup(s=>(int)s.Attribute("npcId")!,s=>((int)s.Attribute("skillId")!,(int)s.Attribute("skillLevel")!)));
     internal static PetKind? Of(int npc)=>kinds.Value.GetValueOrDefault(npc);
     internal static PetKind? By(int collar)=>collars.Value.GetValueOrDefault(collar);
     internal static IEnumerable<PetKind> All=>kinds.Value.Values;

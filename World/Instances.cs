@@ -264,8 +264,8 @@ internal sealed class WorldInstance
 internal sealed class InstanceManager
 {
     public static InstanceManager getInstance()=>GameWorld.Current.Service<InstanceManager>();
-    static readonly Lazy<Dictionary<int,string>> names=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","InstanceNames.xml")).Elements("instance").ToDictionary(e=>(int)e.Attribute("id")!,e=>(string)e.Attribute("name")!));
-    static readonly Lazy<Dictionary<int,XElement>> sources=new(()=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data","instances"),"*.xml",SearchOption.AllDirectories)
+    static readonly Table<Dictionary<int,string>> names=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","InstanceNames.xml")).Elements("instance").ToDictionary(e=>(int)e.Attribute("id")!,e=>(string)e.Attribute("name")!));
+    static readonly Table<Dictionary<int,XElement>> sources=new(()=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data","instances"),"*.xml",SearchOption.AllDirectories)
         .Select(f=>XElement.Load(f)).Where(e=>e.Name=="instance").GroupBy(e=>(int)e.Attribute("id")!).ToDictionary(g=>g.Key,g=>g.First()));
     readonly Dictionary<int,InstanceTemplate> templates=[];
     readonly Dictionary<int,WorldInstance> worlds=[];

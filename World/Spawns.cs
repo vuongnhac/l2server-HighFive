@@ -104,6 +104,7 @@ internal sealed class SpawnPoint:IPositionable
     public void respawnNpc(Npc old)
     {
         if(!respawn||old.Present||amount>0&&current>=amount)return;
+        if(instance==0&&GameWorld.Current.Exile.Closed){GameWorld.Current.Exile.Later(this,old);return;}
         if(Entry?.hasDBSave()==true)DatabaseSpawnManager.getInstance().Returned(type.Id);
         Initialize(old);
     }
@@ -357,7 +358,7 @@ internal sealed class DayAndNight
 internal sealed class SpawnData
 {
     public static SpawnData getInstance()=>GameWorld.Current.Service<SpawnData>();
-    static readonly Lazy<XElement[]> source=new(()=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data","spawns"),"*.xml",SearchOption.AllDirectories)
+    static readonly Table<XElement[]> source=new(()=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data","spawns"),"*.xml",SearchOption.AllDirectories)
         .Where(f=>!f.Contains("/custom/")&&!f.Contains("\\custom\\")).OrderBy(f=>f,StringComparer.Ordinal)
         .SelectMany(f=>XElement.Load(f).Elements("spawn")).Where(e=>(string?)e.Attribute("name")!="FakePlayers").ToArray());
     readonly Dictionary<string,SpawnGroup> named=new(StringComparer.OrdinalIgnoreCase);
@@ -575,7 +576,7 @@ internal sealed class WalkingManager
             return false;
         }
     }
-    static readonly Lazy<(Dictionary<string,WalkRoute> Routes,Dictionary<(int,int,int,int),string> Attached,HashSet<int> Targets)> data=new(Load);
+    static readonly Table<(Dictionary<string,WalkRoute> Routes,Dictionary<(int,int,int,int),string> Attached,HashSet<int> Targets)> data=new(Load);
     readonly Dictionary<Npc,Walk> walks=[];
     ScheduledFuture? pulse;
     static (Dictionary<string,WalkRoute>,Dictionary<(int,int,int,int),string>,HashSet<int>) Load()

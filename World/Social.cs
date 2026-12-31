@@ -16,6 +16,7 @@ internal static class Chat
     internal static bool Say(Player p,string text,int type,string to)
     {
         if(text.Length==0)return false;
+        if(type==GENERAL&&Voiced.Run(p,text))return true;
         if(text.Length>(text.Contains(MARK)?LONGEST_LINKED:LONGEST))
         {
             p.sendPacket(M.WHEN_A_USER_S_KEYBOARD_INPUT_EXCEEDS_A_CERTAIN_CUMULATIVE_SCORE_A_CHAT_BAN_WILL_BE_APPLIED_THIS_IS_DONE_TO_DISCOURAGE_SPAMMING_PLEASE_AVOID_POSTING_THE_SAME_MESSAGE_MULTIPLE_TIMES_DURING_A_SHORT_PERIOD);return false;
@@ -327,6 +328,7 @@ internal static class Gestures
     /// <summary>REQUEST_ACTION_USE for everything but servitors.</summary>
     internal static bool Do(Player p,int action,bool force=false)
     {
+        if(!p.FormActs(action))return false;
         if(PetOrders.Do(p,action,force) is {} done)return done;
         if(p.isControlBlocked()||p.Effects.Has(EffectFlag.FEAR))return false;
         if(alone.TryGetValue(action,out int social))return Act(p,social);
@@ -334,7 +336,7 @@ internal static class Gestures
         {
             case 0:
                 if(p.Stall!=null||p.isMounted())return false;
-                if(p.Sitting)p.StandUp();else p.SitDown();
+                if(p.Sitting)p.StandUp();else if(p.getTarget() is StaticObject throne&&throne.Seats(p))p.SitOn(throne);else p.SitDown();
                 return true;
             case 1:p.Pace(!p.Walking);return true;
             case 10:return Stores.Setup(p,true,false);
@@ -355,14 +357,15 @@ internal static class Gestures
     }
     static bool Act(Player p,int social)
     {
+        if(p.isFishing()){p.sendPacket(M.YOU_CANNOT_DO_THAT_WHILE_FISHING_3);return false;}
         if(p.Stall!=null||Barter.Busy(p)||p.isDead()||p.isCastingNow()||p.isAttackingNow()||p.Sitting||p.isMounted())return false;
         p.broadcastPacket(new SocialAction(p.ObjectId,social));return true;
     }
     static M? Prevents(Player p)=>p.InOlympiad||p.Watching!=null?M.C1_IS_PARTICIPATING_IN_THE_OLYMPIAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:p.isDead()?M.C1_IS_CURRENTLY_DEAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
         p.Stall!=null?M.C1_IS_IN_PRIVATE_SHOP_MODE_OR_IN_A_BATTLE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
         p.isInCombat()||p.isAttackingNow()||p.isCastingNow()?M.C1_IS_IN_A_BATTLE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
-        p.isCursedWeaponEquipped()?M.C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
-        p.isInsideZone(ZoneId.SIEGE)&&p.getSiegeState()!=0?M.C1_IS_IN_A_CASTLE_SIEGE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
+        p.isFishing()?M.C1_IS_FISHING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:p.isCursedWeaponEquipped()?M.C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
+        HallWar.FoughtBy(p)>0?M.C1_IS_PARTICIPATING_IN_A_HIDEOUT_SIEGE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:p.isInsideZone(ZoneId.SIEGE)&&p.getSiegeState()!=0?M.C1_IS_IN_A_CASTLE_SIEGE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
         p.isMounted()||p.isFlyingMounted()?M.C1_IS_RIDING_A_SHIP_STEED_OR_STRIDER_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
         p.isTransformed()?M.C1_IS_CURRENTLY_TRANSFORMING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:null;
     static string About(int social)=>"couple"+social;

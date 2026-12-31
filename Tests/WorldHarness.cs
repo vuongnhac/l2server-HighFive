@@ -40,7 +40,7 @@ internal sealed class TestSession:IWorldSession
     internal int PageOwner;
     public void Dialog(NpcHtmlMessage page){Page=page.Html;PageOwner=page.Npc;Q.Outbox.Enqueue(page.Encode());}
     public Hero Self=>new(Q.getObjectId(),Q.Name,0,stats.Job,0,0,0,World.X,World.Y,World.Z){Progress=Q.P};
-    public byte[]? Portrait()=>Wire.Packet((int)ServerPackets.CHAR_INFO,Q.Position.X,Q.Position.Y,Q.Position.Z,0,Q.getObjectId(),Q.Name);
+    public byte[]? Portrait(HighFiveWorld.Npc? image=null)=>Wire.Packet((int)ServerPackets.CHAR_INFO,Q.Position.X,Q.Position.Y,Q.Position.Z,0,Q.getObjectId(),Q.Name);
     internal int QuestHits,QuestCasts;
     public void QuestAttack(Npc npc,int damage,bool summon,Skill? skill)=>QuestHits++;
     public void QuestSkill(Npc npc,Skill skill,bool aimed)=>QuestCasts++;

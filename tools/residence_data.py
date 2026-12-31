@@ -4,6 +4,7 @@ import shutil
 def extract(data):
     shutil.copyfile(data/'zones/castle_teleport.xml','Data/castle_teleport.xml')
     shutil.copyfile(data/'KrateisCube.xml','Data/KrateisCube.xml')
+    shutil.copyfile(data/'UndergroundColiseum.xml','Data/UndergroundColiseum.xml')
     table=ET.Element('regions')
     for f in sorted((data/'mapregion').glob('*.xml')):
         for region in ET.parse(f).iter('region'):

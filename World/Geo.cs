@@ -292,7 +292,7 @@ internal sealed class GeoEngine
         return from.InstanceId==to.InstanceId&&canSeeTarget(from.X,from.Y,from.Z,to.X,to.Y,to.Z,from.InstanceId);
     }
     public bool canSeeTarget(WorldObject from,IPositionable to)=>canSeeTarget(from.X,from.Y,from.Z,to.getX(),to.getY(),to.getZ(),from.InstanceId);
-    public bool canSeeTarget(int x,int y,int z,int tx,int ty,int tz,int instance)=>!DoorData.getInstance().Between(x,y,z,tx,ty,tz,instance,true)&&Sees(x,y,z,tx,ty,tz);
+    public bool canSeeTarget(int x,int y,int z,int tx,int ty,int tz,int instance)=>!DoorData.getInstance().Between(x,y,z,tx,ty,tz,instance,true)&&!FenceData.getInstance().Between(x,y,z,tx,ty,tz,instance)&&Sees(x,y,z,tx,ty,tz);
     /// <summary>Whether the ground leaves the view free. The line first rises over the higher of the two, then runs down to the other.</summary>
     internal bool Sees(int x,int y,int z,int tx,int ty,int tz)
     {
@@ -404,7 +404,7 @@ internal sealed class GeoEngine
     public Location getValidLocation(int x,int y,int z,int tx,int ty,int tz,int instance)
     {
         int from=Stand(x,y,z),to=Stand(tx,ty,tz);
-        if(DoorData.getInstance().Between(x,y,from,tx,ty,to,instance,false))return new(x,y,getHeight(x,y,from));
+        if(DoorData.getInstance().Between(x,y,from,tx,ty,to,instance,false)||FenceData.getInstance().Between(x,y,from,tx,ty,to,instance))return new(x,y,getHeight(x,y,from));
         var at=Straight(x,y,from,tx,ty);
         return at.getX()==tx&&at.getY()==ty&&!hasGeo(tx,ty)?new(tx,ty,to):at;
     }
@@ -413,7 +413,7 @@ internal sealed class GeoEngine
     public bool canMoveToTarget(int x,int y,int z,int tx,int ty,int tz,int instance)
     {
         int from=Stand(x,y,z);
-        if(DoorData.getInstance().Between(x,y,from,tx,ty,Stand(tx,ty,tz),instance,false))return false;
+        if(DoorData.getInstance().Between(x,y,from,tx,ty,Stand(tx,ty,tz),instance,false)||FenceData.getInstance().Between(x,y,from,tx,ty,Stand(tx,ty,tz),instance))return false;
         var at=Straight(x,y,from,tx,ty);
         return at.getX()==tx&&at.getY()==ty&&(!hasGeo(tx,ty)||Math.Abs(at.getZ()-tz)<=48);
     }
@@ -469,6 +469,7 @@ internal sealed class CellPaths(GeoEngine geo)
             if(!buffers.TryGetValue(sizes[i],out var buffer))buffers[sizes[i]]=buffer=new(geo,sizes[i]);
             int size=sizes[i],bx=gx+(ex-gx-size)/2,by=gy+(ey-gy-size)/2;
             var doors=DoorData.getInstance().Shut(GeoEngine.WorldX(bx),GeoEngine.WorldY(by),GeoEngine.WorldX(bx+size),GeoEngine.WorldY(by+size),instance);
+            doors.AddRange(FenceData.getInstance().Shut(GeoEngine.WorldX(bx),GeoEngine.WorldY(by),GeoEngine.WorldX(bx+size),GeoEngine.WorldY(by+size),instance));
             // Only the largest search may end at the nearest point it could reach.
             path=buffer.Find(gx,gy,gz,ex,ey,ez,i==sizes.Length-1,doors);
         }

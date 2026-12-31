@@ -36,6 +36,9 @@ internal sealed class ItemStack
     public int Id {get;set;}
     public long Count {get;set;}=1;
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Enchant {get;set;}
+    /// <summary>What the client shows of lottery and race tickets (Java customType1 and customType2).</summary>
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Kind1 {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Kind2 {get;set;}
     /// <summary>Paperdoll position, -1 in the bag.</summary>
     public int Slot {get;set;}=-1;
     /// <summary>The cell of the bag window the player put it in. Worn and newly received items have none, as in Java.</summary>

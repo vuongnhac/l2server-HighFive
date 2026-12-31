@@ -34,6 +34,8 @@ internal class Npc:Creature
     internal (int Id,long Count)? Crop;
     internal double Overhit;
     internal bool Summoned,Removed;
+    /// <summary>Harmful skills cannot be aimed at it (EventMonster).</summary>
+    internal bool SkillProof;
     /// <summary>What players' quests noted on this unit, the same for everyone who meets it.</summary>
     internal readonly Dictionary<string,object> QuestVars=[];
     internal readonly HashSet<HighFiveQuests.Player> QuestHelpers=[];
@@ -73,6 +75,8 @@ internal class Npc:Creature
     protected virtual string ShownName=>"";
     /// <summary>Whether a player notices this unit at all.</summary>
     internal virtual bool ShownTo(Player p)=>true;
+    /// <summary>Whether it decides for itself what to do.</summary>
+    internal virtual bool Thinks=>true;
     public Creature? getMostDamager()=>Hate.Values.MaxBy(i=>i.Damage)?.getAttacker().asPlayer();
     public string getTitle()=>title??T.Title;
     public void setTitle(string value){title=value;if(Present)broadcastInfo();}
@@ -117,7 +121,10 @@ internal class Npc:Creature
     // The level is the creature's own: a pet outgrows its species.
     double Accuracy=>Math.Sqrt(T.Dex)*6+getLevel()+(getLevel()>77?getLevel()-76:0)+Math.Max(0,getLevel()-69);
     double Evasion=>Math.Sqrt(T.Dex)*6+getLevel()+(getLevel()>69?getLevel()-67:0);
-    public override double BaseStat(string stat)=>stat switch
+    /// <summary>One of the stronger monsters the settings allow.</summary>
+    internal bool Champion;
+    public override double BaseStat(string stat)=>Champion?Plain(stat)*Champions.Stat(stat):Plain(stat);
+    double Plain(string stat)=>stat switch
     {
         "maxHp"=>T.Hp,"maxMp"=>T.MaxMp,"pAtk"=>T.Power,"mAtk"=>T.MagicPower,"pDef"=>T.Defense,"mDef"=>T.MagicDefense,
         "pAtkSpd"=>T.Speed,"mAtkSpd"=>T.CastSpeed,"runSpd"=>T.Run,"walkSpd"=>T.Walk,"regHp"=>T.HpRegen,"regMp"=>T.MpRegen,
@@ -140,9 +147,14 @@ internal class Npc:Creature
     /// <summary>Things that are fought over rather than fighting: who may strike, and what follows.</summary>
     internal Func<Player,bool>? Prey;
     internal Action? Fallen,Wounded;
+    /// <summary>Characters this defender never turns on, and the clan whose crest it wears.</summary>
+    internal HashSet<int>? Allied;
+    internal int CrestClan;
+    /// <summary>The team whose glow it wears.</summary>
+    internal Team Side;
     internal int Toughness=1;
-    public virtual bool isAutoAttackable(Creature? by)=>Prey!=null?by?.asPlayer() is {} foe&&Prey(foe):T.Kind=="Block"?by is not Player p||p.getBlockCheckerArena()>-1:T.Kind=="FriendlyNpc"?autoAttackable&&by?.isPlayable()!=true&&by is not Npc{T.Kind:"FriendlyNpc"}:IsEnemy&&autoAttackable;
-    public bool isAggressive()=>T.Aggro>0&&isAttackable();
+    public virtual bool isAutoAttackable(Creature? by)=>Prey!=null?by?.asPlayer() is {} foe&&Prey(foe):T.Kind=="Defender"?by?.isPlayable()==true&&by.asPlayer() is {} raider&&raider.IsBesieger(this):T.Kind=="Block"?by is not Player p||p.getBlockCheckerArena()>-1:T.Kind=="FriendlyNpc"?autoAttackable&&by?.isPlayable()!=true&&by is not Npc{T.Kind:"FriendlyNpc"}:IsEnemy&&autoAttackable;
+    public bool isAggressive()=>(T.Aggro>0||T.Kind=="FestivalMonster")&&isAttackable();
     public int getAggroRange()=>T.AggroRange;
     public string getAiType()=>T.AiType;
     public bool isBusy()=>busy;
@@ -199,7 +211,7 @@ internal class Npc:Creature
     {
         // Allies of the players never turn on them or on each other.
         if(T.Kind=="FriendlyNpc"&&(who?.isPlayable()==true||who is Npc{T.Kind:"FriendlyNpc"}))return;
-        if(who==null||who==this)return;
+        if(who==null||who==this||Allied?.Contains(who.asPlayer()?.ObjectId??0)==true)return;
         if(!Hate.TryGetValue(who,out var info))Hate[who]=info=new(who);
         info.Damage+=damage;info.Hate+=threat;
         if(threat==0)
@@ -252,7 +264,9 @@ internal class Npc:Creature
         if(isDead()||Removed)return;
         if(isInvul()||Prey!=null&&attacker?.asPlayer() is {} by&&!Prey(by))return;
         Wounded?.Invoke();
-        base.ReduceHp(amount/Toughness,attacker,skill,overTime);
+        // Defenders come to the aid of each other.
+        if(T.Kind=="Defender"&&attacker is not (null or Npc{T.Kind:"Defender"}))foreach(var mate in World.getVisibleObjectsInRange<Npc>(this,500))if(mate.T.Kind=="Defender"&&!mate.isDead())mate.addDamageHate(attacker,0,10);
+        base.ReduceHp(amount/Toughness/(Champion&&ChampionMonstersConfig.CHAMPION_HP!=0?ChampionMonstersConfig.CHAMPION_HP:1),attacker,skill,overTime);
         if(!isDead()&&!Removed&&getAI() is NpcAI mind)mind.Attacked(attacker,(int)amount);
     }
     public override bool doDie(Creature? killer)
@@ -265,6 +279,7 @@ internal class Npc:Creature
         cancelDespawn();
         if(isRaid()&&!isRaidMinion()&&killer?.asPlayer() is {} slayer)RaidFame.Won(slayer,this);
         if(Unlocked)Rewards.Roll(this,player);else if(isAttackable()&&killer!=null&&!noReward)Rewards.Distribute(this,killer);
+        if(player!=null&&Prey!=null&&!isAttackable())GameWorld.Current.Events.Killed(this,player,killer!.isSummon());
         if(player!=null&&isAttackable())
         {
             bool summon=killer!.isSummon();
@@ -319,6 +334,8 @@ internal class Npc:Creature
     internal void Appear()
     {
         Removed=decayed=false;setDead(false);
+        bool before=Champion;Champion=Champions.Chosen(this);
+        if(before!=Champion&&ChampionMonstersConfig.SHOW_CHAMPION_AURA)Side=Champion?Team.RED:Team.NONE;
         base.setCurrentHp(getMaxHp());setCurrentMp(getMaxMp());
         GameWorld.Current.Add(this);
         if(getAI() is NpcAI mind)mind.GlobalAggro=-10;SpawnTime=GameWorld.Now;
@@ -376,10 +393,16 @@ internal class Npc:Creature
     }
     public void showChatWindow(Player p)=>showChatWindow(p,0);
     public void showChatWindow(Player p,int value){if(value!=0||!Stewards.Greet(p,this))ShowPage(p,value);}
-    void ShowPage(Player p,int value)=>showChatWindow(p,NpcDialogs.Outcast(p,this)??(value==0?OlympiadManager.Greeting(p,this,NpcDialogs.PathFor(this,0)):NpcDialogs.PathFor(this,value)));
+    void ShowPage(Player p,int value)
+    {
+        if(value==0&&Priests.Greet(p,this)){p.sendPacket(ActionFailed.STATIC_PACKET);return;}
+        showChatWindow(p,NpcDialogs.Outcast(p,this)??(value==0?OlympiadManager.Greeting(p,this,NpcDialogs.PathFor(this,0)):NpcDialogs.PathFor(this,value)));
+    }
+    /// <summary>Blood offerings a monster of the Festival of Darkness is worth.</summary>
+    internal int Offering=1;
     public void showChatWindow(Player p,string file)
     {
-        var html=new NpcHtmlMessage(ObjectId);html.setFile(p,file);html.replace("%objectId%",ObjectId);p.sendPacket(html);p.sendPacket(ActionFailed.STATIC_PACKET);
+        var html=new NpcHtmlMessage(ObjectId);html.setFile(p,file);html.replace("%objectId%",ObjectId);if(T.Kind=="FestivalGuide")html.replace("%festivalMins%",Festival.Own.Outlook);p.sendPacket(html);p.sendPacket(ActionFailed.STATIC_PACKET);
     }
     public void showNoTeachHtml(Player p)=>NpcDialogs.ShowNoTeach(this,p);
     public DroppedItem? dropItem(Creature to,int item,long amount)=>Rewards.Drop(this,to.asPlayer(),item,amount);
@@ -396,11 +419,12 @@ internal class Npc:Creature
     /// <summary>How many times faster than its template it moves and strikes; the client speeds its animations up by them.</summary>
     internal double MoveHaste=>T.Run>0?getRunSpeed()/T.Run:1;
     internal double AttackHaste=>T.AttackHaste(getPAtkSpd());
+    int[] Crest=>CrestClan>0&&GameWorld.Current.Clans.Get(CrestClan) is {} c?[c.Id,c.CrestId,c.AllyId,c.AllyCrestId]:new int[4];
     internal override IEnumerable<byte[]> Appearance(Player viewer)
     {
         yield return Packet(12,ObjectId,T.Display+1000000,isAutoAttackable(viewer)?1:0,X,Y,Z,Heading,0,T.CastSpeed,getPAtkSpd(),T.Run,T.Walk,
-            new int[6],MoveHaste,AttackHaste,getCollisionRadius(),getCollisionHeight(),rightHand,0,leftHand,true,Running,isInCombat(),isDead(),(byte)(Summoned?2:0),-1,ShownName,-1,title??T.Title,new int[3],
-            isInvisible()?Effects.VisualMask|AbnormalVisualEffect.STEALTH:Effects.VisualMask,new int[4],(byte)(T.Flying?2:0),(byte)0,getCollisionRadius(),getCollisionHeight(),0,T.Flying?1:0,0,color,T.Targetable,T.ShowName,0,displayEffect);
+            new int[6],MoveHaste,AttackHaste,getCollisionRadius(),getCollisionHeight(),rightHand,0,leftHand,true,Running,isInCombat(),isDead(),(byte)(Summoned?2:0),-1,ShownName,-1,Champion?ChampionMonstersConfig.CHAMP_TITLE:title??T.Title,new int[3],
+            isInvisible()?Effects.VisualMask|AbnormalVisualEffect.STEALTH:Effects.VisualMask,Crest,(byte)(T.Flying?2:0),(byte)Side,getCollisionRadius(),getCollisionHeight(),0,T.Flying?1:0,0,color,T.Targetable,T.ShowName,0,displayEffect);
         if(Destination is {} go)yield return Packets.MoveToLocation(ObjectId,go.getX(),go.getY(),go.getZ(),X,Y,Z);
     }
 }

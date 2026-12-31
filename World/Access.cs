@@ -12,10 +12,12 @@ internal sealed record AccessRight(int Level,bool Confirm);
 internal static class Access
 {
     internal const int MASTER=100;
-    static readonly Dictionary<int,AccessLevel> levels=XElement.Load(DataFile.At("world","config","AccessLevels.xml")).Elements("access").Select(e=>new AccessLevel((int)e.Attribute("level")!,(string)e.Attribute("name")!,
-        Color(e,"nameColor"),Color(e,"titleColor"),(bool)e.Attribute("isGM")!,(bool)e.Attribute("allowAltg")!,(int?)e.Attribute("childAccess")??0)).ToDictionary(l=>l.Id);
-    static readonly Dictionary<string,AccessRight> rights=XElement.Load(DataFile.At("world","config","AdminCommands.xml")).Elements("admin")
-        .GroupBy(e=>(string)e.Attribute("command")!).ToDictionary(g=>g.Key,g=>new AccessRight((int)g.Last().Attribute("accessLevel")!,(bool?)g.Last().Attribute("confirmDlg")==true));
+    static readonly Table<Dictionary<int,AccessLevel>> levelTable=new(()=>XElement.Load(DataFile.At("world","config","AccessLevels.xml")).Elements("access").Select(e=>new AccessLevel((int)e.Attribute("level")!,(string)e.Attribute("name")!,
+        Color(e,"nameColor"),Color(e,"titleColor"),(bool)e.Attribute("isGM")!,(bool)e.Attribute("allowAltg")!,(int?)e.Attribute("childAccess")??0)).ToDictionary(l=>l.Id));
+    static Dictionary<int,AccessLevel> levels=>levelTable.Value;
+    static readonly Table<Dictionary<string,AccessRight>> rightTable=new(()=>XElement.Load(DataFile.At("world","config","AdminCommands.xml")).Elements("admin")
+        .GroupBy(e=>(string)e.Attribute("command")!).ToDictionary(g=>g.Key,g=>new AccessRight((int)g.Last().Attribute("accessLevel")!,(bool?)g.Last().Attribute("confirmDlg")==true)));
+    static Dictionary<string,AccessRight> rights=>rightTable.Value;
     static int Color(XElement e,string name)=>int.Parse((string)e.Attribute(name)!,NumberStyles.HexNumber,CultureInfo.InvariantCulture);
     internal static AccessLevel Of(int level)=>levels.GetValueOrDefault(level)??levels[level<0?-1:0];
     internal static AccessLevel? Known(int level)=>levels.GetValueOrDefault(level);
@@ -105,6 +107,21 @@ internal static class Penalties
     internal static bool Jailed(Player p)=>Has(p,PenaltyType.JAIL);
     /// <summary>Whether an account may bring this character into the world.</summary>
     internal static bool Barred(string account,int id)=>All.Count>0&&(Find(account,PenaltyAffect.ACCOUNT,PenaltyType.BAN)!=null||Find(id.ToString(),PenaltyAffect.CHARACTER,PenaltyType.BAN)!=null);
+    /// <summary>Five seconds after somebody was caught cheating, what the settings say happens (IllegalPlayerActionTask).</summary>
+    internal static void Illegal(Player p,string what)
+    {
+        string how=Settings.Text("General.ini","DefaultPunish","KICK").ToUpperInvariant();
+        string[] said=how switch{"KICK"=>["You will be kicked for illegal action, GM informed."],"KICKBAN"=>["You are banned for illegal action, GM informed."],"JAIL"=>["Illegal action performed!","You will be teleported to GM Consultation Service area and jailed."],_=>[]};
+        foreach(string s in said)p.sendMessage(s);
+        ThreadPool.schedule(()=>
+        {
+            Java.LOGGER.info($"AUDIT, {what}, [{p.ObjectId}], {how}");if(p.isGM())return;
+            if(how=="BROADCAST"){foreach(var g in GameWorld.Current.Everyone.Where(g=>g.isGM()))g.sendMessage(what);return;}
+            if(how is not ("KICK" or "KICKBAN" or "JAIL"))return;
+            if(how!="KICK")Start(new(){Key=p.ObjectId.ToString(),Affect=PenaltyAffect.CHARACTER,Type=how=="JAIL"?PenaltyType.JAIL:PenaltyType.BAN,Expires=GeneralConfig.DEFAULT_PUNISH_PARAM<=0?0:GameWorld.Millis+GeneralConfig.DEFAULT_PUNISH_PARAM*1000,Reason=what});
+            else if(p.Present)Access.Kick(p);
+        },5000);
+    }
     static IEnumerable<Player> Struck(PenaltyRecord r)=>GameWorld.Current.Everyone.Where(p=>r.Affect==PenaltyAffect.CHARACTER?p.ObjectId.ToString()==r.Key:r.Affect==PenaltyAffect.ACCOUNT&&r.Key.Equals(Account(p.ObjectId),StringComparison.OrdinalIgnoreCase)).ToArray();
     internal static void Start(PenaltyRecord r)
     {

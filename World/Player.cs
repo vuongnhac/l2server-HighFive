@@ -21,6 +21,10 @@ internal interface IWorldSession
     /// <summary>Whether the character is on its way somewhere.</summary>
     bool Moving {get;}
     int MaxHp {get;}
+    /// <summary>Whether the character keeps striking its target.</summary>
+    bool Fighting=>false;
+    /// <summary>The points on the way the character is walking, empty when it stands.</summary>
+    HighFiveQuests.Location[] Route=>[];
     /// <summary>The farthest single step the client may take.</summary>
     int Reach {get;}
     int MaxMp {get;}
@@ -35,10 +39,12 @@ internal interface IWorldSession
     void Halt();
     /// <summary>Opens a dialog and allows the links in it.</summary>
     void Dialog(NpcHtmlMessage page);
-    /// <summary>What other players see of this character.</summary>
-    byte[]? Portrait();
+    /// <summary>What others see of the character, or of a likeness of it that stands elsewhere.</summary>
+    byte[]? Portrait(Npc? image=null);
     /// <summary>The saved character behind the session.</summary>
     Hero Self {get;}
+    /// <summary>A packet about this character as it leaves for the others.</summary>
+    byte[] Abroad(byte[] packet)=>packet;
     void Defeated(Creature? by);
     /// <summary>A stat, item, quest or class change that the client must be told about.</summary>
     void Changed();
@@ -94,6 +100,9 @@ internal sealed partial class Player:Creature
     internal long EsteemEnds;
     /// <summary>What is left of the hourglass while a skill holds it, -1 while it runs.</summary>
     internal long EsteemHeld=-1;
+    /// <summary>The half minute of the hunt that is running, and until when Nevit's blessing lasts.</summary>
+    internal ScheduledFuture? Hunt;
+    internal long BlessedUntil;
     /// <summary>The film the client is showing.</summary>
     internal int Film {get=>Q.Film;set=>Q.Film=value;}
     /// <summary>The place a skill is thrown at.</summary>
@@ -142,12 +151,20 @@ internal sealed partial class Player:Creature
     /// <summary>The NPC last spoken to.</summary>
     internal Npc? Folk;
     internal bool Sitting {get;private set;}
+    /// <summary>The throne this character sits on, 0 for the ground.</summary>
+    internal int Throne {get;private set;}
     internal bool Walking {get;private set;}
     /// <param name="bySkill">The skill that makes one sit is still being cast at that moment.</param>
     internal void SitDown(bool bySkill=false)
     {
         if(Sitting||isDead()||!bySkill&&isCastingNow())return;
-        Sitting=true;Session.Halt();Target=null;Pose(0);
+        Sitting=true;Throne=0;Session.Halt();Target=null;Pose(0);
+    }
+    internal void SitOn(StaticObject throne)
+    {
+        var chair=new RawPacket(Packet((int)ServerPackets.CHAIR_SIT,ObjectId,throne.getId()));
+        sendPacket(chair);SitDown();if(!Sitting)return;
+        Throne=throne.getId();broadcastPacket(chair);
     }
     internal void StandUp(){if(!Sitting)return;Sitting=false;Pose(1);Effects.OnStood();}
     void Pose(int type)=>broadcastPacket(new RawPacket(Packet((int)ServerPackets.CHANGE_WAIT_TYPE,ObjectId,type,X,Y,Z)));
@@ -162,6 +179,9 @@ internal sealed partial class Player:Creature
     int blockCheckerArena=-1;
     public Team getTeam()=>team;
     public void setTeam(Team v){if(team==v)return;team=v;Changed();}
+    /// <summary>1 in a closed room of the Underground Coliseum, 2 once its doors are open, 0 elsewhere.</summary>
+    internal int PitState,PitKills,PitDeaths;
+    internal Location? PitReturn;
     public void setRegisteredOnEvent(bool v)=>registeredOnEvent=v;
     public void setOnEvent(bool v)=>onEvent=v;
     public bool isRegisteredOnEvent()=>registeredOnEvent||onEvent;
@@ -199,6 +219,7 @@ internal sealed partial class Player:Creature
                     if(f.getSiege().checkIsDefender(clan))return (2,f.getResidenceId());
                 }
         }
+        if(HallWar.FoughtBy(this) is >0 and var hall)return (1,hall);
         var war=TerritoryWarManager.getInstance();
         return war.isTWInProgress()&&war.SideOf(this) is >0 and var side?(1,side):(0,0);
     }
@@ -260,8 +281,6 @@ internal sealed partial class Player:Creature
     public override string getName()=>Q.Name;
     public override int getId()=>0;
     public override int getLevel()=>Q.getLevel();
-    public override double getCollisionRadius()=>8;
-    public override double getCollisionHeight()=>23;
     public override double BaseStat(string stat)=>stat switch{"maxHp"=>Session.MaxHp,"maxMp"=>Session.MaxMp,_=>Session.BaseStat(stat)};
     public override bool isPlayer()=>true;
     public override bool isPlayable()=>true;
@@ -274,6 +293,9 @@ internal sealed partial class Player:Creature
     internal override string Gait=>Sitting?"SITTING":!Session.Moving?"STANDING":Walking?"WALKING":"RUNNING";
     public override bool isInCombat()=>Q.Fighting||GameWorld.Now<FightUntil;
     internal long FightUntil;
+    /// <summary>The line in the water, null while not fishing.</summary>
+    internal Angling? Angler;
+    public bool isFishing()=>Angler!=null;
     public override void setInstanceId(int id)
     {
         if(InstanceId==id)return;
@@ -351,6 +373,7 @@ internal sealed partial class Player:Creature
             var sm=count>1?new SystemMessage(SystemMessageId.YOU_HAVE_EARNED_S2_S1_S).addItemName(id).addLong(count):new SystemMessage(SystemMessageId.YOU_HAVE_EARNED_S1).addItemName(id);
             sendPacket(sm);
         }
+        if(Curses.Is(id))Curses.Taken(this,got);
         return new(got);
     }
     public bool destroyItemByItemId(ItemProcessType process,int id,long count,WorldObject? source,bool message)
@@ -412,10 +435,6 @@ internal sealed partial class Player:Creature
     }
     internal void Unask(M message)=>questions.Remove((int)message);
     internal bool Asked(M message)=>questions.ContainsKey((int)message);
-    public bool isTransformed()=>Q.isTransformed();
-    public int getTransformationId()=>Q.getTransformationId();
-    public Transform? getTransformation()=>isTransformed()?new(getTransformationId()):null;
-    public void untransform(){P.Form=0;P.FormExpiry=0;Changed();}
     public bool isCursedWeaponEquipped()=>Q.isCursedWeaponEquipped();
     public bool isInOlympiadMode()=>InOlympiad;
     public override bool isGM()=>Q.isGM();
@@ -423,6 +442,19 @@ internal sealed partial class Player:Creature
     internal bool Listed,Hiding,NoTrade;
     /// <summary>The connection ends as soon as this character's packets are out.</summary>
     internal bool Kicked;
+    /// <summary>The player leaves; the character may stay as a store or a hunter.</summary>
+    internal bool Quits;
+    /// <summary>No client belongs to this character any more, and whether it hunts on alone.</summary>
+    internal bool Detached,Hunts;
+    /// <summary>Since when its store is open without it, in unix milliseconds.</summary>
+    internal long StoreSince;
+    /// <summary>The colour others see its name in for now, whatever its own is.</summary>
+    internal int? Shade;
+    internal readonly Hunting Hunting=new();
+    internal readonly Betrothal Betrothal=new();
+    /// <summary>The next points of the PC cafe, and the next look at the potions.</summary>
+    internal ScheduledFuture? CafeClock,Sips;
+    internal long PasswordAgain;
     /// <summary>Who reads along with the chat of this character.</summary>
     internal readonly HashSet<Player> Snoopers=[];
     /// <summary>The member of the staff whose help may still be rated.</summary>
@@ -431,6 +463,8 @@ internal sealed partial class Player:Creature
     internal long EscapedAt;
     /// <summary>The next click on the ground takes a member of the staff there: 1 once, 2 until told otherwise.</summary>
     internal int Leaps;
+    /// <summary>What the staff has had drawn for this character's client.</summary>
+    internal readonly Easel Easel=new();
     /// <summary>The stadium this character is called to or fights in, -1 for none.</summary>
     internal int OlympiadGame=-1;
     /// <summary>Inside the stadium, and from the signal on fighting.</summary>
@@ -471,7 +505,9 @@ internal sealed partial class Player:Creature
     internal bool IsBesieger(Npc guard)
     {
         var siege=guard.getCastle().getResidenceId()>0?guard.getCastle().getSiege():null;
-        return siege?.isInProgress()==true&&(getClan()==null||!siege.checkIsDefender(getClan()));
+        if(siege?.isInProgress()==true)return getClan()==null||!siege.checkIsDefender(getClan());
+        if(FortManager.getInstance().Near(guard.X,guard.Y,guard.Z)?.getSiege() is {} fort&&fort.isInProgress())return getClan()==null||!fort.checkIsDefender(getClan());
+        return HallWar.Near(guard)?.Battling==true;
     }
     public override void sendPacket(ServerPacket packet)
     {
@@ -510,6 +546,8 @@ internal sealed partial class Player:Creature
         return fresh;
     }
     internal TrapNpc? Trap;
+    internal DecoyNpc? Decoy;
+    public DecoyNpc? getDecoy()=>Decoy;
     public TrapNpc? getTrap()=>Trap;
     CubicList? cubics;
     public CubicList getCubicList()=>cubics??=new(this);
@@ -555,7 +593,7 @@ internal sealed partial class Player:Creature
     public override void reduceCurrentHp(double amount,Creature? attacker,Skill? skill)=>ReduceHp(amount,attacker,skill,false);
     internal override void ReduceHp(double amount,Creature? attacker,Skill? skill,bool overTime)
     {
-        if(isDead()||isInvul()||amount<=0||DuelId!=0&&!Duels.Struck(this,attacker)||!OlympiadRules.Struck(this,attacker,amount,overTime))return;
+        if(isDead()||isInvul()||amount<=0||OfflineTrade.Untouched(this)||DuelId!=0&&!Duels.Struck(this,attacker)||!OlympiadRules.Struck(this,attacker,amount,overTime))return;
         FightUntil=GameWorld.Now+15000;
         if(!overTime)Effects.OnDamaged(attacker,amount);
         amount=Spread(amount,attacker,overTime);
@@ -579,13 +617,21 @@ internal sealed partial class Player:Creature
     /// <summary>Death by any cause, including units only this session knows.</summary>
     internal void Fall(Creature? killer)
     {
-        Barter.Cancel(this);Stores.Close(this);Sitting=false;Desk.EndEnchant();
+        Barter.Cancel(this);Stores.Close(this);Sitting=false;Desk.EndEnchant();Angler?.End(false);
         DiedAt=GameWorld.Now;Feigning=false;Effects.OnDeath();Target=null;setCurrentCp(0);
         Session.Defeated(killer);
         GameWorld.Current.Creatures.Raise(EventType.ON_CREATURE_DEATH,this,new OnCreatureDeath(killer,this));
         killer?.asPlayer()?.onKillUpdatePvPKarma(this);
-        PayForDeath(killer);Agathion=0;
+        PayForDeath(killer);Mourn();Arenas.Fell(this,killer);Agathion=0;Rift.Journey(this)?.Died(this);AutoPlay.Died(this);
         getWorldInstance()?.onDeath(this);
+    }
+    /// <summary>Whoever falls in the battle he fights in is weakened, more each time.</summary>
+    void Mourn()
+    {
+        const int SYNDROME=5660,WORST=5;
+        if(!isInsideZone(ZoneId.SIEGE)||!ZoneManager.getInstance().Around(this).OfType<ResidenceZone>().Any(z=>z.Kind==ZoneId.SIEGE&&z.isActive()&&isRegisteredOnThisSiegeField(z.Residence)))return;
+        int level=Math.Min(WORST,1+(Effects.getBuffInfoBySkillId(SYNDROME)?.getSkill().getLevel()??0));
+        SkillData.getInstance().getSkill(SYNDROME,level)?.applyEffects(this,this);
     }
     /// <summary>Raised by a spell or a scroll, which returns part of the experience the death took.</summary>
     public void doRevive(double power){if(isDead())restoreExp(power);doRevive();}
@@ -593,7 +639,7 @@ internal sealed partial class Player:Creature
     {
         if(!isDead()||!Session.Revive())return;
         if(PlayerConfig.RESPAWN_RESTORE_CP>0&&getCurrentCp()<getMaxCp()*PlayerConfig.RESPAWN_RESTORE_CP)setCurrentCp(getMaxCp()*PlayerConfig.RESPAWN_RESTORE_CP);
-        getWorldInstance()?.doRevive(this);
+        Rift.Journey(this)?.Rose(this);getWorldInstance()?.doRevive(this);
     }
     public override void teleToLocation(int x,int y,int z,int heading,int offset)
     {
@@ -626,6 +672,7 @@ internal sealed partial class Player:Creature
         if(Session.Portrait() is not {} look)yield break;
         yield return look;
         if(Stall is {Type:HighFiveWorld.Stall.SELL or HighFiveWorld.Stall.BUY or HighFiveWorld.Stall.CRAFT or HighFiveWorld.Stall.PACKAGE})yield return Stores.Title(this);
+        if(Sitting&&Throne>0)yield return Packet((int)ServerPackets.CHAIR_SIT,ObjectId,Throne);
         yield return new RelationChanged(this,getRelation(viewer),isAutoAttackable(viewer)).Encode();
     }
 }
@@ -651,7 +698,6 @@ internal sealed class SceneServitor(HighFiveQuests.Npc source,Player owner):Npc(
     public override bool deleteMe(){source.deleteMe();return true;}
 }
 internal enum MountType {NONE,STRIDER,WYVERN,WOLF}
-internal sealed record Transform(int Id){public int getId()=>Id;}
 internal sealed class PlayerTemplate(Player p)
 {
     public double getCollisionRadius()=>p.getCollisionRadius();

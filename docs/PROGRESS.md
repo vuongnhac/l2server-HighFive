@@ -10,7 +10,7 @@
 | AI | 299 | 0 | 299 |
 | Tổng | 846 | 0 | 846 |
 
-Con số này chỉ đếm hai thư mục `ai` và `quests`. Thư mục `instances` đã có đủ 31 phụ bản. `conquerablehalls`, `events` và gần hết `custom` chưa chuyển. Bảng trên đếm tệp qua build. Nó không có nghĩa là toàn bộ máy chủ đã ngang Java. Riêng 71 tệp AI của đợt cuối:
+Con số này chỉ đếm hai thư mục `ai` và `quests`. Thư mục `instances` đã có đủ 31 phụ bản. `conquerablehalls` và `events` cũng đã đủ. `custom` mới chuyển một phần. Bảng trên đếm tệp qua build. Nó không có nghĩa là toàn bộ máy chủ đã ngang Java. Riêng 71 tệp AI của đợt cuối:
 
 - **COMPILED:** 71/71.
 - **IMPLEMENTED:** 71/71, không có hàm rỗng thay cho logic Java. Phần phụ thuộc vào hệ thống chưa có được ghi ở cột RemainingIssues.
@@ -42,6 +42,7 @@ python -m pip install pycryptodome
 python Tests/Tcp/integration.py
 python Tests/Tcp/gameplay.py
 python Tests/Tcp/party_test.py
+python Tests/Tcp/stay_test.py
 ```
 
 [tests-current.txt](tests-current.txt) là log đợt phát triển cuối. Client TCP mô phỏng đã đi qua EnterWorld, di chuyển, chiến đấu, làm quest và kiểm tra tổ đội. Chưa xác nhận bằng client đồ họa High Five trên Windows. Xem README.md để biết cách chạy server. Các gói Windows cũ được nhắc trong README đã bị loại khỏi bản bàn giao.

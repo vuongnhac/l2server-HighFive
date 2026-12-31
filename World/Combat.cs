@@ -306,7 +306,7 @@ internal static class Combat
             if(mark==MISSED){to.Effects.OnAvoided(from);if(to is Npc missed)missed.addDamageHate(from,0,1);return;}
             from.Effects.OnDamageDealt(to,damage,critical);
             summon?.Report(to,damage,critical);
-            Break(to,damage);
+            Break(to,damage);Curses.Pierce(from,to);
             to.reduceCurrentHp(damage,from,null);
             Aftermath(from,to,damage);
             if(player!=null)Shots.Struck(player,to,critical);

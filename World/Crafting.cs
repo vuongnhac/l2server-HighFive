@@ -10,7 +10,7 @@ internal static class Crafting
     internal const int DWARVEN=172,COMMON=1320;
     const int REACH=150;
     internal sealed record Recipe(int Id,int ScrollId,int Level,bool Dwarven,int Chance,(int Id,long Count)[] Needs,(int Id,long Count) Makes,(int Id,long Count,int Chance)? Rare,int Hp,int Mp);
-    static readonly Lazy<Dictionary<int,Recipe>> all=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","Recipes.xml")).Elements("item").Select(e=>
+    static readonly Table<Dictionary<int,Recipe>> all=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","Recipes.xml")).Elements("item").Select(e=>
     {
         int Use(string stat)=>e.Elements("statUse").Where(s=>(string)s.Attribute("name")! ==stat).Sum(s=>(int)s.Attribute("value")!);
         (int,long) Pile(XElement x)=>((int)x.Attribute("id")!,(long)x.Attribute("count")!);

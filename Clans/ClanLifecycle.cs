@@ -66,6 +66,6 @@ internal sealed partial class ClanRegistry
         }
         foreach(var other in clans.Values)other.Wars.Remove(c.Id);
         foreach(var m in c.Online.Values){m.Guild=null;m.Dirty=true;m.Post(Packets.JoinPledge(0));}
-        c.Online.Clear();clans.Remove(c.Id);HighFiveWorld.HallAuctions.Forget(c.Id);
+        c.Online.Clear();clans.Remove(c.Id);HighFiveWorld.HallAuctions.Forget(c.Id);HighFiveWorld.HallWar.Forget(c.Id);
     }
 }

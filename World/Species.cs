@@ -22,7 +22,7 @@ internal sealed partial class Species
     static readonly string[] elements=["fire","water","wind","earth","holy","dark"];
     HighFiveQuests.WeaponType attackType;
     public HighFiveQuests.WeaponType getBaseAttackType()=>attackType;
-    static readonly Lazy<Dictionary<int,HashSet<int>>> lessons=new(()=>XElement.Load(HighFiveWorld.DataFile.At("SkillLearn.xml")).Elements("npc")
+    static readonly HighFiveWorld.Table<Dictionary<int,HashSet<int>>> lessons=new(()=>XElement.Load(HighFiveWorld.DataFile.At("SkillLearn.xml")).Elements("npc")
         .ToDictionary(n=>(int)n.Attribute("id")!,n=>n.Elements("classId").Select(c=>int.Parse(c.Value)).ToHashSet()));
     /// <summary>Whether this trainer serves the class. Third professions learn from their second.</summary>
     public bool canTeach(HighFiveQuests.PlayerClass job)

@@ -135,6 +135,10 @@ bosses/Core/Core
 others/GatekeeperSpirit/GatekeeperSpirit
 others/Katenar/Katenar
 '''.split()
+# Clan halls won in battle, below data/scripts/conquerablehalls. Written by hand in World/HallSieges.cs, only their pages are copied.
+# Scripts written by hand in World/ that only need their pages.
+PAGES=['custom/events/Wedding/Wedding']+[f'custom/events/{e}/{e}' for e in ('Elpies','Rabbits','Race')]+[f'events/{e}/{e}' for e in 'CharacterBirthday FreyaCelebration GiftOfVitality HeavyMedal L2Day LoveYourGatekeeper LuckyPig MasterOfEnchanting SavingSanta TheValentineEvent WatermelonNinja'.split()]
+HALLS='BanditStronghold DevastatedCastle FortressOfResistance FortressOfTheDead RainbowSpringsChateau WildBeastReserve'.split()
 def mirror(source,target,pattern='*'):
     """Copies changed files only and drops ones the source no longer has."""
     keep=set()
@@ -185,9 +189,18 @@ def residences(data):
         for name,i in castles.items():
             if key.strip().lower().startswith(name) and 'Tower' in key:rows.append([i,'Flame' if 'Flame' in key else 'Control',*value.strip().split(',')])
     save('siege_towers.tsv',rows)
+    # castle, posting ticket, guard, how many of the kind
+    import re
+    java=(data.parent.parent.parent/'java/org/l2jmobius/gameserver/managers/MercTicketManager.java').read_text(encoding='utf-8')
+    column=lambda n:[int(x) for x in re.findall(r'\d+',re.sub(r'//.*','',re.search(n+r' =\s*\{(.*?)\};',java,re.S)[1]))]
+    most,tickets,guards=(column(n) for n in ('MAX_MERC_PER_TYPE','ITEM_IDS','NPC_IDS'));assert len(most)==len(tickets)==len(guards)==468
+    save('mercenaries.tsv',[[i//52+1,t,guards[i],most[i]] for i,t in enumerate(tickets)])
     shutil.copyfile(data.parent/'config/SiegeSchedule.xml',Path('Data/SiegeSchedule.xml'))
     save('territory.tsv',[[r[0],*r[2:7]] for r in table(sql/'territory_spawnlist.sql') if r[0].isdigit() and r[7]=='0'])
     save('halls.tsv',[[*r[:2],*((r[7],r[5],r[3],r[4]) if f=='clanhall' else ('',r[4],'0',r[3]))] for f in('clanhall','siegable_clanhall') for r in table(sql/f'{f}.sql') if r[0].isdigit()])
+    # hall, seconds of battle, days;months;years;hour;minute until the next one
+    save('hall_sieges.tsv',[[r[0],int(r[6])//1000,r[7]] for r in table(sql/'siegable_clanhall.sql') if r[0].isdigit()])
+    save('hall_guards.tsv',[r[:7] for r in table(sql/'clanhall_siege_guards.sql') if r[0].isdigit()])
     save('grandbosses.tsv',[r[:8] if len(r)<9 else r[:5]+r[6:8] for r in table(sql/'grandboss_data.sql') if r[0].isdigit()])
 def settings(data):
     """The .ini files of the Java server and the table that says which field of which class each key fills."""
@@ -205,6 +218,8 @@ def settings(data):
             elif kind!='Boolean':default=str(eval(number(default),{}))
             rows.append([file.stem,field,kind,ini[1],key,default,repr(factor)])
     rows.append(['PlayerConfig','MAX_SP','Long','Player.ini','MaxSp','50000000000','1.0'])
+    for name,most in zip('Gludio Dion Giran Oren Aden Innadril Goddard Rune Schuttgart'.split(),(176,176,176,176,352,176,176,352,176)):
+        rows.append(['SiegeConfig',name.upper(),'Int','Siege.ini',name+'MaxMercenaries',str(most),'1.0'])
     mirror(data.parent/'config',out,'*.ini')
     used={r[3] for r in rows}
     for f in out.rglob('*.ini'):
@@ -217,21 +232,21 @@ def generate(data):
                        ('teleporters','teleporters'),('skillTrees','stats/players/skillTrees'),('mapregion','mapregion'),('pets','stats/pets'),('cubics','stats/cubics')):
         mirror(data/where,out/name,'*.xml')
     mirror(data/'html',out/'world/html')
-    for name in ('Seeds.xml','InstanceNames.xml','SkillLearn.xml','PetSkillData.xml','BoatData.xml','EnchantSkillGroups.xml','ItemAuctions.xml','PrimeShop.xml','CursedWeapons.xml','stats/players/classList.xml'):shutil.copyfile(data/name,out/Path(name).name)
+    for name in ('Seeds.xml','InstanceNames.xml','SkillLearn.xml','PetSkillData.xml','BoatData.xml','EnchantSkillGroups.xml','ItemAuctions.xml','PrimeShop.xml','CursedWeapons.xml','FenceData.xml','stats/players/classList.xml'):shutil.copyfile(data/name,out/Path(name).name)
     (out/'world/config').mkdir(parents=True,exist_ok=True)
     settings(data)
     shutil.copyfile(data/'stats/pets/16067_Deinonychus.xml',out/'16067_Deinonychus.xml')
     for name in ('ClassMaster.xml','AccessLevels.xml','AdminCommands.xml'):shutil.copyfile(data.parent/'config'/name,out/'world/config'/name)
     (out/'items.tsv').write_text('\n'.join(items(data))+'\n',encoding='utf-8',newline='\n')
     scripts=out/'world/scripts';kept=set();names=[]
-    for stem in ['ai/'+s for s in SCRIPTS+COMPANIONS+FIELD]+['instances/'+s for s in INSTANCES]:
+    for stem in ['ai/'+s for s in SCRIPTS+COMPANIONS+FIELD]+['instances/'+s for s in INSTANCES]+[f'conquerablehalls/{s}/{s}' for s in HALLS]+PAGES:
         source=data/'scripts'/(stem+'.java')
         if not source.exists():raise SystemExit('Missing Java source '+str(source))
         names.append(f"{Path(stem).name}\t{Path(stem).parent.as_posix()}")
         for f in source.parent.iterdir():
             if f.suffix in('.htm','.html','.xml'):
                 to=scripts/Path(stem).parent/f.name;kept.add(to);to.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(f,to)
-        if stem[3:] not in FIELD:yield source.relative_to(data).as_posix()
+        if stem[3:] not in FIELD and stem not in PAGES:yield source.relative_to(data).as_posix()
     if scripts.exists():
         for old in scripts.rglob('*'):
             if old.is_file() and old not in kept:old.unlink()

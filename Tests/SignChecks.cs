@@ -8,15 +8,8 @@ internal static class SignChecks
         var p=new Player(new Progress{Profession=1},0,83);
         var other=new Player(new Progress{Profession=1},0,84);
         signs.Register(83,p.P);signs.Register(84,other.P);
-        var priest=new SignsPriest();
-        priest.Scene.Signs=signs;
-        var dawn=new Npc(31078);
-        priest.onEvent("enroll 1",dawn,p);
-        Check(signs.getPlayerCabal(83)==0,"Dawn fee");
-        p.P.Grant(57,100000);
-        priest.onEvent("enroll 1",dawn,p);
-        priest.onEvent("enroll 2",dawn,p);
-        Check(p.getAdena()==50000&&signs.getPlayerSeal(83)==1,"once per cycle");
+        // What the priests ask for is checked with the shared world (WorldPortSigns).
+        Check(signs.Enroll(83,2,1)&&!signs.Enroll(83,2,2)&&signs.getPlayerSeal(83)==1,"once per cycle");
         p.P.Grant(6362,10);
         Check(!signs.Deposit(83,6362,10),"recruitment gate");
         signs.OverrideTime=new DateTime(2024,1,1,18,15,0);

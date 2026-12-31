@@ -18,7 +18,7 @@ internal static class ItemUses
         "Maps"=>(p,i)=>Map(p,i.Id),"SevenSignsRecord"=>(p,_)=>SignsWindow.Show(p,1),
         "Calculator"=>(p,i)=>{p.Post(Packet((int)ServerPackets.SHOW_CALC,i.Id));return true;},
         "SpecialXMas"=>(p,i)=>{p.Post(Packet((int)ServerPackets.SHOW_XMAS_SEAL,i.Id));return true;},
-        "PetFood"=>PetFood.Use,"SummonItems"=>PetCalls.Use,
+        "PetFood"=>PetFood.Use,"MercTicket"=>Mercenaries.Post,"SummonItems"=>PetCalls.Use,
         _=>null
     };
     static bool No(Player p,M id){p.sendPacket(id);return false;}
@@ -37,6 +37,7 @@ internal static class ItemUses
             if(Rnd.get(100000)>(int)(c.Chance*1000))continue;
             long least=(long)(c.Min*RatesConfig.RATE_EXTRACTABLE),most=(long)(c.Max*RatesConfig.RATE_EXTRACTABLE),count=most>least?Random.Shared.NextInt64(least,most+1):most;
             if(count<=0)continue;
+            if(c.Id==CafePoints.ITEM){any=true;CafePoints.Change(p,count,1);p.sendMessage($"You earned {count} PC Point(s).");continue;}
             any=true;p.P.Bag.Add(c.Id,count);
             p.sendPacket(count>1?new SystemMessage(M.YOU_HAVE_OBTAINED_S2_S1).addItemName(c.Id).addLong(count):new SystemMessage(M.YOU_HAVE_OBTAINED_S1).addItemName(c.Id));
         }
@@ -168,7 +169,7 @@ internal static class Bookmarks
         if(p.isFlying())return M.YOU_CANNOT_USE_MY_TELEPORTS_WHILE_FLYING;
         if(p.isParalyzed())return M.YOU_CANNOT_USE_MY_TELEPORTS_WHILE_YOU_ARE_IN_A_PETRIFIED_OR_PARALYZED_STATE;
         if(p.isDead())return M.YOU_CANNOT_USE_MY_TELEPORTS_WHILE_YOU_ARE_DEAD;
-        if(marking&&p.P.InSevenSignsDungeon)return M.YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA;
+        if(marking&&(p.P.InSevenSignsDungeon||Rift.Journey(p)!=null))return M.YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA;
         if(p.isInsideZone(ZoneId.WATER))return M.YOU_CANNOT_USE_MY_TELEPORTS_UNDERWATER;
         ZoneId[] closed=[ZoneId.SIEGE,ZoneId.CLAN_HALL,ZoneId.JAIL,ZoneId.CASTLE,ZoneId.NO_SUMMON_FRIEND,ZoneId.FORT];
         if(marking&&(closed.Any(p.isInsideZone)||p.InstanceId!=0))return M.YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA;

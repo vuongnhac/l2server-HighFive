@@ -21,18 +21,26 @@ internal sealed partial class Player
     }
     void ShowCp(){Post(Packet(24,ObjectId,2,33,(int)getCurrentCp(),34,getMaxCp()));if(DuelId!=0)Duels.Show(this);}
     double spareHp,spareMp;
+    /// <summary>Near the own camp a besieger recovers half as fast again.</summary>
+    double AtCamp=>Camps.For(this) is {} tent&&calculateDistance3D(tent)<=200?1.5:1;
+    double Rate(string row,string stat,string by,double more)
+    {
+        int level=getLevel();double pace=Sitting?1.5:!Session.Moving?1.1:Running?.7:1;
+        return Effects.Modify(stat,Math.Max(1,Realm.Jobs[Q.InitialJob].Rate(row,level)*(level+89)/100.0*GearData.Bonus(by,(int)Stat(by))))*pace*more;
+    }
+    /// <summary>What three seconds give back to the life (calcHpRegen).</summary>
+    internal double HpRecovery()
+    {
+        double arena=Festival.Regain(this);
+        return Rate("hpRegen","regHp","CON",PlayerConfig.HP_REGEN_MULTIPLIER*(arena<1?arena:AtCamp)*Stewards.Comfort(this,ClanHall.FUNC_RESTORE_HP,Castle.FUNC_RESTORE_HP))+(ZoneManager.getInstance().getZone<MotherTreeZone>(this)?.Hp??0);
+    }
     /// <summary>Three seconds of recovery: by level, constitution or spirit, and faster at rest than on the run.</summary>
     internal void Recover(double extraHp=0,double extraMp=0)
     {
         if(isDead())return;
-        var body=Realm.Jobs[Q.InitialJob];int level=getLevel();double grown=(level+89)/100.0;
-        double pace=Sitting?1.5:!Session.Moving?1.1:Running?.7:1;
-        // Near the own camp a besieger recovers half as fast again.
-        double camp=Siege.At(this) is {} siege&&siege.checkIsAttacker(getClan())&&siege.CampOf(getClan()) is {} tent&&calculateDistance3D(tent)<=200?1.5:1;
-        var tree=ZoneManager.getInstance().getZone<MotherTreeZone>(this);
-        double Rate(string row,string stat,string by,double more)=>Effects.Modify(stat,Math.Max(1,body.Rate(row,level)*grown*GearData.Bonus(by,(int)Stat(by))))*pace*more;
-        if(getCurrentHp()<getMaxHp()){spareHp+=Rate("hpRegen","regHp","CON",PlayerConfig.HP_REGEN_MULTIPLIER*camp*Stewards.Comfort(this,ClanHall.FUNC_RESTORE_HP,Castle.FUNC_RESTORE_HP))+(tree?.Hp??0)+extraHp;int whole=(int)spareHp;spareHp-=whole;if(whole!=0)setCurrentHp(getCurrentHp()+whole);}else spareHp=0;
-        if(getCurrentMp()<getMaxMp()){spareMp+=Rate("mpRegen","regMp","MEN",PlayerConfig.MP_REGEN_MULTIPLIER*camp*Stewards.Comfort(this,ClanHall.FUNC_RESTORE_MP,Castle.FUNC_RESTORE_MP))+(tree?.Mp??0)+extraMp;int whole=(int)spareMp;spareMp-=whole;if(whole!=0)setCurrentMp(getCurrentMp()+whole);}else spareMp=0;
+        double camp=AtCamp,arena=Festival.Regain(this);var tree=ZoneManager.getInstance().getZone<MotherTreeZone>(this);
+        if(getCurrentHp()<getMaxHp()){spareHp+=HpRecovery()+extraHp;int whole=(int)spareHp;spareHp-=whole;if(whole!=0)setCurrentHp(getCurrentHp()+whole);}else spareHp=0;
+        if(getCurrentMp()<getMaxMp()){spareMp+=Rate("mpRegen","regMp","MEN",PlayerConfig.MP_REGEN_MULTIPLIER*camp*arena*Stewards.Comfort(this,ClanHall.FUNC_RESTORE_MP,Castle.FUNC_RESTORE_MP))+(tree?.Mp??0)+extraMp;int whole=(int)spareMp;spareMp-=whole;if(whole!=0)setCurrentMp(getCurrentMp()+whole);}else spareMp=0;
         if(getCurrentCp()<getMaxCp())setCurrentCp(getCurrentCp()+Rate("cpRegen","regCp","CON",PlayerConfig.CP_REGEN_MULTIPLIER));
     }
 

@@ -15,6 +15,10 @@ internal sealed class Party(Player leader,int distribution)
     public int getLeaderObjectId()=>getLeader().getObjectId();
     public bool containsPlayer(Player p)=>Members.Contains(p);
     internal CommandChannel? Channel;
+    /// <summary>The way through the Dimensional Rift, while the party is inside.</summary>
+    internal HighFiveWorld.RiftJourney? Rift;
+    /// <summary>The entry for the Underground Coliseum, while the party waits or fights there.</summary>
+    internal HighFiveWorld.Squad? Squad;
     public bool isInCommandChannel()=>Channel!=null;
     public CommandChannel? getCommandChannel()=>Channel;
     public void Publish()
@@ -42,7 +46,7 @@ internal sealed class Party(Player leader,int distribution)
     {
         if(!Members.Remove(p))return;
         if(Channel!=null){p.Post(Packets.ExCloseMPCC());if(Members.Count<2)Channel.Leave(this);}
-        p.Group=null;p.Post(Packets.PartySmallWindowDeleteAll());HighFiveWorld.PartyLoot.Left(this,p);
+        HighFiveWorld.Festival.Parted(p);p.Group=null;Rift?.Disband(HighFiveWorld.GameWorld.Current?.Of(p));p.Post(Packets.PartySmallWindowDeleteAll());HighFiveWorld.PartyLoot.Left(this,p);
         if(Members.Count==1)Leave(Members[0]);else Publish();
     }
 }
@@ -52,6 +56,14 @@ internal sealed partial class PartyLobby
     readonly Dictionary<string,Player> online=new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<Player,(Player Host,int Mode,long Until)> offers=[];
     public void Register(Player p)=>online.Add(p.Name,p);
+    /// <summary>A member goes by another name from now on.</summary>
+    internal void Renamed(Player p,string before)
+    {
+        if(online.Remove(before))online[p.Name]=p;
+        if(p.Group is not {} party)return;
+        foreach(var m in party.Members)m.Post(Packets.PartySmallWindowDeleteAll());
+        party.Publish();
+    }
     public void Disconnect(Player p)
     {
         p.Group?.Leave(p);online.Remove(p.Name);
@@ -59,6 +71,8 @@ internal sealed partial class PartyLobby
         offers.Remove(p);
         foreach(var guest in offers.Where(a=>a.Value.Host==p).Select(a=>a.Key).ToArray())offers.Remove(guest);
     }
+    static bool InPit(Player p)=>HighFiveWorld.GameWorld.Current?.Of(p)?.PitState>0;
+    static void Tell(Player p,string words)=>HighFiveWorld.GameWorld.Current?.Of(p)?.sendMessage(words);
     public bool Handle(Player p,ClientPackets op,BinaryReader r,long now)
     {
         switch(op)
@@ -79,6 +93,7 @@ internal sealed partial class PartyLobby
                     if(HighFiveWorld.Penalties.Has(from,HighFiveWorld.PenaltyType.PARTY_BAN))from.sendPacket(SystemMessageId.YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_PARTICIPATING_IN_A_PARTY_IS_NOT_ALLOWED);
                     else if(HighFiveWorld.Penalties.Has(to,HighFiveWorld.PenaltyType.PARTY_BAN))from.sendPacket(new HighFiveWorld.SystemMessage(SystemMessageId.C1_HAS_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_JOIN_A_PARTY).addString(to.getName()));
                     else if(HighFiveWorld.Penalties.Jailed(from)||HighFiveWorld.Penalties.Jailed(to))from.sendMessage("You cannot invite a player while is in Jail.");
+                    else if(from.isCursedWeaponEquipped()||to.isCursedWeaponEquipped())from.sendPacket(SystemMessageId.INVALID_TARGET);
                     else barred=false;
                     if(barred){p.Post([31]);break;}
                 }
@@ -91,15 +106,20 @@ internal sealed partial class PartyLobby
                 var host=offer.Host;
                 if(!yes||p.Group!=null||host.Group is {} g&&(g.getLeader()!=host||g.getMemberCount()>=HighFiveWorld.PlayerConfig.ALT_PARTY_MAX_MEMBERS))
                 {host.Post(Packets.JoinParty(0));break;}
+                if(host.Group?.Rift!=null){Tell(host,"You cannot invite a player when you are in the Dimensional Rift.");host.Post(Packets.JoinParty(0));break;}
                 host.Group??=new(host,offer.Mode);
                 p.Group=host.Group;p.Group.Members.Add(p);
                 if(p.Group.Channel!=null)p.Post(Packets.ExOpenMPCC());
                 host.Post(Packets.JoinParty(1));p.Group.Publish();break;
             case ClientPackets.REQUEST_WITH_DRAWAL_PARTY:
-                p.Group?.Leave(p);break;
+                if(InPit(p))Tell(p,"You can't dismiss party member when you are in Underground Coliseum.");
+                else if(p.Group?.Rift!=null)Tell(p,"You can't exit party when you are in Dimensional Rift.");else p.Group?.Leave(p);
+                break;
             case ClientPackets.REQUEST_OUST_PARTY_MEMBER:
                 string target=r.Text(32);
-                if(p.Group is {} group&&group.getLeader()==p&&online.TryGetValue(target,out var victim)&&victim.Group==group)
+                if(InPit(p))Tell(p,"You can't dismiss party member when you are in Underground Coliseum.");
+                else if(p.Group?.Rift!=null&&p.Group.getLeader()==p)Tell(p,"You can't dismiss party member when you are in Dimensional Rift.");
+                else if(p.Group is {} group&&group.getLeader()==p&&online.TryGetValue(target,out var victim)&&victim.Group==group)
                     group.Leave(victim);
                 else p.Post([31]);
                 break;

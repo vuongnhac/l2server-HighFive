@@ -19,7 +19,7 @@ internal sealed class CategoryData
 {
     static readonly CategoryData instance=new();
     public static CategoryData getInstance()=>instance;
-    static readonly Lazy<Dictionary<string,Set<int>>> source=new(()=>XElement.Load(DataFile.At("CategoryData.xml")).Elements("category")
+    static readonly Table<Dictionary<string,Set<int>>> source=new(()=>XElement.Load(DataFile.At("CategoryData.xml")).Elements("category")
         .ToDictionary(c=>(string)c.Attribute("name")!,c=>new Set<int>(c.Elements("id").Select(i=>(int)i))));
     public bool isInCategory(CategoryType type,int id)=>source.Value.TryGetValue(type.ToString(),out var ids)&&ids.Contains(id);
     public Set<int> getCategoryByType(CategoryType type)=>source.Value.GetValueOrDefault(type.ToString())??[];
@@ -27,8 +27,9 @@ internal sealed class CategoryData
 /// <summary>The profession tree. Races follow from the starting class, as in the Java enumeration.</summary>
 internal static class PlayerClasses
 {
-    static readonly Dictionary<int,(string Name,int Parent)> rows=XElement.Load(DataFile.At("classList.xml")).Elements("class")
-        .ToDictionary(c=>(int)c.Attribute("classId")!,c=>((string)c.Attribute("name")!,(int?)c.Attribute("parentClassId")??-1));
+    static readonly Table<Dictionary<int,(string Name,int Parent)>> table=new(()=>XElement.Load(DataFile.At("classList.xml")).Elements("class")
+        .ToDictionary(c=>(int)c.Attribute("classId")!,c=>((string)c.Attribute("name")!,(int?)c.Attribute("parentClassId")??-1)));
+    static Dictionary<int,(string Name,int Parent)> rows=>table.Value;
     internal static bool IsMage(int id)=>HighFiveQuests.Player.InCategory("MAGE_GROUP",id);
     internal static string NameOf(int id)=>rows.TryGetValue(id,out var r)?r.Name:"Class "+id;
     public static PlayerClass[] values()=>Enum.GetValues<PlayerClass>();
@@ -158,6 +159,8 @@ internal sealed class SevenSigns
     public int getCurrentPeriod()=>Signs.getCurrentPeriod();
     public bool isSealValidationPeriod()=>Signs.isSealValidationPeriod();
     public bool isCompetitionPeriod()=>Signs.isCompetitionPeriod();
+    public bool isCompResultsPeriod()=>Signs.isCompResultsPeriod();
+    public int getPreviousWinner()=>Signs.getPreviousWinner();
     public int getPlayerCabal(int id)=>Signs.getPlayerCabal(id);
     public int getPlayerSeal(int id)=>Signs.getPlayerSeal(id);
     public int getSealOwner(int seal)=>Signs.getSealOwner(seal);
@@ -173,10 +176,15 @@ internal static class SummonRequestHolder
         if(target.isAlikeDead())return Refuse(new SystemMessage(SystemMessageId.C1_IS_DEAD_AT_THE_MOMENT_AND_CANNOT_BE_SUMMONED).addPcName(target));
         if(target.isRooted()||target.isInCombat())return Refuse(new SystemMessage(SystemMessageId.C1_IS_ENGAGED_IN_COMBAT_AND_CANNOT_BE_SUMMONED).addPcName(target));
         if(target.isInOlympiadMode()||OlympiadManager.getInstance().isRegisteredInComp(target))return Refuse(new(SystemMessageId.YOU_CANNOT_SUMMON_PLAYERS_WHO_ARE_CURRENTLY_PARTICIPATING_IN_THE_GRAND_OLYMPIAD));
-        if(target.isFlyingMounted()||target.isOnEvent())return Refuse(new(SystemMessageId.YOUR_TARGET_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING));
+        if(target.isFlyingMounted()||target.isOnEvent()||Festival.Takes(target))return Refuse(new(SystemMessageId.YOUR_TARGET_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING));
         if(target.isInsideZone(ZoneId.NO_SUMMON_FRIEND)||target.isInsideZone(ZoneId.JAIL))
             return Refuse(new SystemMessage(SystemMessageId.C1_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING).addString(target.getName()));
         if(caller.getWorldInstance() is {} place&&!place.isPlayerSummonAllowed())return Refuse(new(SystemMessageId.YOU_MAY_NOT_SUMMON_FROM_YOUR_CURRENT_LOCATION));
+        if(caller.P.InSevenSignsDungeon)
+        {
+            var signs=SevenSigns.getInstance();int side=signs.getPlayerCabal(target.ObjectId);
+            if(signs.isSealValidationPeriod()?side!=signs.getCabalHighestScore():side==0)return Refuse(new(SystemMessageId.YOUR_TARGET_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING));
+        }
         return true;
     }
 }
@@ -198,6 +206,8 @@ internal sealed class MapRegionData
 {
     static readonly MapRegionData instance=new();
     public static MapRegionData getInstance()=>instance;
+    /// <summary>The town whose region the object stands in.</summary>
+    internal string getClosestTownName(WorldObject at)=>getMapRegion(at.X,at.Y)?.Town??"Aden Castle Town";
     internal sealed record Region(string Name,string Town,int Castle,int LocId,List<Location> Points,List<Location> Chaotic,Dictionary<Race,string> Banned,int Board);
     static readonly Dictionary<string,Region> regions=[];
     static readonly Dictionary<(int,int),Region> tiles=[];
@@ -243,7 +253,7 @@ internal sealed class MapRegionData
                         if(castle?.getResidenceZone().getSpawnLoc() is {} hold)return hold;
                         break;
                     case TeleportWhereType.SIEGEFLAG:
-                        if(Siege.At(p)?.CampOf(clan) is {} tent)return tent;
+                        if(Siege.Refuge(p) is {} tent)return tent;
                         break;
                     case TeleportWhereType.FORTRESS:
                         var fort=FortManager.getInstance().getForts().Find(f=>f.getOwnerClan()==clan);

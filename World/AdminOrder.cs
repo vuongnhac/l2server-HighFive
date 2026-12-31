@@ -17,7 +17,7 @@ internal static partial class Admin
         }
         Pair("ban_acc","unban_acc",PenaltyAffect.ACCOUNT,PenaltyType.BAN,"Banned by admin");
         Pair("ban_char","unban_char",PenaltyAffect.CHARACTER,PenaltyType.BAN,"Banned by admin");
-        Pair("ban_chat","unban_chat",PenaltyAffect.CHARACTER,PenaltyType.CHAT_BAN,"Chat banned by admin");
+        Pair("ban_chat banchat chatban","unban_chat unbanchat chatunban",PenaltyAffect.CHARACTER,PenaltyType.CHAT_BAN,"Chat banned by admin");
         Pair("jail","unjail",PenaltyAffect.CHARACTER,PenaltyType.JAIL,"Jailed by admin");
         On("ban_menu",null,c=>{if(c.Arg(1) is {} name)Also(c.GM,"ban_char "+name);return c.Show("charmanage.htm");});
         On("unban_menu",null,c=>{if(c.Arg(1) is {} name)Also(c.GM,"unban_char "+name);return c.Show("charmanage.htm");});

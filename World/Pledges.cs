@@ -317,7 +317,7 @@ internal static class Pledges
     static object[] Row(Clan c,params object[] side)=>[c.Id,c.Name,c.getLeaderName(),c.CrestId,0,..side,c.AllyId,c.AllianceName??"","",c.AllyCrestId];
     static bool Besiegers(Player p,int castle)
     {
-        if(Clans(p).getCastleById(castle)?.getSiege() is not {} siege)return false;
+        if((Clans(p).getCastleById(castle)??(HallWar.Of(castle)!=null?Clans(p).Hall(castle):null))?.getSiege() is not {} siege)return false;
         var rows=siege.Attackers.Select(Clans(p).Get).OfType<Clan>().ToArray();
         p.Post(Packet((int)ServerPackets.CASTLE_SIEGE_ATTACKER_LIST,[castle,0,1,0,rows.Length,rows.Length,..rows.SelectMany(c=>Row(c))]));return true;
     }
@@ -334,7 +334,9 @@ internal static class Pledges
     static bool Enlist(Player p,int castle,bool attack,bool join)
     {
         if(!p.hasAccess(ClanAccess.CASTLE_SIEGE))return No(p,M.YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT);
-        if(p.getClan() is not {} c||Clans(p).getCastleById(castle) is not {} home)return false;
+        if(p.getClan() is not {} c)return false;
+        if(HallWar.Of(castle) is {} war){if(join)war.Register(p,c);else war.Withdraw(c);war.Show(p);return true;}
+        if(Clans(p).getCastleById(castle) is not {} home)return false;
         var siege=home.getSiege();const M late=M.THIS_IS_NOT_THE_TIME_FOR_SIEGE_REGISTRATION_AND_SO_REGISTRATION_AND_CANCELLATION_CANNOT_BE_DONE;
         bool Signed(HighFiveQuests.Siege s)=>s.Attackers.Contains(c.Id)||s.Defenders.Contains(c.Id)||s.Volunteers.Contains(c.Id);
         if(join)
@@ -348,7 +350,7 @@ internal static class Pledges
             if(owner==c)return No(p,M.CASTLE_OWNING_CLANS_ARE_AUTOMATICALLY_REGISTERED_ON_THE_DEFENDING_SIDE);
             if(c.Castle>0)return No(p,M.A_CLAN_THAT_OWNS_A_CASTLE_CANNOT_PARTICIPATE_IN_ANOTHER_SIEGE);
             if(Signed(siege))return No(p,M.YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE);
-            if(Enumerable.Range(1,9).Any(i=>i!=castle&&Clans(p).getCastleById(i)!.getSiege() is var s&&s.NextUnix/86400==siege.NextUnix/86400&&Signed(s)))
+            if(Enumerable.Range(1,9).Any(i=>i!=castle&&Clans(p).getCastleById(i)!.getSiege() is var s&&s.NextUnix/86400==siege.NextUnix/86400&&Signed(s))||HallWar.Binds(c,siege.NextUnix*1000L))
                 return No(p,M.YOUR_APPLICATION_HAS_BEEN_DENIED_BECAUSE_YOU_HAVE_ALREADY_SUBMITTED_A_REQUEST_FOR_ANOTHER_CASTLE_SIEGE);
             if(attack&&siege.Attackers.Count>=MOST_SIDES)return No(p,M.NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_ATTACKER_SIDE);
             if(!attack&&siege.Defenders.Count+siege.Volunteers.Count>=MOST_SIDES)return No(p,M.NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_DEFENDER_SIDE);

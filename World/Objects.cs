@@ -251,7 +251,7 @@ internal abstract class Creature:WorldObject
     public void stopEffects(EffectType type)=>Effects.stopEffects(type);
     public void stopAllEffects()=>Effects.stopAllEffects();
     public void stopAllEffectsExceptThoseThatLastThroughDeath()=>Effects.stopAllEffects();
-    public Skill? getKnownSkill(int id)=>Skills.GetValueOrDefault(id);
+    public virtual Skill? getKnownSkill(int id)=>Skills.GetValueOrDefault(id);
     public int getSkillLevel(int id)=>Skills.GetValueOrDefault(id)?.getLevel()??0;
     public virtual ICollection<Skill> getAllSkills()=>Skills.Values;
     public virtual Skill? removeSkill(int id){Skills.Remove(id,out var old);Effects.Passives=null;return old;}

@@ -77,6 +77,7 @@ internal static class PetCalls
         if(p.getClan() is not {} clan)return No(p,M.INVALID_TARGET);
         bool castle=CastleManager.getInstance().getCastles().Any(c=>c.getSiege().isInProgress()&&c.getSiege().checkIsAttacker(clan)),fort=FortManager.getInstance().getForts().Any(f=>f.getSiege().isInProgress()&&f.getSiege().checkIsAttacker(clan));
         if(!castle&&!fort||!p.isInsideZone(ZoneId.SIEGE))return No(p,M.INVALID_TARGET);
+        if(SignsKeeper.Forbids(p))return No(p,M.DUE_TO_THE_AFFECTS_OF_THE_SEAL_OF_STRIFE_IT_IS_NOT_POSSIBLE_TO_SUMMON_AT_THIS_TIME);
         return !p.isInsideZone(ZoneId.CASTLE)||No(p,M.YOU_MAY_NOT_SUMMON_FROM_YOUR_CURRENT_LOCATION);
     }
     /// <summary>What an effect does to a companion or because of one. False when the effect is not about them.</summary>
@@ -303,6 +304,7 @@ internal static class PetRides
         if(pet.isInCombat()||pet.isRooted())return No(p,M.A_STRIDER_IN_BATTLE_CANNOT_BE_RIDDEN);
         if(p.isInCombat())return No(p,M.A_STRIDER_CANNOT_BE_RIDDEN_WHILE_IN_BATTLE);
         if(p.Sitting)return No(p,M.A_STRIDER_CAN_BE_RIDDEN_ONLY_WHEN_STANDING);
+        if(p.isFishing())return No(p,M.YOU_CANNOT_DO_THAT_WHILE_FISHING_2);
         if(p.isTransformed()||p.isCursedWeaponEquipped())return false;
         if(p.P.Bag.ContainsKey(ItemDesk.COMBAT_FLAG)){p.sendMessage("You cannot mount a steed while holding a flag.");return false;}
         if(pet.Hungry)return No(p,M.A_HUNGRY_STRIDER_CANNOT_BE_MOUNTED_OR_DISMOUNTED);

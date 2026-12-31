@@ -60,10 +60,11 @@ internal static class Trade
         }
         return Menu("Hude",args[0],page,rows.Select((r,i)=>Link("Hude",$"{args[0]}_{i/10}_{i}",Describe(r.Inputs)+" → "+Describe(r.Outputs))).ToList(),result);
     }
-    static readonly Dictionary<int,XElement> Dyes=Read("hennaList").Elements("henna").ToDictionary(x=>(int)x.Attribute("dyeId")!);
+    static readonly HighFiveWorld.Table<Dictionary<int,XElement>> dyes=new(()=>Read("hennaList").Elements("henna").ToDictionary(x=>(int)x.Attribute("dyeId")!));
+    static Dictionary<int,XElement> Dyes=>dyes.Value;
     /// <summary>One dye: what it changes, what drawing and removing it costs and who may wear it.</summary>
     internal sealed record DyeInfo(int Id,int Item,int[] Stats,int WearCount,long WearFee,int CancelCount,int CancelFee,int[] Jobs);
-    static readonly Lazy<Dictionary<int,DyeInfo>> infos=new(()=>Dyes.Values.Select(d=>new DyeInfo((int)d.Attribute("dyeId")!,(int)d.Attribute("dyeItemId")!,Names!.Select(n=>(int?)d.Element("stats")?.Attribute(n)??0).ToArray(),
+    static readonly HighFiveWorld.Table<Dictionary<int,DyeInfo>> infos=new(()=>Dyes.Values.Select(d=>new DyeInfo((int)d.Attribute("dyeId")!,(int)d.Attribute("dyeItemId")!,Names!.Select(n=>(int?)d.Element("stats")?.Attribute(n)??0).ToArray(),
         (int)d.Element("wear")!.Attribute("count")!,(long)d.Element("wear")!.Attribute("fee")!,(int)d.Element("cancel")!.Attribute("count")!,(int)d.Element("cancel")!.Attribute("fee")!,d.Elements("classId").Select(c=>(int)c).ToArray())).ToDictionary(d=>d.Id));
     internal static IEnumerable<DyeInfo> AllDyes=>infos.Value.Values;
     internal static DyeInfo? Dye(int id)=>infos.Value.GetValueOrDefault(id);

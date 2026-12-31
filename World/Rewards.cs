@@ -5,7 +5,7 @@ namespace HighFiveWorld;
 internal static class Rewards
 {
     /// <summary>A pet and the penance of a chaotic character take their part of experience won in battle.</summary>
-    static void Earn(Player p,double xp,double sp,bool bonuses){var (left,skill)=Divide(p,xp,sp,bonuses);p.addExpAndSp(left,skill);}
+    static void Earn(Player p,double xp,double sp,bool bonuses){xp*=Premium.Xp(p);sp*=Premium.Sp(p);var (left,skill)=Divide(p,xp,sp,bonuses);p.addExpAndSp(left,skill);}
     internal static (long Xp,long Sp) Divide(Player p,double xp,double sp,bool bonuses=true)
     {
         if(bonuses){xp*=p.ExpBonus;sp*=p.SpBonus;}
@@ -56,11 +56,11 @@ internal static class Rewards
     }
     static bool Tiring(Species of)=>of.Kind!="RaidBoss"||PlayerConfig.RAIDBOSS_USE_VITALITY;
     /// <summary>A creature that only its own character could fight.</summary>
-    internal static long Alone(Player p,Species of)
+    internal static long Alone(Player p,Species of,double part=1)
     {
-        var (xp,sp)=Worth(of,p.getLevel(),1);bool tiring=Tiring(of);
-        var (left,skill)=Divide(p,xp*Toll(p),sp,tiring);p.Learn(left,skill);
-        if(xp>0&&tiring)p.updateVitalityPoints(Effort(of,of.Hp,of.Hp),true,false);
+        var (xp,sp)=Worth(of,p.getLevel(),part);bool tiring=Tiring(of);
+        var (left,skill)=Divide(p,xp*Toll(p)*Premium.Xp(p),sp*Premium.Sp(p),tiring);p.Learn(left,skill);if(xp>0&&tiring)CafePoints.Hunted(p,xp);
+        if(xp>0&&tiring)p.updateVitalityPoints(Effort(of,of.Hp,of.Hp)*part,true,false);
         return left;
     }
     internal static void Distribute(Npc npc,Creature killer)
@@ -85,7 +85,7 @@ internal static class Rewards
             if(leader!=null&&Near(npc,leader))winner=leader;
         }
         double extra=npc.Overhit>0&&npc.getMostDamager()==best?Math.Min(25,npc.Overhit*100/npc.getMaxHp())/100:0;
-        bool tiring=Tiring(npc.T);
+        bool tiring=Tiring(npc.T)&&(!npc.Champion||ChampionMonstersConfig.CHAMPION_ENABLE_VITALITY);double feat=npc.Champion?ChampionMonstersConfig.CHAMPION_REWARDS_EXP_SP:1;
         foreach(var side in sides)
         {
             long dealt=side.Sum(d=>d.Value);double part=(double)dealt/total;
@@ -93,9 +93,9 @@ internal static class Rewards
             {
                 if(solo.isDead())continue;
                 var (xp,sp)=Worth(npc.T,solo.getLevel(),part);
-                xp*=Toll(solo);if(solo==best)xp*=1+extra;
+                xp*=feat;sp*=feat;double won=xp;xp*=Toll(solo);if(solo==best)xp*=1+extra;
                 if(xp>0||sp>0)Earn(solo,xp,sp,tiring);
-                if(xp>0&&tiring)solo.updateVitalityPoints(Effort(npc.T,dealt,npc.getMaxHp()),true,false);
+                if(xp>0&&tiring){solo.updateVitalityPoints(Effort(npc.T,dealt,npc.getMaxHp()),true,false);CafePoints.Hunted(solo,won);}
                 continue;
             }
             var members=(side.Key is CommandChannel channel?channel.getMembers():((Party)side.Key).getMembers()).Where(m=>!m.isDead()&&Near(npc,m)).ToList();
@@ -103,7 +103,7 @@ internal static class Rewards
             int top=members.Max(m=>m.getLevel());
             var (partyXp,partySp)=Worth(npc.T,top,part);
             // The server takes the part of the damage twice when others helped.
-            partyXp*=part;partySp*=part;
+            partyXp*=part*feat;partySp*=part*feat;
             if(side.Any(d=>d.Key==best))partyXp*=1+extra;
             var valid=Valid(members,top);
             if(valid.Count==0)continue;
@@ -114,7 +114,7 @@ internal static class Rewards
                 double share=(double)m.getLevel()*m.getLevel()/weight*bonus*Toll(m)*Cutoff(top-m.getLevel());
                 double xp=partyXp*share*(several?RatesConfig.RATE_PARTY_XP:1),sp=partySp*share*(several?RatesConfig.RATE_PARTY_SP:1);
                 if(xp>0||sp>0)Earn(m,xp,sp,tiring);
-                if(xp>0)m.updateVitalityPoints(tired,true,false);
+                if(xp>0){m.updateVitalityPoints(tired,true,false);CafePoints.Hunted(m,xp);}
             }
         }
         Roll(npc,winner);
@@ -133,7 +133,7 @@ internal static class Rewards
         if(amount<=0||ItemData.getInstance().getTemplate(item)==null)return null;
         return new(npc,item,amount,to,npc.isRaid());
     }
-    internal static void Roll(Npc npc,Player? to)=>Roll(npc,Table(npc.T,npc.Unlocked),to);
+    internal static void Roll(Npc npc,Player? to){if(npc.T.Kind!="FestivalMonster"||Festival.Bled(npc,to))Roll(npc,Table(npc.T,npc.Unlocked),to);}
     /// <summary>A treasure chest that was broken open instead of unlocked holds poorer things.</summary>
     internal static Species Table(Species chest,bool unlocked)
     {
@@ -170,14 +170,16 @@ internal static class Rewards
         if(ItemData.getInstance().getTemplate(id) is {} t&&t.hasExImmediateEffect()){foreach(var holder in t.Skills)holder.getSkill().applyEffects(p,p);return;}
         if(!PartyLoot.Share(p,id,count,null,from))p.addItem(ItemProcessType.LOOT,id,count,from,true);
     }
-    internal static Leavings.Kill Of(Npc npc,Player? to)=>new(npc.isRaid(),npc.getLevel(),to,to?.getLevel()??npc.getLevel(),npc.Sown&&npc.Seed?.isAlternative()==false);
+    internal static Leavings.Kill Of(Npc npc,Player? to)=>new(npc.isRaid(),npc.getLevel(),to,to?.getLevel()??npc.getLevel(),npc.Sown&&npc.Seed?.isAlternative()==false,npc.Champion);
     internal static void Roll(Npc npc,Species table,Player? to)
     {
         if(to==null)return;
+        Curses.Fallen(npc,to);
         foreach(var (item,count) in Leavings.Drops(table,Of(npc,to)))
         {
             if(Fetched(npc,item))Hand(to,item,count,npc);else Drop(npc,to,item,count);
             if(npc.isRaid())npc.broadcastPacket(new SystemMessage(SystemMessageId.C1_DIED_AND_DROPPED_S3_S2).addNpcName(npc).addItemName(item).addLong(count));
         }
+        foreach(var (item,count) in RunningEvents.Drops(npc.T,to))if(npc.T.Flying||PlayerConfig.AUTO_LOOT||PlayerConfig.AUTO_LOOT_ITEM_IDS.Contains(item))Hand(to,item,count,npc);else Drop(npc,to,item,count);
     }
 }

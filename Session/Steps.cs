@@ -23,6 +23,7 @@ internal sealed partial class Adventure
     /// <param name="Thing">Not a creature. The client only runs after creatures by itself; to anything else it must be given the way.</param>
     sealed record Pursuit(int Id,Func<Location?> Where,double Reach,int Near,Func<Hero,long,Task> Act,bool Thing=false){internal Location? Seen;internal long Again;}
     Way? way;
+    Location[] W.IWorldSession.Route=>way==null?[]:[way.To,..way.Next];
     /// <summary>The client runs to an object. It goes on waiting for that until it is told to stop, even once it has arrived.</summary>
     bool toPawn;
     (int,int,int) spot;

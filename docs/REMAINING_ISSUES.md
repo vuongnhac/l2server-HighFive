@@ -5,9 +5,9 @@ Con số 846/846 chỉ đếm hai thư mục `ai` (299) và `quests` (547) của
 | Thư mục | Đã có | Ghi chú |
 |---|---:|---|
 | `instances` | 31/31 | 27 phụ bản trong Ports. Ice Queen's Castle và ba Pailaka do Quests/Instance.cs xử lý trong phiên riêng |
-| `conquerablehalls` | 0/6 | Trận đánh giành clan hall |
-| `events` | 0/11 | Theo cấu hình gốc chỉ LuckyPig được bật |
-| `custom` | khoảng 1/23 | Phần lớn tắt theo cấu hình gốc |
+| `conquerablehalls` | 6/6 | World/HallSieges.cs. Chưa đánh thử trên client |
+| `events` | 11/11 | Ports/Events. Ngày diễn ra nằm trong Data/world/scripts/events/<tên>/config.xml; theo cấu hình gốc chỉ LuckyPig đang mở, tới 31/12/2030 |
+| `custom` | một phần | Đã có cưới, Elpies, Rabbits, Race, đổi adena tự động. Chưa có EchoCrystals, ShadowWeapons (đổi phiếu vũ khí bóng), SubClassSkills, CaptureTheFlag, Deathmatch, TeamVsTeam (khoảng 4.400 dòng Java), FakePlayers, FactionSystem, SellBuff, Transmog, DelevelManager, NoblessMaster, RaidbossInfo |
 
 271/271 gói tin từ client có nơi nhận. Các con số này không có nghĩa là máy chủ đã ngang Java. Giới hạn của 71 tệp AI cuối nằm trong [conversion-71.tsv](conversion-71.tsv).
 
@@ -26,33 +26,24 @@ Con số 846/846 chỉ đếm hai thư mục `ai` (299) và `quests` (547) của
 | Geodata | Data/geodata sinh bằng tools/geodata.py từ bản đồ client, không nằm trong git. Vùng thiếu tệp coi như đất phẳng, không vật cản, giống Java | Máy khác phải tự sinh tệp |
 | Tìm đường | Dùng cách tìm theo ô. Tệp pathnode (PathFinding 1 và 3) chưa đọc, hai giá trị đó cũng dùng cách theo ô | Đường đi có thể khác Java khi có nhiều đường dài bằng nhau |
 | Tên bắn | Tầm nhìn chỉ được xét khi bắt đầu đánh, không xét lại khi tên tới nơi | Mục tiêu nấp kịp vẫn trúng đòn |
-| Hàng rào GM, hiển thị lưới geodata | Chưa có | Lệnh addfence và geogrid không tồn tại |
-| Quái do quest gọi ra ở ngoài đồng | Vẫn nằm trong phiên riêng. Trong phụ bản dùng chung thì mọi người cùng thấy | Người khác không thấy quái quest của bạn |
 | NPC hội thoại không thuộc script dùng chung | Mỗi phiên có một bản, giống hệt nhau, đứng yên | Không ảnh hưởng lối chơi |
-| Krateis Cube, Cabal Buffer, Warpgate | Còn chạy trong phiên riêng | Đấu trường Krateis chưa có nhiều người |
+| Cabal Buffer, Warpgate | Còn chạy trong phiên riêng | Không ảnh hưởng người chơi khác |
 | Tiếp cận mục tiêu | Kỹ năng ném xuống đất chưa tự chạy tới | Người chơi phải tự đi tới khi dùng loại kỹ năng này |
 | Vũ khí | Kỹ năng nay xét đúng vũ khí đang cầm. Một phần quest cũ vẫn dùng cách tính riêng của phiên | Sát thương của vài quest có thể lệch |
-| Chiếm pháo đài bằng cờ | Kỹ năng cắm cờ đã đổi được chủ pháo đài. Chưa có nơi nào trao lá cờ chiến đấu 9819 sau khi hạ các chỉ huy | Trong trận thật chưa ai lấy được cờ, nên trận thường vẫn kết thúc sau 60 phút |
-| Hiệu ứng kỹ năng | Fishing, Pumping, Reeling, ChangeFishingMastery chưa có mã, vì chưa có câu cá. OutpostCreate, OutpostDestroy, TakeTerritoryFlag đi qua mã tiền đồn và cờ lãnh địa riêng. Lucky và Debuff chỉ là dấu hiệu | 5 trong 1.173 kỹ năng học được còn thiếu tác dụng |
+| Hiệu ứng kỹ năng | OutpostCreate, OutpostDestroy, TakeTerritoryFlag đi qua mã tiền đồn và cờ lãnh địa riêng. Lucky và Debuff chỉ là dấu hiệu | Không đáng kể |
 | Công thức chiến đấu | Chưa có hệ số cân bằng theo nghề | Sát thương còn lệch Java nếu bật các hệ số này |
 | Cubic, bẫy, tích năng lượng | Đã có. Không được lưu khi thoát game. Cubic và bẫy chỉ đánh người chơi khi luật hiện có cho phép | Đăng nhập lại phải gọi lại |
-| Decoy | Chưa có | Kỹ năng gọi hình nhân không có tác dụng |
-| Kỹ năng gọi dấu ấn xuống đất (Symbol of Noise, Day of Doom, Anti-Summoning Field) | Dấu ấn hiện đúng chỗ nhưng không tác động quanh nó | Kỹ năng gần như vô dụng |
 | PvP và karma | Có cờ PvP, karma, rơi đồ, mất kinh nghiệm, bộ đếm công thành. Chưa có AntiFeed, thông báo và phần thưởng PvP tùy chỉnh. Sự kiện ON_PLAYER_KARMA_CHANGED và ON_PLAYER_PVP_KILL chưa được phát | Các phần này tắt theo cấu hình gốc |
-| Đua quái (Monster Race) | Chưa có | Nhà quản lý trường đua không có tác dụng |
-| Công thành clan hall | Chưa có trận đánh. Đấu giá, tiền thuê, chức năng, cửa và trang quản lý đã có | Hall tranh đoạt không đổi chủ |
-| Câu cá, Festival of Darkness, vũ khí nguyền rủa | Chưa có | Cửa sổ xếp hạng câu cá không có tên ai, điểm lễ hội luôn là 0, không vũ khí nguyền rủa nào xuất hiện |
-| Thương nhân Mammon | Chưa được sinh ra | Không gặp được |
-| Underground Coliseum, Loto | Chưa có | Bấm vào không có phản hồi |
-| Nevit's Advent Blessing | Chưa có. Vitality đã cộng kinh nghiệm | Không có thời gian ban phước |
-| Chỉ số chưa nơi nào đọc | weightPenalty, breath, atkCountMax, skillMastery, movementVuln, bowMpConsumeRate, fishingExpertise | 23 kỹ năng học được thiếu một phần tác dụng |
-| Dimensional Rift, cưới, bán hàng khi thoát, tự chơi, lính đánh thuê lâu đài, tiếp tế pháo đài | Chưa có | Không dùng được |
-| Quái champion, premium, PC Cafe | Chưa có, tắt theo cấu hình gốc | Không có |
+| Chỉ số chưa nơi nào đọc | weightPenalty, breath, atkCountMax, skillMastery, movementVuln, bowMpConsumeRate | Một số kỹ năng học được thiếu một phần tác dụng |
+| Tiếp tế pháo đài | Chưa có | Không dùng được |
+| Buff khi thoát game | Không được lưu, còn Java thì có | Đăng nhập lại phải buff lại |
+| Sự kiện CTF, Deathmatch, TvT và người chơi giả | Chưa chuyển, tắt theo cấu hình gốc | Không có |
+| Giới hạn nhiều cửa sổ (DualboxCheck), bán buff | Chưa có, tắt theo cấu hình gốc | Không có |
 | Đánh tàu khi đang ở trên tàu | Trận bị dừng | Không đánh được từ trên khí cầu |
 
 ## Cấu hình .ini
 
-Máy chủ đọc các tệp trong Data/world/config/ini. Trong 1.097 khóa mà Java đọc, khoảng 400 khóa có tác dụng. Khóa còn lại thuộc hệ thống chưa có, hoặc chưa được nối. Những khóa dễ nhầm:
+Máy chủ đọc các tệp trong Data/world/config/ini. Trong 1.106 khóa mà Java đọc, khoảng 590 khóa được mã nhắc tới (đếm tự động, chưa thử từng khóa). Khóa còn lại thuộc hệ thống chưa có, hoặc chưa được nối. Những khóa dễ nhầm:
 
 - PetHpRegenMultiplier, PetMpRegenMultiplier, các khóa AggroDistanceCheck, BossDrop và AntiFeed không có tác dụng.
 - AutoLootSlotLimit, AltAllowClansAtWar cho liên minh, danh vọng vùng pháo đài, và nhiều khóa Olympiad (ngày thi, chu kỳ tùy chỉnh, giới hạn cường hóa, đồ cấm) cũng vậy.
@@ -69,17 +60,19 @@ Các gói này có nơi nhận nhưng không làm gì thêm. Phần lớn là v�
 | GAME_GUARD_REPLY, REQUEST_HARDWARE_INFO | Được ghi nhận, không có gì dựa vào |
 | Ba gói trả lời tuyên chiến, dừng chiến, đầu hàng | Không nơi nào hỏi câu này, nên bị từ chối |
 | REQUEST_EX_2ND_PASSWORD_VERIFY, REQUEST_EX_2ND_PASSWORD_REQ | Mật khẩu thứ hai tắt theo cấu hình gốc và chưa có mã |
-| REQUEST_CURSED_WEAPON_LOCATION | Chưa có hệ thống vũ khí nguyền rủa |
 | BR_EVENT_RANKER_LIST | Java trả về toàn số 0 |
 
 - Cửa hàng điểm (PrimeShop) có mã nhưng đóng theo cấu hình gốc. Chưa có tệp cấu hình để mở. Chưa có cách nạp điểm trong game.
 - Quà dimensional có mã nhận quà. Cũng như Java, không nơi nào trong game tặng quà này.
 - Hành động báo cáo bot (65) chưa có.
 
-## Lệnh GM chưa có
+## Lệnh GM
 
-Gõ các lệnh này sẽ nhận câu trả lời rằng lệnh không tồn tại: đổi tên, đổi giới tính, geogrid, hàng rào, người chơi giả, pforge, công cụ HWID/IP, premium, điểm PC Cafe và điểm game, sự kiện, debug, camera, unspawnall/respawnall, vitality/karma/PvP/CP, use_item, setconfig, nạp lại script, dựng vùng, showdoors, cw_*, công thành clan hall, move_defenders, mammon_respawn.
+Mọi lệnh trong AdminCommands.xml đều có mã, trừ fakechat, spawnfake và fakeinfo (cần hệ thống người chơi giả). Giới hạn:
 
+- //reload không nạp lại được: crest, cw, door, dynamicexprate, effect, experience, experienceloss, fakeplayerchat, handler, hitconditionbonus, initialequipment, initialshortcut, karmaloss, levelupcrystal, localisations, mapregion, npc, playertemplate, secondaryauth, skilltree, spawn, staticobject, zone. Lệnh trả lời rằng cần khởi động lại.
+- //script_load gọi lại một script có sẵn trong chương trình. Java biên dịch tệp .java. Quest không nạp lại được khi đang chạy.
+- //unspawnall và //respawnall cất rồi trả lại NPC của thế giới mở. NPC trong phụ bản không bị đụng tới.
 - //delete trên NPC có sẵn chỉ có tác dụng tới khi khởi động lại máy chủ.
 - //pledge dismiss bị từ chối khi clan còn giữ lâu đài, pháo đài, hall hoặc liên minh.
 
@@ -93,7 +86,7 @@ Gõ các lệnh này sẽ nhận câu trả lời rằng lệnh không tồn t�
 
 ## Chưa có bài thử riêng
 
-Pet chăm sóc chủ (BabyPet), golem công thành, lời mời hồi sinh, xuống thú cưỡi ở độ cao trên 10.000.
+Pet chăm sóc chủ (BabyPet), trận đánh dùng golem công thành, lời mời hồi sinh, xuống thú cưỡi ở độ cao trên 10.000.
 
 ## Khác với Java có chủ đích
 
@@ -117,6 +110,18 @@ Java có lỗi rõ ràng hoặc dùng biến chung giữa các tổ đội. Bả
 - **Thông báo karma:** hiện giá trị mới. Java hiện giá trị cũ.
 - **Quest khi hạ quái:** quest được báo ngay để vật phẩm rơi cùng lúc với đồ thường. Java báo sau 2,5 giây. Script AI vẫn chờ 2,5 giây.
 - **//geo_can_move:** kiểm tra đường đi thật. Java kiểm tra tầm nhìn.
+
+- **Công thành clan hall:** vòng loại được đánh thật, vòng cuối có giờ kết thúc riêng, trận bị hủy được xếp lịch lại, danh sách sát thương được xóa sau mỗi trận.
+- **Lính đánh thuê:** vé Nephilim dùng được ở mọi lâu đài.
+- **Nevit:** bộ đếm bốn giờ được đặt lại khi đăng nhập sau 6 giờ 30. Java tính nhưng không lưu.
+- **Vé số:** số người trúng đếm từ vé đã bán.
+- **Dấu ấn dưới đất:** thật sự tác động lên người và quái quanh nó, phân biệt bạn và địch.
+- **Quái quest do người khác hạ:** vẫn tính cho chủ quest.
+- **.gotolove, .banchat, .changepassword:** không để người chơi kẹt; cấm chat không ghi số phút thì cấm vĩnh viễn; mật khẩu mới dài 8 tới 16 ký tự và phải chờ 3 giây giữa hai lần thử.
+- **Sự kiện:** thời gian hồi sinh trong tệp sự kiện tính bằng giây. Đồ và biến của sự kiện đã hết được gỡ khi máy chủ khởi động.
+- **//server_list_age** đổi độ tuổi. Java ghi nhầm vào loại máy chủ. Loại máy chủ lấy từ ServerListType trong Server.ini.
+- **//changename** theo luật đặt tên mới. **//setsex** từ chối Kamael vì mỗi giới có nghề riêng.
+- **Rabbits và Race:** sự kiện thỏ kết thúc khi mở rương cuối. Cuộc đua chỉ nhận người đã đăng ký trước giờ chạy.
 
 ## Giữ nguyên hạn chế của Java
 

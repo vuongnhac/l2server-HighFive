@@ -15,7 +15,7 @@ internal sealed class Daily
     public Daily()
     {
         Every(5,0,()=>{if(Clock.Day==1)RaidFame.Crown();});
-        Every(6,30,()=>{foreach(var p in World.getPlayers())if(Esteem.Renew(p.P)){Esteem.Wind(p);p.broadcastUserInfo();}});
+        Every(6,30,()=>{CharacterBirthday.Congratulate();foreach(var p in World.getPlayers()){Nevit.Renew(p);if(Esteem.Renew(p.P)){Esteem.Wind(p);p.broadcastUserInfo();}}});
     }
 }
 /// <summary>Recommendations between players and the experience they bring (Recommendations, RecoBonus, Nevit's hourglass).</summary>
@@ -29,7 +29,7 @@ internal static class Esteem
         [7,14,21,28,35,42,50,50,50,50],[6,12,18,25,31,37,43,50,50,50],[5,11,16,22,27,33,38,44,50,50],[5,10,15,20,25,30,35,40,45,50]
     ];
     /// <summary>Half past six in the morning, the last time it passed.</summary>
-    static long Morning()
+    internal static long Morning()
     {
         var now=DateTimeOffset.FromUnixTimeMilliseconds(GameWorld.Millis).LocalDateTime;var at=now.Date.AddHours(6).AddMinutes(30);
         return new DateTimeOffset(at>now?at.AddDays(-1):at).ToUnixTimeMilliseconds();

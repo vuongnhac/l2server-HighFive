@@ -103,7 +103,7 @@ internal sealed class ItemTemplate
 }
 internal sealed class ItemData
 {
-    static readonly Lazy<Dictionary<int,ItemTemplate>> rows=new(()=>
+    static readonly Table<Dictionary<int,ItemTemplate>> rows=new(()=>
     {
         var more=File.ReadLines(Path.Combine(AppContext.BaseDirectory,"Data","item_details.tsv")).Select(l=>l.Split('\t')).ToDictionary(r=>int.Parse(r[0]));
         return File.ReadLines(Path.Combine(AppContext.BaseDirectory,"Data","items.tsv")).Select(l=>l.Split('\t')).Select(r=>new ItemTemplate(r,more.GetValueOrDefault(int.Parse(r[0])))).ToDictionary(t=>t.Id);
@@ -182,13 +182,16 @@ internal sealed class DroppedItem:WorldObject
     internal DroppedItem(Player source,ItemStack part,Location at):this(source,part.Id,part.Count,null,false,at,part){}
     /// <summary>What a monster of somebody's own field leaves behind. It lies in the shared world, near the place of the kill.</summary>
     internal DroppedItem(Player killer,int monster,Location at,int id,long count):this(killer,id,count,killer,false,new(at.getX()+Rnd.get(-50,50),at.getY()+Rnd.get(-50,50),at.getZ()+20),null,monster){}
-    DroppedItem(WorldObject source,int id,long count,Player? owner,bool raid,Location at,ItemStack? part,int dropper=0)
+    /// <summary>Something that has always lain here.</summary>
+    internal DroppedItem(Location at,int id):this(null,id,1,null,false,at,null){}
+    DroppedItem(WorldObject? source,int id,long count,Player? owner,bool raid,Location at,ItemStack? part,int dropper=0)
     {
-        ObjectId=GameWorld.Current.NextId();this.id=id;this.count=count;this.owner=owner;from=dropper==0?source.ObjectId:dropper;stack=part;
-        InstanceId=source.InstanceId;X=at.getX();Y=at.getY();Z=at.getZ();
+        ObjectId=GameWorld.Current.NextId();this.id=id;this.count=count;this.owner=owner;from=dropper==0?source?.ObjectId??0:dropper;stack=part;
+        InstanceId=source?.InstanceId??0;X=at.getX();Y=at.getY();Z=at.getZ();
         freeAt=GameWorld.Now+(raid?NpcConfig.RAID_DROP_PROTECTION_TIME:PROTECTION);
         bool herb=part==null&&ItemData.getInstance().getTemplate(id)?.hasExImmediateEffect()==true;long stay=herb?GeneralConfig.HERB_AUTO_DESTROY_TIME:GeneralConfig.AUTODESTROY_ITEM_AFTER*1000L;
-        // Zero keeps what lies on the ground for good.
+        // Zero keeps what lies on the ground for good. The cursed swords and the flags of the fortresses have their own time.
+        if(source==null||Curses.Is(id)||id==ItemDesk.COMBAT_FLAG)stay=0;
         if(stay>0)decay=ThreadPool.schedule(()=>decayMe(),stay);
         GameWorld.Current.Add(this);announced=true;
     }
@@ -207,12 +210,18 @@ internal sealed class DroppedItem:WorldObject
         yield return announced?Packet((int)ServerPackets.SPAWN_ITEM,ObjectId,id,X,Y,Z,stack,count,0)
             :Packet((int)ServerPackets.DROP_ITEM,from,ObjectId,id,X,Y,Z,stack,count,1);
     }
+    /// <summary>Whether somebody may take it now.</summary>
+    internal bool Free(Player p)=>Present&&p.InstanceId==InstanceId&&Allowed(p);
     bool Allowed(Player p)=>owner==null||GameWorld.Now>=freeAt||p==owner||p.Q.Group!=null&&p.Q.Group==owner.Q.Group;
+    /// <summary>Whether nobody has the first right to it any more.</summary>
+    internal bool Unclaimed=>Present&&(owner==null||GameWorld.Now>=freeAt);
+    internal void EatenBy(Npc n){n.broadcastPacket(new RawPacket(Packet((int)ServerPackets.GET_ITEM,n.ObjectId,ObjectId,X,Y,Z)));decayMe();}
     /// <summary>A pet takes the item for its master.</summary>
     internal bool PickUp(Pet pet)
     {
         var p=pet.Owner;
         if(!Present||pet.isDead()||pet.InstanceId!=InstanceId||ItemData.getInstance().getTemplate(id) is not {} item)return false;
+        if(Curses.Is(id)||id==ItemDesk.COMBAT_FLAG||Mercenaries.CastleOf(id)>0){p.sendPacket(new SystemMessage(SystemMessageId.YOU_HAVE_FAILED_TO_PICK_UP_S1).addItemName(id));return false;}
         if(!Allowed(p)){p.sendPacket(new SystemMessage(SystemMessageId.YOU_HAVE_FAILED_TO_PICK_UP_S1).addItemName(id));return false;}
         bool herb=item.hasExImmediateEffect();
         if(!herb&&!p.isInParty()&&!PetBag.Fits(pet,item,count)){p.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS);return false;}
@@ -227,11 +236,13 @@ internal sealed class DroppedItem:WorldObject
     {
         if(!Present||p.isDead()||p.InstanceId!=InstanceId)return false;
         if(!Allowed(p)){p.sendPacket(new SystemMessage(SystemMessageId.YOU_HAVE_FAILED_TO_PICK_UP_S1).addItemName(id));return false;}
+        if(id==ItemDesk.COMBAT_FLAG)return FortFlags.Take(p,this);
         var item=ItemData.getInstance().getTemplate(id);
         bool herb=item?.hasExImmediateEffect()==true;
         if(!herb&&(p.P.Bag.GetValueOrDefault(id)==0||!ItemStack.Stackable(id))&&!p.getInventory().validateCapacity(1)){p.sendPacket(SystemMessageId.YOUR_INVENTORY_IS_FULL);return false;}
         p.broadcastPacket(new RawPacket(Packet((int)ServerPackets.GET_ITEM,p.ObjectId,ObjectId,X,Y,Z)));
-        decayMe();
+        decayMe();Mercenaries.Own.Taken(this);
+        if(Curses.Is(id)){p.addItem(ItemProcessType.PICKUP,id,1,this,true);return true;}
         if(!herb&&PartyLoot.Share(p,id,count,stack,this))return true;
         if(stack!=null)
         {
@@ -257,6 +268,7 @@ internal sealed class MultisellData
     internal sealed record Shown(int List,Offer[] Offers,Npc? Seller);
     static readonly MultisellData instance=new();
     static readonly Dictionary<int,XElement?> lists=[];
+    internal static void Forget()=>lists.Clear();
     public static MultisellData getInstance()=>instance;
     static XElement? Load(int id)
     {
@@ -306,7 +318,7 @@ internal sealed class MultisellData
         }
         return Packet((int)ServerPackets.MULTI_SELL_LIST,[..fields]);
     }
-    static long Special(Player p,int id)=>id switch{-200=>p.getClan()?.Reputation??0,-300=>p.getFame(),_=>0};
+    static long Special(Player p,int id)=>id switch{-200=>p.getClan()?.Reputation??0,-300=>p.getFame(),CafePoints.ITEM=>p.P.CafePoints,_=>0};
     /// <summary>Completes a purchase, all or nothing.</summary>
     internal bool Choose(Player p,int listId,int entry,long amount)
     {
@@ -317,7 +329,7 @@ internal sealed class MultisellData
         var needs=offer.Costs.GroupBy(c=>c.Id).Select(g=>(Id:g.Key,Count:g.Sum(c=>c.Keep?c.Count:c.Count*amount),Keep:g.All(c=>c.Keep))).ToArray();
         foreach(var need in needs)
         {
-            if(need.Id<0&&(need.Id!=-300&&!p.isClanLeader()||Special(p,need.Id)<need.Count)){p.sendPacket(need.Id==-300?(SystemMessageId)2327:SystemMessageId.THE_CLAN_REPUTATION_SCORE_IS_TOO_LOW);return false;}
+            if(need.Id<0&&(need.Id==-200&&!p.isClanLeader()||Special(p,need.Id)<need.Count)){p.sendPacket(need.Id==CafePoints.ITEM?SystemMessageId.YOU_ARE_SHORT_OF_ACCUMULATED_POINTS:need.Id==-300?(SystemMessageId)2327:SystemMessageId.THE_CLAN_REPUTATION_SCORE_IS_TOO_LOW);return false;}
             if(need.Id>0&&p.P.Bag.GetValueOrDefault(need.Id)<need.Count)
             {
                 p.sendPacket(new SystemMessage(SystemMessageId.S2_UNIT_S_OF_THE_ITEM_S1_IS_ARE_REQUIRED).addItemName(need.Id).addLong(need.Count));return false;
@@ -326,12 +338,14 @@ internal sealed class MultisellData
         if(!Trade.Exchange(p.Q,needs.Where(n=>n.Id>0&&!n.Keep).Select(n=>new Trade.Goods(n.Id,n.Count)).ToArray(),offer.Goods.Where(g=>g.Id>0).Select(g=>new Trade.Goods(g.Id,g.Count*amount)).ToArray()))return false;
         foreach(var need in needs)
         {
+            if(need.Id==CafePoints.ITEM)CafePoints.Change(p,-need.Count);
             if(need.Id==-300)p.setFame(p.getFame()-(int)need.Count);
             if(need.Id==-200)p.getClan()!.addReputationScore(-(int)need.Count);
         }
         foreach(var g in offer.Goods)
         {
             if(g.Id==-300)p.setFame(p.getFame()+(int)(g.Count*amount));
+            else if(g.Id==CafePoints.ITEM)CafePoints.Change(p,g.Count*amount);
             else if(g.Id==-200)p.getClan()?.addReputationScore((int)(g.Count*amount));
             else p.sendPacket(g.Count*amount>1?new SystemMessage(SystemMessageId.YOU_HAVE_EARNED_S2_S1_S).addItemName(g.Id).addLong(g.Count*amount):new SystemMessage(SystemMessageId.YOU_HAVE_EARNED_S1).addItemName(g.Id));
         }
@@ -344,6 +358,8 @@ internal static class BuyList
 {
     internal sealed record Goods(int Id,long Price,long Stock,int Restock);
     static readonly Dictionary<int,(int[] Npcs,Goods[] Goods)?> lists=[];
+    /// <summary>The lists are read again when a shop next opens. What was bought of the rare goods stays bought.</summary>
+    internal static void Forget()=>lists.Clear();
     static readonly Dictionary<GameWorld,Dictionary<(int,int),(long Left,long At)>> stock=[];
     static (int[] Npcs,Goods[] Goods)? Load(int id)
     {
@@ -453,7 +469,7 @@ internal sealed class TeleportHolder(string name,TeleportType type,List<Teleport
 internal sealed class TeleporterData
 {
     static readonly TeleporterData instance=new();
-    static readonly Lazy<Dictionary<(int,string),TeleportHolder>> all=new(Load);
+    static readonly Table<Dictionary<(int,string),TeleportHolder>> all=new(Load);
     public static TeleporterData getInstance()=>instance;
     static Dictionary<(int,string),TeleportHolder> Load()
     {

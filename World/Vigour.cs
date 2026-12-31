@@ -11,7 +11,7 @@ internal sealed partial class Player
     /// <summary>The part of a point that the saved whole number cannot hold.</summary>
     double vigourRest;
     internal static int VigourLevel(int points){int level=0;while(level<vigourSteps.Length&&points>vigourSteps[level])level++;return level;}
-    internal double VigourRate=>!PlayerConfig.ENABLE_VITALITY?1:VigourLevel(P.Vitality) switch
+    internal double VigourRate=>!PlayerConfig.ENABLE_VITALITY?1:(Nevit.Blesses(this)?vigourSteps.Length:VigourLevel(P.Vitality)) switch
     {
         0=>1,1=>RatesConfig.RATE_VITALITY_LEVEL_1,2=>RatesConfig.RATE_VITALITY_LEVEL_2,3=>RatesConfig.RATE_VITALITY_LEVEL_3,_=>RatesConfig.RATE_VITALITY_LEVEL_4
     };
@@ -23,7 +23,7 @@ internal sealed partial class Player
             if(isLucky())return;
             if(points<0)
             {
-                int spend=(int)Effects.Modify("vitalityConsumeRate",1);
+                int spend=Nevit.Blesses(this)?-10:(int)Effects.Modify("vitalityConsumeRate",1);
                 if(spend==0)return;
                 if(spend<0)points=-points;
             }

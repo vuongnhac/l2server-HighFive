@@ -228,7 +228,7 @@ internal sealed class Realm
         int race=r.ReadInt32(),sex=r.ReadInt32(),job=r.ReadInt32();
         for(int i=0;i<6;i++)r.ReadInt32();
         int hair=r.ReadInt32(),color=r.ReadInt32(),face=r.ReadInt32();
-        if(!Regex.IsMatch(name,@"\A[A-Za-z][A-Za-z0-9]{1,15}\z"))return 4;
+        if(!Nameable(name))return 4;
         if(!Jobs.TryGetValue(job,out var t)||race!=t.Race||sex is <0 or >1||
             (job>=123 && job-123!=sex)||hair<0||hair>(sex==0?4:6)||color is <0 or >3||face is <0 or >2)return 0;
         lock(gate)
@@ -249,6 +249,11 @@ internal sealed class Realm
     }
     /// <summary>New characters start with it, and so do those saved before vitality was counted.</summary>
     static int FirstVitality=>HighFiveWorld.PlayerConfig.ENABLE_VITALITY?Math.Clamp(HighFiveWorld.PlayerConfig.STARTING_VITALITY_POINTS,1,20000):0;
+    /// <summary>Whether a character may be called so.</summary>
+    internal static bool Nameable(string name)=>Regex.IsMatch(name,@"\A[A-Za-z][A-Za-z0-9]{1,15}\z");
+    /// <summary>The highest rank among the characters of an account.</summary>
+    internal int RankOf(string name){lock(gate)return users[name].Heroes.Select(h=>h.Progress.AccessLevel).DefaultIfEmpty().Max();}
+    internal int Playing{get{lock(gate)return playing.Count;}}
     public void SavePosition(string name,Hero hero)
     {
         lock(gate)

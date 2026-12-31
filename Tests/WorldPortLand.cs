@@ -29,7 +29,9 @@ internal static partial class WorldPortChecks
         {
             var t=new TestWorld();var geo=GeoEngine.getInstance();var rnd=new Random(5);var bad=new List<string>();int tried=0;
             var herd=t.W.Objects.Values.OfType<Npc>().Where(n=>n.T.Kind=="Monster"&&n.InstanceId==0&&n.Present&&!n.T.Flying&&geo.hasGeo(n.X,n.Y)&&!ZoneManager.Wet(n.X,n.Y,n.Z)).OrderBy(_=>rnd.Next()).ToArray();
-            var a=new Seat(t,"Anna",85,herd[0]);a.World.setInvul(true);
+            // The guards of the catacombs throw out whoever fights for neither side.
+            t.W.Signs.OverrideTime=new DateTime(2024,1,1,18,0,0).AddDays(3);
+            var a=new Seat(t,"Anna",85,herd[0]);a.World.setInvul(true);Pass(t,100,a);Check(t.W.Signs.Enroll(a.World.ObjectId,2,1),"one of Dawn");
             foreach(var m in herd.Take(70))
             {
                 if(m.isDead()||!m.Present)continue;

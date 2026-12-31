@@ -131,6 +131,7 @@ internal static class ItemDesk
 {
     const int DROP_RANGE=150,DROP_HEIGHT=50,CRYSTALLIZE=248,INTERACTION=150;
     internal const int COMBAT_FLAG=9819;
+    const int FORMAL_WEAR=6408;
     internal static SystemMessage Named(M plain,M enchanted,ItemStack i)=>i.Enchant>0?new SystemMessage(enchanted).addInt(i.Enchant).addItemName(i.Id):new SystemMessage(plain).addItemName(i.Id);
     /// <summary>Whether the character may give this item away or break it right now.</summary>
     internal static bool Movable(Player p,ItemStack? i)=>i!=null&&p.P.Bag.Find(i.Oid)==i&&p.Desk.Scroll!=i&&p.Desk.Stone!=i&&!Tied(p,i);
@@ -185,6 +186,7 @@ internal static class ItemDesk
     {
         if(p.isCastingNow()){p.sendPacket(M.YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK);return false;}
         int part=t.getBodyPart();
+        if(i.Id==COMBAT_FLAG||i.Id==FORMAL_WEAR&&p.isCursedWeaponEquipped())return false;
         if(part is Part.LR_HAND or Part.L_HAND or Part.R_HAND)
         {
             if(p.P.Bag.Worn(Doll.RHAND)?.Id==COMBAT_FLAG||p.isMounted()||p.Effects.Has(EffectFlag.DISARMED))return Unfit(p);
@@ -195,6 +197,13 @@ internal static class ItemDesk
         // A blow already under way is finished with the old weapon.
         if(p.isAttackingNow())ThreadPool.schedule(()=>Swap(p,i,t),p.AttackEnds-GameWorld.Now);else Swap(p,i,t);
         return true;
+    }
+    /// <summary>A cursed sword or a flag comes into the hands by itself.</summary>
+    internal static void Force(Player p,ItemStack i)
+    {
+        var before=p.P.Bag.Wearing.ToArray();p.P.Bag.Wear(i,GearSheet.Talismans(p.P));
+        foreach(var old in before.Where(o=>!o.Worn)){Discharge(old);if(old.T?.Unequip is {} last)last.getSkill().applyEffects(p,p);}
+        TrimTalismans(p);p.WearSkills();p.Changed();
     }
     static void Swap(Player p,ItemStack i,ItemTemplate t)
     {
@@ -234,6 +243,8 @@ internal static class ItemDesk
         if(t.getType2()==3){p.sendPacket(M.YOU_CANNOT_USE_QUEST_ITEMS);return false;}
         if(p.isControlBlocked()||p.isDead()||p.Watching!=null||!i.Worn&&!OlympiadRules.Allows(p,i))return false;
         if(!i.Worn&&!ItemConditions.Meets(p,t,true))return false;
+        // Besides fishing shots.
+        if(p.isFishing()&&i.Id is <6535 or >6540){p.sendPacket(M.YOU_CANNOT_DO_THAT_WHILE_FISHING_3);return false;}
         int delay=t.Field("reuse_delay"),group=t.Field("shared_reuse_group");
         if(delay>0&&Math.Max(p.Desk.Reuse(i),p.Desk.GroupReuse(group)) is >0 and var left)
         {
@@ -264,6 +275,7 @@ internal static class ItemDesk
     // Getting rid of things
     internal static bool Drop(Player p,int oid,long count,int x,int y,int z)
     {
+        if(p.isFishing()){p.sendPacket(M.YOU_CANNOT_DO_THAT_WHILE_FISHING_2);return false;}
         var i=p.P.Bag.Find(oid);
         if(i?.T is not {} t||count==0||!Movable(p,i)||!t.Dropable||i.Augment!=0||p.isInsideZone(ZoneId.NO_ITEM_DROP))
         {
@@ -576,7 +588,7 @@ internal static class Shots
     // Bows
     internal static bool Shoots(Player p)=>Weapon(p)?.T!.GearType is "BOW" or "CROSSBOW";
     /// <summary>Distance at which the weapon in hand still hits, measured between the edges of both bodies.</summary>
-    internal static int Reach(Progress p)=>Math.Max(40,(int)(p.Bag.Worn(Doll.RHAND)?.T?.Stat("pAtkRange",40)??40));
+    internal static int Reach(Progress p)=>Math.Max(40,(int)(p.Shape is {} form&&(form.Of(p.Female)?.Own("pAtkRange",p.Level)is >0 and var own?own:form.UsesWeapon?0:40) is >0 and var limb?limb:p.Bag.Worn(Doll.RHAND)?.T?.Stat("pAtkRange",40)??40));
     /// <summary>Everything a blow costs before it is struck: arrows and the mana of the bow. False when there is not enough.</summary>
     internal static bool Draw(Player p)
     {
@@ -598,7 +610,7 @@ internal static class Shots
         return true;
     }
     /// <summary>How long a bow or crossbow needs from one shot to the next; the swing itself may take longer.</summary>
-    internal static int Pause(Player p)=>Weapon(p)?.T is {} t&&t.GearType is "BOW" or "CROSSBOW"?(int)(Weapon(p)!.T!.Field("reuse_delay")*333.0/Math.Max(1,p.getPAtkSpd())):0;
+    internal static int Pause(Player p)=>p.Template is {} form&&form.AttackType is not("BOW" or "CROSSBOW")?0:Weapon(p)?.T is {} t&&t.GearType is "BOW" or "CROSSBOW"?(int)(Weapon(p)!.T!.Field("reuse_delay")*333.0/Math.Max(1,p.getPAtkSpd())):0;
     /// <summary>What the attack packet shows: whether shots were used and of which grade. S80 and S84 count as S (Java getCrystalTypePlus): the client has no light for higher numbers.</summary>
     internal static byte Mark(Player p,bool used)=>used?(byte)(16|Math.Min(5,Weapon(p)?.T!.GradeLevel??0)):(byte)0;
 

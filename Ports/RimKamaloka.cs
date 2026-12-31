@@ -338,8 +338,7 @@ internal class RimKamaloka : WorldScript
 			{
 				NpcHtmlMessage htmlPacket = new NpcHtmlMessage(npc.getObjectId());
 				string htmltext = getHtm(player, "npc_rim_maker002_" + npc.getCastle().getResidenceId() + ".htm");
-				// The shipped configuration has no PC cafe points, so none are asked for.
-				htmltext = htmltext.replace("; <font color=\"LEVEL\">1000 PC Cafe points</font> are required", "");
+				if (!PremiumSystemConfig.PC_CAFE_ENABLED) htmltext = htmltext.replace("; <font color=\"LEVEL\">1000 PC Cafe points</font> are required", "");
 
 				htmlPacket.setHtml(htmltext);
 				player.sendPacket(htmlPacket);
@@ -824,6 +823,18 @@ internal class RimKamaloka : WorldScript
 					return false;
 				}
 			}
+		}
+
+		if (PremiumSystemConfig.PC_CAFE_ENABLED)
+		{
+			if (player.P.CafePoints < 1000)
+			{
+				NpcHtmlMessage htmlPacket = new NpcHtmlMessage(npc.getObjectId());
+				htmlPacket.setHtml(getHtm(player, "npc_rim_maker003.htm"));
+				player.sendPacket(htmlPacket);
+				return false;
+			}
+			CafePoints.Change(player, -1000);
 		}
 
 		return true;

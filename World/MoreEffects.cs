@@ -218,6 +218,7 @@ internal static class MoreEffects
             switch(e.Name)
             {
                 case "FakeDeath":p?.Arise();break;
+                case "Transformation":p?.FormOver(e.Int("id"));break;
                 case "Hide":if(p!=null&&!p.Hiding&&!p.Effects.Running("Hide"))p.setInvisible(false);break;
                 case "Distrust" or "Passive":if(on is Npc{Removed:false} n&&!n.isDead()){n.clearAggroList();n.setTarget(null);n.setWalking();n.getAI().setIntentionActive();}break;
                 case "Grow":if(on is Npc small&&small.T.GrownRadius>0){small.setCollisionRadius(small.T.Radius);small.setCollisionHeight(small.T.Height);if(small.Present)small.broadcastInfo();}break;

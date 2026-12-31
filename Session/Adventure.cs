@@ -37,7 +37,7 @@ internal sealed partial class Adventure
     public bool Dead=>hp<=0;
     public Adventure(Hero h,Func<byte[],Task> output,Action commit,ScriptGlobals? globals=null)
     {
-        send=output;save=commit;player=new(h.Progress,h.Job,h.Id){Name=h.Name};
+        send=packet=>{Relay(packet);return output(packet);};save=commit;player=new(h.Progress,h.Job,h.Id){Name=h.Name};
         stats=Realm.Jobs[h.Job];h.Progress.Outfit(h.Job);
         if(player.P.ReturnPoint is {} back){player.P.InstanceId=0;player.P.ReturnPoint=null;player.teleToLocation(back);}
         scene.Hellbound=h.Progress.Hellbound=globals?.Island([h.Progress.Hellbound])??h.Progress.Hellbound;
@@ -165,7 +165,11 @@ internal sealed partial class Adventure
     {
         int level=h.Level;
         m.Aggro=false;m.Respawn=m.NoRespawn?long.MaxValue:now+HellboundSpawns.Delay(m.Home);
-        bool mine=target==m;m.OwnHarm=m.CompanionHarm=0;
+        long others=m.Strangers.Values.Sum();double part=others==0?1:(double)(m.OwnHarm+m.CompanionHarm)/Math.Max(1,m.OwnHarm+m.CompanionHarm+others);
+        // Who helped has a part of the experience. The loot and what the quest makes of it stay with the character it came for.
+        if(others>0&&!m.Unlocked)foreach(var help in m.Strangers.Where(s=>s.Key.Present&&s.Key.asPlayer()!=null).GroupBy(s=>s.Key.asPlayer()!))
+            if(!help.Key.isDead())help.Key.Savour(W.Rewards.Alone(help.Key,m.T,(1-part)*help.Sum(s=>s.Value)/others),m.Id);
+        bool mine=target==m;m.OwnHarm=m.CompanionHarm=0;m.Strangers.Clear();
         if(mine){Stop();target=null;}
         if(preys.GetValueOrDefault(m)?.Spoiler is >0 and var who&&m.Spoiler==0)m.Spoiler=who;
         m.Sweep=avatar!=null&&m.Spoiler!=0?W.Leavings.Spoil(m.T,new(m.T.Kind=="RaidBoss",m.T.Level,avatar,h.Level)):null;
@@ -177,7 +181,7 @@ internal sealed partial class Adventure
         if(m.T.Id==29163)scene.Globals.TiatDefeated(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         if(avatar!=null)
         {
-            if(!m.Unlocked)avatar.Savour(W.Rewards.Alone(avatar,m.T),m.Id);
+            if(!m.Unlocked)avatar.Savour(W.Rewards.Alone(avatar,m.T,part),m.Id);
         }
         else {var (xp,sp)=W.Rewards.Worth(m.T,level,1);p.Xp+=DragonPet.Award(player,Penitent.Award(player,(long)xp));p.Sp+=(int)sp;}
         foreach(var (item,count) in W.Leavings.Drops(W.Rewards.Table(m.T,m.Unlocked),new(m.T.Kind=="RaidBoss",m.T.Level,avatar,level)))
@@ -186,6 +190,7 @@ internal sealed partial class Adventure
             if(avatar!=null&&W.ItemData.getInstance().getTemplate(item)!=null)_=new W.DroppedItem(avatar,m.Id,new(m.X,m.Y,m.Z),item,count);
             else p.Grant(item,count);
         }
+        if(avatar!=null)foreach(var (item,count) in W.RunningEvents.Drops(m.T,avatar))_=new W.DroppedItem(avatar,m.Id,new(m.X,m.Y,m.Z),item,count);
         // The corpse stays for a while, or the client has nothing left to show the last blow on.
         corpses[m.Id]=now+((m.T.CorpseTime>0?m.T.CorpseTime:7)+(m.Spoiler!=0?W.NpcConfig.SPOILED_CORPSE_EXTEND_TIME:0))*1000L;
         Forget(m.Id);lastFallen=m.Id;
@@ -261,6 +266,7 @@ internal sealed partial class Adventure
     }
     public async Task Tick(Hero h,long now)
     {
+        if(avatar!=null){PlayAlone(h,now);W.Voiced.Purse(avatar);}
         await Chase(h,now);await Bury(now);
         Bind(h,now);PullStands();await Land(h,now);
         int previous=h.Level;
@@ -365,7 +371,7 @@ internal sealed partial class Adventure
             if(!m.Aggro)continue;
             if(Dead&&rival==null||distance>1300||double.Hypot(fx-m.Home.X,fy-m.Home.Y)>1600||Math.Abs(fz-m.Z)>300)
             {
-                m.Aggro=false;m.OwnHarm=m.CompanionHarm=0;m.Hp=m.T.Hp;
+                m.Aggro=false;m.OwnHarm=m.CompanionHarm=0;m.Strangers.Clear();m.Hp=m.T.Hp;
                 await send(Packet(38,m.Id));
                 if(!m.CanReturn)continue;
                 await send(Packet(47,m.Id,m.Home.X,m.Home.Y,m.Home.Z,m.X,m.Y,m.Z));
@@ -613,7 +619,7 @@ internal sealed partial class Adventure
                 if(!second&&op==ClientPackets.ACTION)break;
         if(m.T.Id is >=36572 and <=36580&&m.Distance(h)<=100&&scene.Estates.Battle.Take(player,scene.Wrap(m))){await FlushScene();break;}
                 if(!m.T.Hostile&&!m.EscortTarget){await Talk(h,m);break;}
-                if(avatar is {Sitting:true} or {Stall:not null}){await send([31]);break;}
+                if(avatar is {Sitting:true} or {Stall:not null}||player.isTransformed()&&player.P.Shape is {CanAttack:false}){await send([31]);break;}
                 if(m.Distance(h)>Arm(m.T.Radius)){if(!Pursue(h,new(m.Id,Place(m),Arm(m.T.Radius)-5,W.Shots.Reach(player.P),Repeat(ClientPackets.ATTACK,m.Id)),now))await send([31]);break;}
                 if(Math.Abs(h.Z-m.Z)>180){await send([31]);break;}
                 if(avatar is {} eyes&&!W.GeoEngine.getInstance().canSeeTarget(h.X,h.Y,h.Z,m.X,m.Y,m.Z,eyes.InstanceId)){eyes.sendPacket(SystemMessageId.CANNOT_SEE_TARGET);await send([31]);break;}

@@ -19,12 +19,13 @@ def exact(s,n):
     return data
 def recv(s,op=None):
     body=exact(s,struct.unpack('<H',exact(s,2))[0]-2)
-    # Once a character is in the world, five things may come between any two answers: the end of the protection
+    # Once a character is in the world, seven things may come between any two answers: the end of the protection
     # against monsters (system message 3108), the shadow of the Mother Tree over
     # newborn elves (system messages 114 and 115), the colour of the compass
     # (ExSetCompassZoneCode), the state of the recommendations
-    # (ExVoteSystemInfo) and, in the evening, the call to the Grand Olympiad (system message 1641).
-    while op is not None and (body[:3] in (b"\xfe\xc9\x00",b"\xfe\x33\x00") or body[:5] in (b"\x62\x69\x06\x00\x00",b"\x62\x72\x00\x00\x00",b"\x62\x73\x00\x00\x00",b"\x62\x24\x0c\x00\x00") or body[0]!=op and body[0] in (12,8,24,37,38)):
+    # (ExVoteSystemInfo), the state of Nevit's blessing (ExNavitAdvent...), the period of the Seven Signs (system messages 1260 to 1263) and, in the evening,
+    # the call to the Grand Olympiad (system message 1641).
+    while op is not None and (body[:3] in (b"\xfe\xc9\x00",b"\xfe\x33\x00",b"\xfe\xdf\x00",b"\xfe\xe0\x00",b"\xfe\xe1\x00") or body[:1]==b"\x62" and 1260<=word(body,1)<=1263 or body[:5] in (b"\x62\x69\x06\x00\x00",b"\x62\x72\x00\x00\x00",b"\x62\x73\x00\x00\x00",b"\x62\x24\x0c\x00\x00") or body[0]!=op and body[0] in (12,8,24,37,38)):
         body=exact(s,struct.unpack("<H",exact(s,2))[0]-2)
     if op is not None: assert body[0]==op,(op,body.hex()[:40])
     return body
@@ -91,6 +92,8 @@ def host(folder):
             p.stdin.write("OnlyLocal42\n")
             p.stdin.flush()
             line=p.stdout.readline().split()
+            # Those who stayed without a client are announced before the ports.
+            while line and not line[-1].isdigit():line=p.stdout.readline().split()
             yield int(line[-3]),int(line[-1])
         finally:
             log,_=p.communicate('\n',timeout=10)

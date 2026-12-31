@@ -51,7 +51,7 @@ internal sealed partial class Adventure:W.IWorldSession
         zoneScripts=zoneScripts.Where(q=>!common.Contains(q)).ToArray();
     }
     void W.IWorldSession.Attach(W.Player p){avatar=p;p.KnownClass=player.getClassId();}
-    internal void LeaveWorld(){if(avatar!=null)shared!.Leave(avatar);avatar=null;}
+    internal void LeaveWorld(){if(avatar!=null){FadeAll();shared!.Leave(avatar);}avatar=null;}
     /// <summary>The knock-back or flight the client already saw and the server still has to follow.</summary>
     public Location? TakeSlide(){var to=slide;slide=null;return to;}
     /// <summary>Moves the shared character to where the session has it and keeps the two instance systems apart.</summary>
@@ -129,13 +129,13 @@ internal sealed partial class Adventure:W.IWorldSession
     void W.IWorldSession.Halt()=>Stop();
     int W.IWorldSession.Reach=>StepLimit;
     Hero W.IWorldSession.Self=>self;
-    byte[]? W.IWorldSession.Portrait()=>Look(self,avatar!,Dead,attacking);
+    byte[]? W.IWorldSession.Portrait(W.Npc? image)=>image==null?Look(self,avatar!,Dead,attacking):Look(self,avatar!,image.isDead(),image.isInCombat(),image);
     byte Side=>(byte)(avatar?.getTeam()??0);
     void W.IWorldSession.Defeated(W.Creature? by)
     {
         shared!.Broadcast(avatar!,Packet(0,self.Id,new int[7]));
         if(fallen)return;
-        fallen=true;Stop();player.Effects.Remove(4082);player.Outbox.Enqueue(Packet(0,self.Id,1,W.Siege.Choices(avatar!)));
+        fallen=true;Stop();player.Effects.Remove(4082);player.Outbox.Enqueue(Packet(0,self.Id,avatar!.canStandUp()?1:0,W.Siege.Choices(avatar!)));
     }
     void W.IWorldSession.Changed()=>player.Dirty=true;
     /// <summary>A death by this session's own monsters is news to the shared world.</summary>
@@ -144,7 +144,7 @@ internal sealed partial class Adventure:W.IWorldSession
         if(avatar==null||!Dead||fallen||avatar.InOlympiad)return;
         fallen=true;avatar.Fall(null);
     }
-    string SkillKey()=>string.Join(',',player.P.Learned.OrderBy(s=>s.Key).Select(s=>s.Key+"-"+s.Value))+"|"+string.Join(',',GearSheet.Skills(player.P).Select(s=>s.Id+"-"+s.Level).Order());
+    string SkillKey()=>string.Join(',',player.P.Learned.OrderBy(s=>s.Key).Select(s=>s.Key+"-"+s.Value))+"|"+string.Join(',',GearSheet.Skills(player.P).Select(s=>s.Id+"-"+s.Level).Order())+(player.P.Shape is {} form?"|"+form.Id+"-"+player.P.Level:"");
     /// <summary>Tells the client, the shared scripts and onlookers what changed since the last update.</summary>
     void Announce(Hero h)
     {
@@ -157,7 +157,7 @@ internal sealed partial class Adventure:W.IWorldSession
         {
             // PlayerStat.addLevel
             avatar.setCurrentCp(avatar.getMaxCp());avatar.broadcastPacket(new W.SocialAction(avatar.ObjectId,W.SocialAction.LEVEL_UP));
-            avatar.sendPacket(SystemMessageId.YOUR_LEVEL_HAS_INCREASED);
+            avatar.sendPacket(SystemMessageId.YOUR_LEVEL_HAS_INCREASED);W.Nevit.Add(avatar,2000);
         }
         if(before!=h.Level)shared!.Players.Raise(W.EventType.ON_PLAYER_LEVEL_CHANGED,avatar,new W.OnPlayerLevelChanged(avatar,before,h.Level));
         if(avatar.KnownClass!=player.getClassId())
@@ -190,7 +190,7 @@ internal sealed partial class Adventure:W.IWorldSession
         s.Shadow.InstanceId=player.P.InstanceId;
         b.X=s.X=n.X;b.Y=s.Y=n.Y;b.Z=s.Z=n.Z;b.Hp=s.Hp=n.isDead()?0:Math.Max(1,(int)n.getCurrentHp());b.Mp=s.Mp=(int)n.getCurrentMp();
         b.Aggro=s.Aggro=n.getHating(avatar)>0;b.Invulnerable=s.Invul=n.isInvul();b.CoreDisabled=s.Core=n.isCoreAIDisabled();b.Rooted=s.Rooted=n.isImmobilized();
-        b.Undying=s.Undying=n.isUndying();b.Running=s.Running=n.isRunning();b.Spoiler=n.Spoiler;b.Overhit=n.Overhit;
+        b.Champion=n.Champion;b.Undying=s.Undying=n.isUndying();b.Running=s.Running=n.isRunning();b.Spoiler=n.Spoiler;b.Overhit=n.Overhit;
         s.Value=n.getScriptValue();s.Shadow.setScriptValue(s.Value);
     }
     /// <summary>Carries what a quest did to its view of the NPC over to the NPC everyone sees.</summary>
@@ -305,6 +305,7 @@ internal sealed partial class Adventure:W.IWorldSession
     {
         if(command.StartsWith("admin_"))return W.Admin.Run(avatar!,command.TrimEnd());
         if(command.StartsWith("_diary?")||command.StartsWith("_match?"))return W.Heroes.Follow(avatar!,command);
+        if(command.StartsWith("voice .",StringComparison.Ordinal))return Offered(command)&&W.Voiced.Run(avatar!,command[6..].TrimEnd());
         if(W.NpcView.Knows(command))return (avatar!.isGM()||Offered(command))&&W.NpcView.Run(avatar,command);
         if(W.Boards.Knows(command))return W.Boards.Follow(avatar!,command);
         const string move="_olympiad?command=move_op_field&field=";
@@ -318,6 +319,8 @@ internal sealed partial class Adventure:W.IWorldSession
     void Meet(Hero h,W.Npc n)
     {
         if(!n.canInteract(avatar!)||Math.Abs(n.Z-h.Z)>180){player.Post([31]);return;}
+        // Nobody wants to talk to the bearer of a cursed sword.
+        if(avatar!.isCursedWeaponEquipped()){avatar.Target=avatar;player.Post([31]);return;}
         avatar!.Folk=n;var offers=Offers(n);offerQuests=offers.Count>0;
         try
         {
@@ -438,8 +441,19 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(thing is W.Summon own&&own==avatar.Beast&&avatar.Target==own){avatar.Post(Packet((int)ServerPackets.PET_STATUS_SHOW,own.Type));return Refuse();}
                 if(thing is W.DroppedItem loot)
                 {
+                    if(W.Mercenaries.Refuses(avatar,loot.getId())){Stop();avatar.Target=loot;return Refuse();}
                     if(avatar.calculateDistance2D(loot)<=PickUpRange&&Math.Abs(avatar.Z-loot.Z)<=180){Collect(h,loot);return true;}
                     return Pursue(h,new(id,Place(loot),PickUpRange-6,10,(at,_)=>{Collect(at,loot);return Task.CompletedTask;},true),now)||Refuse();
+                }
+                if(thing is W.StaticObject fixture)
+                {
+                    if(avatar.Target!=fixture)
+                    {
+                        Stop();target=null;forced=null;avatar.Target=fixture;
+                        player.Post(Packet(185,id,(short)0,0));player.Post(Packet(35,h.Id,id,h.X,h.Y,h.Z,0));return true;
+                    }
+                    if(!avatar.isInsideRadius2D(fixture,W.StaticObject.REACH))return Pursue(h,new(id,Place(fixture),W.StaticObject.REACH-20,20,Repeat(ClientPackets.ACTION,id)),now)||Refuse();
+                    fixture.Use(avatar);return Refuse();
                 }
                 if(thing is not W.Creature on||on is W.Npc {T.Targetable:false})return Refuse();
                 bool again=avatar.Target==on,enemy=Hostile(on);
@@ -456,7 +470,7 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(!again&&op==ClientPackets.ACTION)return true;
                 if(enemy)
                 {
-                    if(on.isDead()||avatar.Sitting||avatar.Stall!=null||avatar.isAttackingDisabled())return Refuse();
+                    if(on.isDead()||avatar.isTransformed()&&avatar.getTransformation() is {CanAttack:false}||avatar.Sitting||avatar.Stall!=null||avatar.isAttackingDisabled())return Refuse();
                     if(avatar.calculateDistance2D(on)>Arm(on.getCollisionRadius()))return Pursue(h,new(id,Place(on),Arm(on.getCollisionRadius())-5,W.Shots.Reach(player.P),Repeat(ClientPackets.ATTACK,id)),now)||Refuse();
                     if(!InReach(on))return Refuse();
                     Halt(h);
@@ -486,12 +500,13 @@ internal sealed partial class Adventure:W.IWorldSession
                 return Leave();
             case ClientPackets.REQUEST_MAGIC_SKILL_USE when avatar.Sitting||avatar.Stall!=null:avatar.sendPacket(SystemMessageId.YOU_CANNOT_MOVE_WHILE_SITTING);return Refuse("sitting or keeping a store");
             case ClientPackets.REQUEST_MAGIC_SKILL_USE:
-                int spell=r.ReadInt32();bool force=r.BaseStream.Length-r.BaseStream.Position>=4&&r.ReadInt32()!=0;
+                int spell=r.ReadInt32();if(!avatar.FormAllows(spell))return Refuse("not a skill of the form");bool force=r.BaseStream.Length-r.BaseStream.Position>=4&&r.ReadInt32()!=0;
                 if(spell is 844 or 845 or 847||avatar.Target==null&&spell is 3 or 254 or 1177 or 1216)return Leave();
                 var skill=avatar.getKnownSkill(spell)??(spell==254&&CanSpoil(h)?W.SkillData.getInstance().getSkill(254,1):null);
                 if(skill==null)return Leave();
                 if(skill.isPassive()||now<cast||player.isAffectedBySkill(6148))return Refuse(now<cast?$"own skill still busy for {cast-now} ms":"passive skill or sealed");
                 SkillLog.Note(h.Id,"FLOW shared world");
+                if(W.Angling.Refuses(avatar,skill) is {} hooked)return Refuse(hooked);
                 if(skill.isToggle()&&avatar.isAffectedBySkill(spell)){avatar.getEffectList().stopSkillEffects(spell);return true;}
                 if(spell==3&&player.getActiveWeaponInstance()?.getItemType() is not (WeaponType.SWORD or WeaponType.BLUNT))return Refuse("needs a sword or blunt weapon");
                 // Skills reach the monsters of the character's own field through their view in the shared world.
@@ -502,6 +517,7 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(!skill.TargetsSelf&&skill.getCastRange()>0&&avatar.Target is W.Creature aim&&avatar.calculateDistance2D(aim)>skill.getCastRange()+avatar.getCollisionRadius()+aim.getCollisionRadius())
                 {
                     if(!W.SkillCaster.checkUseConditions(avatar,skill))return Refuse("cannot be used now");
+                    if(avatar.getTransformation() is {UsesWeapon:false}){avatar.sendPacket(SystemMessageId.THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED);return Refuse("target out of range");}
                     double reach=skill.getCastRange()+avatar.getCollisionRadius()+aim.getCollisionRadius();
                     var place=field&&target is {} prey?Place(prey):Place(aim,aim.isDead());
                     if(Pursue(h,new(aim.ObjectId,place,reach-5,skill.getCastRange(),Repeat(op,spell,force?1:0)),now)){SkillLog.Note(h.Id,"RUNS to the target");return true;}
@@ -570,11 +586,13 @@ internal sealed partial class Adventure:W.IWorldSession
     /// <summary>Where the dead go. Outside shared dungeons and battlefields the session's own rule applies.</summary>
     bool Return(int choice)
     {
-        if(!avatar!.canStandUp()){player.Post([31]);return true;}
+        if(!avatar!.canStandUp()||avatar.PitState!=0){player.Post([31]);return true;}
+        // The fallen of the Festival of Darkness rise where they lie.
+        if(W.Festival.Takes(avatar)){avatar.teleToLocation(avatar.getLocation());avatar.doRevive();return true;}
         var clan=player.Guild;
         W.TeleportWhereType? where=choice switch
         {
-            1 when clan?.Hideout>0=>W.TeleportWhereType.CLANHALL,2 when clan?.Castle>0||W.Siege.At(avatar)?.checkIsDefender(clan)==true=>W.TeleportWhereType.CASTLE,4 when W.Siege.At(avatar)?.CampOf(clan)!=null=>W.TeleportWhereType.SIEGEFLAG,3 when clan?.Fort>0=>W.TeleportWhereType.FORTRESS,_=>null
+            1 when clan?.Hideout>0=>W.TeleportWhereType.CLANHALL,2 when clan?.Castle>0||W.Siege.At(avatar)?.checkIsDefender(clan)==true=>W.TeleportWhereType.CASTLE,4 when W.Siege.Refuge(avatar)!=null=>W.TeleportWhereType.SIEGEFLAG,3 when clan?.Fort>0=>W.TeleportWhereType.FORTRESS,_=>null
         };
         bool lair=avatar.InstanceId>=W.InstanceManager.FIRST||W.ZoneManager.getInstance().getZone<W.BossZone>(avatar)!=null||avatar.isInsideZone(W.ZoneId.SIEGE);
         if(where==null&&!lair&&player.P.InstanceId!=0)return false;

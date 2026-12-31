@@ -183,7 +183,7 @@ internal abstract class Summon:Npc
         if(why is {} m&&tell)Owner.sendPacket(m);
         return why==null;
     }
-    internal static bool Allied(Player a,Player b)=>a.getSiegeState()!=0&&a.isInsideZone(ZoneId.SIEGE)&&b.isInsideZone(ZoneId.SIEGE)&&a.getSiegeState()==b.getSiegeState()
+    internal static new bool Allied(Player a,Player b)=>a.getSiegeState()!=0&&a.isInsideZone(ZoneId.SIEGE)&&b.isInsideZone(ZoneId.SIEGE)&&a.getSiegeState()==b.getSiegeState()
         &&(a.getSiegeState()==2||a.getClan()==b.getClan()||a.getClan()?.AllyId is >0 and var ally&&ally==b.getClan()?.AllyId);
     /// <summary>Whether an attack on the target is allowed; says why when it is not.</summary>
     internal bool CanAttack(Creature? target,bool force)

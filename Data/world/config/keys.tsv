@@ -1095,3 +1095,12 @@ UndergroundColiseumConfig	UC_ALLOW_ANNOUNCE	Boolean	UndergroundColiseum.ini	Allo
 UndergroundColiseumConfig	UC_PARTY_SIZE	Int	UndergroundColiseum.ini	PartySize	7	1.0
 UndergroundColiseumConfig	UC_RESS_TIME	Int	UndergroundColiseum.ini	ResurrectionTime	10	1.0
 PlayerConfig	MAX_SP	Long	Player.ini	MaxSp	50000000000	1.0
+SiegeConfig	GLUDIO	Int	Siege.ini	GludioMaxMercenaries	176	1.0
+SiegeConfig	DION	Int	Siege.ini	DionMaxMercenaries	176	1.0
+SiegeConfig	GIRAN	Int	Siege.ini	GiranMaxMercenaries	176	1.0
+SiegeConfig	OREN	Int	Siege.ini	OrenMaxMercenaries	176	1.0
+SiegeConfig	ADEN	Int	Siege.ini	AdenMaxMercenaries	352	1.0
+SiegeConfig	INNADRIL	Int	Siege.ini	InnadrilMaxMercenaries	176	1.0
+SiegeConfig	GODDARD	Int	Siege.ini	GoddardMaxMercenaries	176	1.0
+SiegeConfig	RUNE	Int	Siege.ini	RuneMaxMercenaries	352	1.0
+SiegeConfig	SCHUTTGART	Int	Siege.ini	SchuttgartMaxMercenaries	176	1.0

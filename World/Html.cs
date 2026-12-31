@@ -28,6 +28,14 @@ internal sealed class HtmCache
         string file=Resolve(path);
         return cache[path]=File.Exists(file)?File.ReadAllText(file):null;
     }
+    internal void Forget()=>cache.Clear();
+    /// <summary>Forgets one page or a whole folder. False when there is no such file.</summary>
+    internal bool Forget(string path)
+    {
+        if(path.Split('/','\\').Contains("..")||Resolve(path) is var file&&!File.Exists(file)&&!Directory.Exists(file))return false;
+        foreach(string key in cache.Keys.Where(k=>k.Replace('\\','/').StartsWith(path,StringComparison.Ordinal)).ToArray())cache.Remove(key);
+        return true;
+    }
     public string? getHtm(Player? player,string path)=>Read(path);
 }
 /// <summary>Which dialog file each kind of town NPC opens.</summary>
@@ -36,7 +44,7 @@ internal static class NpcDialogs
     static string? Folder(string kind)=>kind switch
     {
         "Adventurer"=>"adventurer_guildsman","Teleporter" or "DungeonGatekeeper"=>"teleporter","Fisherman"=>"fisherman","Guard"=>"guard","Merchant"=>"merchant",
-        "PetManager"=>"petmanager","Trainer"=>"trainer","Warehouse"=>"warehouse",_ when kind.StartsWith("KrateisCube")=>"krateisCube",_ when kind.StartsWith("UC")=>"undergroundColiseum",_=>null
+        "PetManager"=>"petmanager","Trainer"=>"trainer","Warehouse"=>"warehouse",_ when kind.StartsWith("Kratei")=>"krateisCube",_ when kind.StartsWith("UC")=>"undergroundColiseum",_=>null
     };
     /// <summary>The page on which some traders send a murderer away, when the settings say so and there is one.</summary>
     internal static string? Outcast(Player p,Npc npc)
@@ -65,7 +73,7 @@ internal static class NpcDialogs
         }
         if(npc.T.Kind=="BroadcastingTower")return Audience.TowerPage(npc,value);
         if(npc.T.Kind=="FortLogistics")return "data/html/fortress/logistics"+(value==0?"":"-"+value)+".htm";
-        string page=value==0?id.ToString():id+"-"+value;
+        string page=value==0?id.ToString():id+(npc.T.Kind.StartsWith("Kratei")?"-0":"-")+value;
         if(Folder(npc.T.Kind) is {} folder)return $"data/html/{folder}/{page}.htm";
         string plain="data/html/default/"+page+".htm";
         return HtmCache.getInstance().contains(plain)?plain:"data/html/npcdefault.htm";

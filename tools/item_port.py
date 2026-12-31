@@ -25,7 +25,9 @@ def generate(data):
     out=Path('Data')
     (out/'item_details.tsv').write_text('\n'.join(details(data))+'\n',encoding='utf-8',newline='\n')
     mirror(data/'stats/armorsets',out/'armorsets','*.xml')
+    mirror(data/'stats/transformations',out/'transformations','*.xml')
     mirror(data/'stats/augmentation',out/'augmentation','*.xml')
+    mirror(data/'stats/fishing',out/'fishing','*.xml')
     for name in ('EnchantItemData.xml','EnchantItemGroups.xml','EnchantItemOptions.xml','ElementalAttributeData.xml','Recipes.xml','stats/statBonus.xml',
-                 'stats/enchantHPBonus.xml'):
+                 'stats/enchantHPBonus.xml','StaticObjects.xml'):
         shutil.copyfile(data/name,out/Path(name).name)

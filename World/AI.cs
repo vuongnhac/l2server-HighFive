@@ -155,14 +155,16 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
     {
         if(c.isDead()||c.isInvul()&&c is Npc||c.isInvisible()||c==npc||c.asPlayer()?.isSpawnProtected()==true||c is Player{Feigning:true}||npc.Effects.Has(EffectFlag.PASSIVE))return false;
         if(Math.Abs(npc.Z-c.Z)>400||!GeoEngine.getInstance().canSeeTarget(npc,c))return false;
+        if(npc.Allied?.Contains(c.asPlayer()?.ObjectId??0)==true)return false;
         if(c is Player p)
         {
             if(!npc.isSeeThroughSilentMove()&&!npc.isRaid()&&(p.isAffectedBySkill(221)||p.Effects.Has(EffectFlag.SILENT_MOVE)))return false;
             if(npc.T.Kind is "Guard" or "FriendlyMob" or "Defender" or "FortCommander")return npc.T.Kind=="Defender"&&p.IsBesieger(npc)||p.getKarma()>0;
-            return npc.isAggressive();
+            return npc.isAggressive()&&!Meek;
         }
-        return c.isSummon()&&npc.isAggressive();
+        return c.isSummon()&&npc.isAggressive()&&!Meek;
     }
+    bool Meek=>npc.Champion&&ChampionMonstersConfig.CHAMPION_PASSIVE;
     void Active()
     {
         if(GlobalAggro!=0)GlobalAggro+=GlobalAggro<0?1:-1;

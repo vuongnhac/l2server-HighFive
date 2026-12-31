@@ -48,7 +48,7 @@ internal static class SkillConditions
                 p??=target as Player;
                 if(p==null||p.isAlikeDead()||p.isCursedWeaponEquipped())return false;
                 if(p.Sitting)return No(M.YOU_CANNOT_TRANSFORM_WHILE_SITTING);
-                if(p.isTransformed())return No(M.YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN);
+                if(p.isTransformed()||p.isInStance())return No(M.YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN);
                 if(p.isInsideZone(ZoneId.WATER))return No(M.YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER);
                 return !p.isMounted()&&!p.isFlyingMounted()||No(M.YOU_CANNOT_POLYMORPH_WHILE_RIDING_A_PET);
             case "CanUntransform":
@@ -64,6 +64,8 @@ internal static class SkillConditions
             case "CheckSex":return p!=null&&p.isFemale()==c.Is("isFemale");
             case "OpNeedAgathion":return p is {Agathion:>0};
             case "OpCheckClassList":return Whom("CASTER") is Player trained&&c.List("classIds").Contains(trained.getPlayerClass().ToString())==c.Is("isWithin",true);
+            case "OpCheckFlag":return p!=null&&FortFlags.MayShow(p,skill,target);
+            case "OpNotCursed":return p?.isCursedWeaponEquipped()==false;
             case "OpNotAffectedBySkill":return !Under(who,c);
             case "OpAffectedBySkill":return Under(who,c);
             case "TargetAffectedBySkill":return Under(target,c);

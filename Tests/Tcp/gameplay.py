@@ -1,3 +1,4 @@
+import time
 """Play through a quest using only client TCP packets and fresh account storage."""
 from integration import *
 import math,os
@@ -85,7 +86,17 @@ with tempfile.TemporaryDirectory() as folder,host(folder) as ports,game(ports[1]
     assert bag==known,(bag,known)
     inventory={word(items,9+i*68):word(items,17+i*68) for i in range(struct.unpack_from('<H',items,3)[0])}
     assert word(info,49)==3*87+5672 and inventory[906]==1 and inventory[57]>=2466 and journal_entries(journal)==({} if os.getenv('HF_DISABLE_TUTORIAL')=='1' else {255:1})
-    send(s,b'\x00');until(132)
+    # Nobody leaves the game within fifteen seconds of a fight.
+    def leave():
+        send(s,b'\x00')
+        while True:
+            b=recv(s);carry(b)
+            if b[0]==132:return True
+            if b[0]==98 and word(b,1)==101:return False
+    for _ in range(20):
+        if leave():break
+        time.sleep(1)
+    else:raise RuntimeError('still in combat')
     assert s.recv(1)==b''
     with game(ports[1],273) as other:
         send(other,login(ports));recv(other,9)

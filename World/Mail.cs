@@ -19,6 +19,8 @@ internal sealed class Letter
     public Bag Goods {get;set;}=new();
     public bool Unread {get;set;}=true;
     public bool Returned {get;set;}
+    /// <summary>1 news, 2 the server, 3 Alegria (MessageSenderType). 0 for a player.</summary>
+    public int Kind {get;set;}
     public bool GoneForSender {get;set;}
     public bool GoneForReceiver {get;set;}
     [JsonIgnore] internal bool Loaded=>Goods.Items.Count>0;
@@ -32,6 +34,7 @@ internal static class Mail
     static Letter? Find(int id)=>All.Find(l=>l.Id==id);
     static Letter[] Inbox(int id)=>All.Where(l=>l.To==id&&!l.GoneForReceiver).ToArray();
     static Letter[] Outbox(int id)=>All.Where(l=>l.From==id&&!l.GoneForSender).ToArray();
+    static string Sender(Letter l)=>l.Kind!=0?"****":Name(l.From);
     static string Name(int id)=>People.NameOf(id)??"";
     static bool Say(Player p,M id){p.sendPacket(id);return true;}
     static bool Safe(Player p)=>p.isInsideZone(ZoneId.PEACE);
@@ -43,8 +46,8 @@ internal static class Mail
     internal static bool Received(Player p)
     {
         var box=Inbox(p.ObjectId);
-        p.Post(WorldPackets.Extended(ServerPackets.EX_SHOW_RECEIVED_POST_LIST,[(int)(GameWorld.Millis/1000),box.Length,..box.SelectMany(l=>new object[]{l.Id,l.Subject,Name(l.From),Flag(l.Price>0),(int)(l.Expires/1000),
-            Flag(l.Unread),1,Flag(l.Loaded),Flag(l.Returned),0,0})]));return true;
+        p.Post(WorldPackets.Extended(ServerPackets.EX_SHOW_RECEIVED_POST_LIST,[(int)(GameWorld.Millis/1000),box.Length,..box.SelectMany(l=>new object[]{l.Id,l.Subject,Sender(l),Flag(l.Price>0),(int)(l.Expires/1000),
+            Flag(l.Unread),1,Flag(l.Loaded),Flag(l.Returned),l.Kind,0})]));return true;
     }
     internal static bool Sent(Player p)
     {
@@ -63,7 +66,7 @@ internal static class Mail
     {
         if(Find(id) is not {} l||l.To!=p.ObjectId||l.GoneForReceiver)return false;
         if(Far(p,l))return true;
-        p.Post(WorldPackets.Extended(ServerPackets.EX_REPLY_RECEIVED_POST,[l.Id,Flag(l.Price>0),0,Name(l.From),l.Subject,l.Text,..Attached(l),l.Price,Flag(l.Loaded),0]));
+        p.Post(WorldPackets.Extended(ServerPackets.EX_REPLY_RECEIVED_POST,[l.Id,Flag(l.Price>0),0,Sender(l),l.Subject,l.Text,..Attached(l),l.Price,Flag(l.Loaded),l.Kind]));
         State(p,true,READ,id);l.Unread=false;return true;
     }
     internal static bool OpenSent(Player p,int id)
@@ -100,6 +103,8 @@ internal static class Mail
     }
 
     // Sending
+    /// <summary>A letter from the server, with something in it.</summary>
+    internal static void Gift(int kind,int to,string subject,string text,int item,long count){var l=Post(-1,to,subject,text,LIFE);l.Kind=kind;l.GoneForSender=true;l.Goods.Add(item,count);}
     static Letter Post(int from,int to,string subject,string text,long life)
     {
         var save=GameWorld.Current.Save;

@@ -137,7 +137,7 @@ internal static partial class WorldPortChecks
             Check(signs.Enroll(a.World.ObjectId,2,1)&&signs.Enroll(b.World.ObjectId,1,2),"both sides");Give(a,6360,30);Give(b,6362,1);Check(signs.Deposit(a.World.ObjectId,6360,30)&&signs.Deposit(b.World.ObjectId,6362,1),"stones");
             byte[] Page(int n){Check(Obeyed(a,ClientPackets.REQUEST_SSQ_STATUS,(byte)n),"page "+n);return Last(a,ServerPackets.SSQ_STATUS);}
             var p1=Page(1);Same((1,1,1),((int)p1[1],(int)p1[2],BitConverter.ToInt32(p1,3)),"first period of the first cycle");Same((2,1,30),((int)p1[15],(int)p1[16],BitConverter.ToInt32(p1,17)),"own side, seal and stones");
-            Same(BitConverter.ToInt64(p1,21+8),BitConverter.ToInt64(p1,21+24),"dusk without festivals");Same((50L,10,450L,90),(BitConverter.ToInt64(p1,45),(int)p1[53],BitConverter.ToInt64(p1,70),(int)p1[78]),"scores of 500");
+            Same((30L,90L),(BitConverter.ToInt64(p1,17),BitConverter.ToInt64(p1,25)),"stones, and what they may bring");Same((50L,0L),(BitConverter.ToInt64(p1,33),BitConverter.ToInt64(p1,41)),"dusk without festivals");Same((50L,10,450L,90),(BitConverter.ToInt64(p1,49),(int)p1[57],BitConverter.ToInt64(p1,74),(int)p1[82]),"scores of 500");
             Page(2);var p3=Page(3);Same((10,35,3),((int)p3[3],(int)p3[4],(int)p3[5]),"thresholds");Same((1,0,0,100),((int)p3[6],(int)p3[7],(int)p3[8],(int)p3[9]),"avarice is wanted by Dawn");Same((2,0,100,0),((int)p3[10],(int)p3[11],(int)p3[12],(int)p3[13]),"gnosis by Dusk");
             var p4=Page(4);Same((2,3,1,2),((int)p4[3],(int)p4[4],(int)p4[5],(int)p4[6]),"Dawn leads and would take avarice");Same(0,(int)p4[12],"but not gnosis");
             Check(!Obeyed(a,ClientPackets.REQUEST_SSQ_STATUS,(byte)5)&&!Obeyed(a,ClientPackets.REQUEST_SSQ_STATUS,(byte)0),"no such page");signs.OverrideTime=signs.OverrideTime.Value.AddDays(6);Check(!Obeyed(a,ClientPackets.REQUEST_SSQ_STATUS,(byte)4),"decided already");
@@ -164,7 +164,7 @@ internal static partial class WorldPortChecks
             Check(!ObeyedEx(a,ExClientPackets.REQUEST_FORTRESS_MAP_INFO,7),"no such fort");Check(ObeyedEx(a,ExClientPackets.REQUEST_FORTRESS_SIEGE_INFO)&&!a.GotEx(ServerPackets.EX_SHOW_FORTRESS_SIEGE_INFO),"no battle, no news");
             Check(ObeyedEx(a,ExClientPackets.REQUEST_SEED_PHASE),"seeds");Alike([2,-246857,251960,4331,2771,-213770,210760,4400,2766],Ints(LastEx(a,ServerPackets.EX_SHOW_SEED_MAP_INFO),0),"places");
             Check(ObeyedEx(a,ExClientPackets.REQUEST_CURSED_WEAPON_LIST),"cursed");Alike([2,8190,8689],Ints(LastEx(a,ServerPackets.EX_CURSED_WEAPON_LIST),0),"two weapons");Check(ObeyedEx(a,ExClientPackets.REQUEST_CURSED_WEAPON_LOCATION),"none about");
-            Check(ObeyedEx(a,ExClientPackets.REQUEST_EX_FISH_RANKING)&&a.Page().Contains("800000")&&!a.Page().Contains("%"),"contest: "+a.Page());
+            Check(ObeyedEx(a,ExClientPackets.REQUEST_EX_FISH_RANKING)&&a.Page().Contains("being determined"),"counting first");Check(ObeyedEx(a,ExClientPackets.REQUEST_EX_FISH_RANKING)&&a.Page().Contains("800000")&&!a.Page().Contains("%"),"contest: "+a.Page());
             Check(ObeyedEx(a,ExClientPackets.BR_EVENT_RANKER_LIST,20090801,0,0),"event");Alike([20090801,0,0,0,0],Ints(LastEx(a,ServerPackets.EX_BR_LOAD_EVENT_TOP_RANKERS),0),"no event");
         });
         Add("Extras","the fort map counts the barracks that fell",()=>

@@ -66,6 +66,30 @@ internal static partial class WorldPortChecks
                 }
             }
         });
+        Add("Limits","a form brings its own skills, the one that ends it among them, and takes them away again",()=>
+        {
+            Same(111,TransformData.All.Count,"forms");
+            var t=TestWorld.With();var a=new Seat(t,"Anna",80,Steppe,123);var b=new Seat(t,"Bert",80,Steppe);Pass(t,1000,a,b);t.W.Activate();var p=a.World;
+            p.addSkill(SkillData.getInstance().getSkill(1204,2)!,true);p.addSkill(SkillData.getInstance().getSkill(239,5)!,true);Pass(t,1000,a);
+            Dictionary<int,int> Window(){var body=WorldPackets.Skills(a.Hero);Dictionary<int,int> all=[];for(int i=0,n=BitConverter.ToInt32(body,1);i<n;i++)all[BitConverter.ToInt32(body,5+i*14+8)]=BitConverter.ToInt32(body,5+i*14);return all;}
+            var usual=Window();Check(usual[1204]==0&&usual[239]==1&&!usual.ContainsKey(619),"as learned");double speed=p.getRunSpeed(),tall=p.getCollisionHeight();
+            a.Packets.Clear();SkillData.getInstance().getSkill(541,1)!.applyEffects(p,p);Pass(t,500,a,b);
+            Check(p.isTransformed(),"transformed");int id=p.getTransformationId();var form=TransformData.All[id];
+            var now=Window();Check(now.ContainsKey(619)&&!now.ContainsKey(1204)&&now.ContainsKey(239),"skills of the form, passives stay");Check(form.SkillsAt(false,80).Keys.All(now.ContainsKey),"all of them");
+            Check(a.Got(ServerPackets.SKILL_LIST)&&a.GotEx(ServerPackets.EX_BASIC_ACTION_LIST)&&a.Got(ServerPackets.USER_INFO),"the client is told");
+            Same(form.Of(false)!.Height,p.getCollisionHeight(),"height");Same(form.Of(false)!.Number("run"),new HighFiveQuests.GearSheet(p.P,Realm.Jobs[a.Hero.Job]).BarePace("runSpd"),"pace");
+            Check(p.getKnownSkill(619)!=null&&p.FormAllows(619),"can be cast");Check(!Gestures.Do(p,10)&&p.Stall==null,"no store as a beast");
+            a.Packets.Clear();a.Send(ClientPackets.REQUEST_MAGIC_SKILL_USE,619,0,(byte)0);Pass(t,5000,a,b);
+            Check(!p.isTransformed()&&!p.isAffectedBySkill(541),"human again");Check(Window().OrderBy(x=>x.Key).SequenceEqual(usual.OrderBy(x=>x.Key)),"own skills back");
+            Check(a.Got(ServerPackets.SKILL_LIST)&&a.GotEx(ServerPackets.EX_BASIC_ACTION_LIST),"told again");Same((speed,tall),(p.getRunSpeed(),p.getCollisionHeight()),"as before");Check(p.getKnownSkill(619)==null,"forgotten");
+            // Forms whose skills come one by one, forms that cannot fight, stances and time running out.
+            var grown=TransformData.All.Values.First(f=>f.Of(false)!.Later.Length>0&&f.Of(false)!.Later.Max(s=>s.MinLevel)>80);Check(grown.SkillsAt(false,85).Count>=grown.SkillsAt(false,40).Count&&!grown.SkillsAt(false,40).SequenceEqual(grown.SkillsAt(false,85)),"more with every level");
+            Check(p.transform(105),"a rabbit");Check(!p.FormAllows(1204)&&p.FormAllows(619),"nothing of its own");p.untransform();
+            Check(p.transform(312)&&!p.isTransformed()&&p.isInStance()&&p.getTransformationId()==0,"a stance is no form");p.untransform();
+            Check(!p.transform(8),"no flight outside Gracia");
+            p.transform(301);Same(("Zariche",""),(p.ShownName,p.ShownTitle),"the sword has a name");p.untransform();
+            foreach(var f in TransformData.All.Values)foreach(var s in f.SkillsAt(false,85))Check(SkillData.getInstance().getSkill(s.Key,s.Value)!=null,$"skill {s} of form {f.Id}");
+        });
         Add("Limits","guides bless the young and turn the grown away",()=>
         {
             var t=TestWorld.With();var a=new Seat(t,"Anna",20,Steppe);Pass(t,500,a);t.W.Activate();var guide=Put(t,30598,a.World,40);Pass(t,300,a);

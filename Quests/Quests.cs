@@ -72,13 +72,18 @@ internal sealed partial class Progress
     public int QuestWeapon=>Wielded is 13845 or 13881 or 3471 or 4665 or 1181 or 1182 or 748 or 1142 or 3026 or 3027 or 3028 or 3029 && Bag.GetValueOrDefault(Wielded)>0?Wielded:0;
     public int Form {get;set;}
     public long FormExpiry {get;set;}
+    /// <summary>The cursed sword this character holds, and the level of the skill it lends.</summary>
+    public int Cursed {get;set;}
+    public int CurseSkill {get;set;}
     /// <summary>The collar whose animal was out, and the servitor, when the character last left.</summary>
     public int CalledPet {get;set;}
     public HighFiveWorld.ServitorRecord? Servant {get;set;}
     /// <summary>Speed of the animal under the saddle.</summary>
     internal (double Walk,double Run)? Mounted;
     public int ClanUnitId {get;set;}
-    public int CurrentForm=>FormExpiry>DateTimeOffset.UtcNow.ToUnixTimeSeconds()?Form:0;
+    public int CurrentForm=>Form!=0&&FormExpiry>DateTimeOffset.UtcNow.ToUnixTimeSeconds()?Form:0;
+    /// <summary>What the form at work looks like and can do.</summary>
+    internal HighFiveWorld.Transform? Shape=>HighFiveWorld.TransformData.Of(CurrentForm);
     public long GazeUntil {get;set;}
     /// <summary>Recommendations received, those left to give, milliseconds left of their bonus, and the morning they were last counted.</summary>
     public int Esteem {get;set;}
@@ -87,6 +92,11 @@ internal sealed partial class Progress
     /// <summary>Grades of equipment a skill lets the character wear beyond its own.</summary>
     internal int GradeBonus;
     public long EsteemDay {get;set;}
+    /// <summary>Nevit's hunting bonus: points, seconds hunted today, seconds left of the blessing, and the morning they were last counted.</summary>
+    public int NevitPoints {get;set;}
+    public int NevitTime {get;set;}
+    public int NevitLeft {get;set;}
+    public long NevitDay {get;set;}
     /// <summary>Items waiting at a dimensional merchant, by their place in the list.</summary>
     public SortedDictionary<int,HighFiveWorld.DimensionalItem> Dimensional {get;set;}=[];
     public bool Noble {get;set;}
@@ -96,6 +106,10 @@ internal sealed partial class Progress
     public int Seal {get;set;}
     public int SignScore {get;set;}
     public int SignStones {get;set;}
+    /// <summary>Ancient adena for the stones, to be fetched when the own side has won.</summary>
+    public int SignAdena {get;set;}
+    /// <summary>The skill the holders of the Seal of Strife, or those they defeated, bear while the seals are valid.</summary>
+    public int StrifeMark {get;set;}
     public Clan? Founded {get;set;}
     public int ClanId {get;set;}
     public TerritoryProgress War {get;set;}=new();
@@ -128,6 +142,9 @@ internal sealed partial class Progress
     public string Title {get;set;}="";
     public int TitleColor {get;set;}=0xFFFF77;
     public int NameColor {get;set;}=0xFFFFFF;
+    public int CafePoints {get;set;}
+    /// <summary>The settings of the automatic hunt, once they were opened.</summary>
+    public HighFiveWorld.AutoSettings? Auto {get;set;}
     /// <summary>The key bar. Null until the character has its first items.</summary>
     public List<Shortcut>? Bar {get;set;}
     /// <summary>Items kept with the private warehouse keeper.</summary>
@@ -189,7 +206,7 @@ internal sealed class Player(Progress progress,int job,int objectId=0)
     public int getCurrentHp()=>Hp;
     public int getMaxHp()=>MaxHp;
     public Player asPlayable()=>this;
-    public bool isCursedWeaponEquipped()=>P.Wielded is 8190 or 8689;
+    public bool isCursedWeaponEquipped()=>P.Cursed!=0;
     internal Instance? World;
     internal ScriptScene? Session;
     internal KrateiArena? Arena;
@@ -235,8 +252,8 @@ internal sealed class Player(Progress progress,int job,int objectId=0)
     public bool isDead()=>MaxHp>0&&Hp<=0;
     public bool isGM()=>HighFiveWorld.Access.Staff(P.AccessLevel);
     public bool isPlayable()=>true;
-    public int getTransformationId()=>P.CurrentForm;
-    public bool isTransformed()=>P.CurrentForm!=0;
+    public int getTransformationId()=>isTransformed()?P.CurrentForm:0;
+    public bool isTransformed()=>P.CurrentForm!=0&&P.Shape?.isStance()!=true;
     public void Transform(int id,int seconds)
     {
         P.Form=id;
@@ -328,7 +345,7 @@ internal sealed class Player(Progress progress,int job,int objectId=0)
     public bool hasAccess(ClanAccess access)=>Guild?.Allows(getObjectId(),P,access)==true;
     public bool isInsideZone(ZoneId zone)=>ZoneMap.Contains(zone,Position);
     public bool isPlayer()=>true;
-    public bool isFlying()=>P.CurrentForm is 8 or 9;
+    public bool isFlying()=>P.Shape?.isFlying()==true;
     public bool isOnEvent()=>P.War.Side!=0;
     bool minimap;
     public bool isMinimapAllowed()=>minimap;
@@ -551,8 +568,10 @@ internal abstract partial class Quest
     protected static bool hasAtLeastOneQuestItem(Player p,params int[] ids)=>ids.Any(x=>getQuestItemsCount(p,x)>0);
     protected static void addExpAndSp(Player p,long xp,int sp)
     {
+        var seen=HighFiveWorld.GameWorld.Current?.Of(p);
+        if(seen!=null)(xp,sp)=HighFiveWorld.QuestRates.Privileged(seen,xp,sp);
         xp=(long)(xp*HighFiveWorld.RatesConfig.RATE_QUEST_REWARD_XP);sp=(int)(sp*HighFiveWorld.RatesConfig.RATE_QUEST_REWARD_SP);
-        if(HighFiveWorld.GameWorld.Current?.Of(p) is {} seen)seen.Learn(xp,sp);
+        if(seen!=null){seen.Learn(xp,sp);HighFiveWorld.CafePoints.Hunted(seen,xp);}
         else {p.P.Xp+=xp;p.P.Sp+=sp;}
     }
     protected static int getRandom(int n)=>Random.Shared.Next(n);
@@ -563,6 +582,7 @@ internal abstract partial class Quest
         long had=getQuestItemsCount(p,id);
         if(limit>0&&had>=limit)return true;
         count=(long)(count*HighFiveWorld.RatesConfig.QUEST_ITEM_DROP_AMOUNT_MULTIPLIER);
+        if(npc.Body?.Champion==true){var more=HighFiveWorld.Champions.Quest(id);chance*=more.Chance;count=(long)(count*more.Amount);}
         if(count<=0||Random.Shared.NextDouble()>chance)return false;
         if(limit>0)count=Math.Min(count,limit-had);
         p.P.Grant(id,count);

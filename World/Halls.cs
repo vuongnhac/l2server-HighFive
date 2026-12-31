@@ -7,6 +7,8 @@ internal sealed class HallRecord
     public long PaidUntil {get;set;}
     public bool Paid {get;set;}
     public Dictionary<int,FunctionRecord> Functions {get;set;}=[];
+    /// <summary>The next battle for a hall that is won by force.</summary>
+    public HallWarRecord War {get;set;}=new();
 }
 internal sealed class HallBid
 {
@@ -101,6 +103,7 @@ internal sealed class ClanHall
     /// <summary>Halls won in battle have neither rent nor auction.</summary>
     internal bool Contested=>ClanHallTable.Battle.Contains(id);
     public ZoneType getZone()=>zone;
+    internal HallWarRecord War=>data.War;
     public Clan? getOwner()=>GameWorld.Current.Clans.HallOwner(id);
     public int getOwnerId()=>getOwner()?.Id??0;
     public bool isInSiege()=>GameWorld.Now<GameWorld.Current.Clans.Hall(id).getSiege().EndsAt;

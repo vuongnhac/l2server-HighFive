@@ -30,6 +30,8 @@ internal sealed class CastleRecord
     public List<int> Volunteers {get;set;}=[];
     /// <summary>Guards the staff added to those of the castle.</summary>
     public List<PlacedNpc> Guards {get;set;}=[];
+    /// <summary>Guards the lord has hired for the next siege.</summary>
+    public List<HiredGuard> Hired {get;set;}=[];
 }
 internal sealed class FortRecord
 {
@@ -116,6 +118,12 @@ internal sealed class Castle
         }
         Changed();
     }
+    /// <summary>No lord may ask for more than the holders of the Seal of Strife allow.</summary>
+    internal void CapTax(int most)
+    {
+        if(Data.Tax<=most&&Data.NextTax<=most)return;
+        Data.Tax=Math.Min(Data.Tax,most);Data.NextTax=Math.Min(Data.NextTax,most);Changed();
+    }
     void ApplyTax()
     {
         if(Data.NextTaxAt==0)return;
@@ -180,7 +188,7 @@ internal sealed class Castle
     public void setTrapUpgrade(int tower,int level,bool save){Data.Traps[tower]=level;if(save)Changed();}
     public void banishForeigners()=>Hall.banishForeigners(getOwnerId());
 }
-internal sealed partial class Siege
+internal sealed partial class Siege:IBattlefield
 {
     readonly Castle castle;
     readonly List<SpawnPoint> guards=[];
@@ -195,6 +203,8 @@ internal sealed partial class Siege
     public bool checkIsAttacker(Clan? clan)=>clan!=null&&Inner.Attackers.Contains(clan.Id);
     public List<int> getAttackerClans()=>[..Inner.Attackers];
     public void listRegisterClan(Player p)=>castle.Inner.showSiegeInfo(p.Q);
+    /// <summary>The service of hired guards ends with the siege, or with the lord who hired them.</summary>
+    void Discharge(){if(castle.getOwnerId()==0||castle.Data.Hired.Count==0)return;castle.Data.Hired.Clear();GameWorld.Current.SaveRequested=true;}
     /// <summary>Notices the start and the end of a siege, whoever scheduled it.</summary>
     internal void Watch()
     {
@@ -206,12 +216,22 @@ internal sealed partial class Siege
         castle.Zone.setActive(now);
         if(now)
         {
-            foreach(var r in ResidenceData.Guards[castle.getResidenceId()])
+            // A lord fights with those he hired. The garrison of the kingdom only holds castles without one.
+            if(castle.getOwnerId()>0)
+                foreach(var g in castle.Data.Hired.Take(Mercenaries.Most(castle.getResidenceId())))
+                {
+                    var s=new SpawnPoint(g.Npc);s.setXYZ(g.X,g.Y,g.Z);s.setHeading(g.Heading);s.setAmount(1);guards.Add(s);s.init();s.stopRespawn();
+                }
+            else
             {
-                var s=ResidenceData.Point(r[1],r[2],r[3],r[4],r[5],ResidenceData.I(r[6]));
-                guards.Add(s);s.init();
+                foreach(var r in ResidenceData.Guards[castle.getResidenceId()])
+                {
+                    var s=ResidenceData.Point(r[1],r[2],r[3],r[4],r[5],ResidenceData.I(r[6]));
+                    guards.Add(s);s.init();
+                }
+                foreach(var g in castle.Data.Guards)if(Placing.Raise(g) is {} s)guards.Add(s);
             }
-            foreach(var g in castle.Data.Guards)if(Placing.Raise(g) is {} s)guards.Add(s);
+            Mercenaries.Own.Clear(castle.getResidenceId());
             int tower=0;
             foreach(var r in ResidenceData.Towers[castle.getResidenceId()].Where(r=>r[1]=="Flame"))
             {
@@ -226,7 +246,7 @@ internal sealed partial class Siege
         else
         {
             foreach(var zone in traps)zone.setEnabled(false);
-            traps.Clear();ResidenceData.Remove(guards);
+            traps.Clear();ResidenceData.Remove(guards);Discharge();
             if(battle)Finish();
             GameWorld.Current.Global.Raise(EventType.ON_CASTLE_SIEGE_FINISH,null,new OnCastleSiegeFinish(this));
         }
@@ -300,6 +320,7 @@ internal sealed class Fort
     internal void Populate()
     {
         foreach(var s in standing)s.init();
+        ShowFlag(getOwnerClan()!=null);
         SpawnCommanders();
         if(getOwnerClan()!=null&&Data.State==0)SpawnEnvoys();
         siege.Resume();
@@ -351,9 +372,13 @@ internal sealed class Fort
         var clan=getOwnerClan();Rent.Clear();
         Data.Owner=clan?.Id??0;Data.OwnedAt=clan==null?0:GameWorld.Millis;
         // A clan loaded with an existing castle contract keeps it.
+        ShowFlag(clan!=null);
         Data.Contract=clan?.ContractedCastle??0;Data.State=Data.Contract>0?2:0;
         Changed();
     }
+    /// <summary>The pole in the courtyard. It flies the colours of the owner except in battle.</summary>
+    internal StaticObject? Pole=>StaticObjectData.getInstance().Pole(name);
+    internal void ShowFlag(bool up)=>Pole?.setMeshIndex(up?1:0);
     internal void Watch()
     {
         if(Data.Owner!=(getOwnerClan()?.Id??0))
@@ -394,7 +419,7 @@ internal sealed class Fort
     internal bool Owns(Door d)=>Zone.isInsideZone(d);
     internal IEnumerable<Door> Doors()=>DoorData.getInstance().Inside(Zone);
 }
-internal sealed class FortSiege
+internal sealed class FortSiege:IBattlefield
 {
     const int Length=60,CountDown=10,FirstFee=250000,MerchantReturns=180;
     static readonly int[] CountdownSeconds=[600,300,60,30,10,5,1];
@@ -403,7 +428,9 @@ internal sealed class FortSiege
     readonly Dictionary<SpawnPoint,int> speech=[];
     ScheduledFuture? start,end,restore;
     bool running;
-    internal FortSiege(Fort fort){this.fort=fort;}
+    internal readonly FortFlags Flags;
+    public Camps Camps {get;}=new();
+    internal FortSiege(Fort fort){this.fort=fort;Flags=new(fort);}
     public Fort getFort()=>fort;
     public bool isInProgress()=>running;
     public bool checkIsAttacker(Clan? clan)=>clan!=null&&fort.Data.Attackers.Contains(clan.Id);
@@ -482,7 +509,7 @@ internal sealed class FortSiege
         if(running)return;
         start?.cancel(true);start=null;
         if(fort.Data.Attackers.Count==0)return;
-        running=true;fort.DismissCommanders();fort.DismissMerchant();
+        running=true;fort.ShowFlag(false);fort.DismissCommanders();fort.DismissMerchant();
         foreach(var p in fort.Zone.getPlayersInside())if(checkIsAttacker(p.getClan()))p.teleToLocation(TeleportWhereType.TOWN);
         fort.Zone.setActive(true);
         SpawnCommanders();
@@ -523,6 +550,7 @@ internal sealed class FortSiege
         {
             restore?.cancel(true);restore=null;
             foreach(var d in fort.Doors())if(!d.isShowHp())d.openMe();
+            Flags.Raise();
             Announce(new SystemMessage(SystemMessageId.ALL_BARRACKS_ARE_OCCUPIED));
         }
         else
@@ -540,7 +568,7 @@ internal sealed class FortSiege
     public void endSiege()
     {
         if(!running)return;
-        running=false;
+        running=false;Flags.Clear();Camps.StrikeAll();fort.ShowFlag(fort.getOwnerClan()!=null);
         fort.Zone.banishForeigners(fort.getOwnerClan()?.Id??-1);fort.Zone.setActive(false);
         fort.Data.Attackers.Clear();fort.Data.SiegeAt=0;fort.Data.MerchantAt=GameWorld.Millis+MerchantReturns*60000L;AwaitMerchant();
         ResidenceData.Remove(commanders);speech.Clear();ResidenceData.Remove(guards);

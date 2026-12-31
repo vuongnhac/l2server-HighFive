@@ -12,7 +12,7 @@ internal static class PrimeShop
     internal static bool Open=false;
     internal sealed record Product(int Id,int Category,int Price,int Item,int Count);
     const int OK=1,POOR=-1,WRONG=-2,FULL=-4,MOST=99;
-    static readonly Lazy<Product[]> goods=new(()=>XElement.Load(DataFile.At("PrimeShop.xml")).Elements("product").Select(p=>new Product((int)p.Attribute("id")!,(int)p.Attribute("category")!,(int)p.Attribute("points")!,(int)p.Attribute("item")!,(int)p.Attribute("count")!)).DistinctBy(p=>p.Id).ToArray());
+    static readonly Table<Product[]> goods=new(()=>XElement.Load(DataFile.At("PrimeShop.xml")).Elements("product").Select(p=>new Product((int)p.Attribute("id")!,(int)p.Attribute("category")!,(int)p.Attribute("points")!,(int)p.Attribute("item")!,(int)p.Attribute("count")!)).DistinctBy(p=>p.Id).ToArray());
     internal static Product[] Goods=>Open?goods.Value:[];
     static Dictionary<string,long> Purses=>GameWorld.Current.Save.GamePoints;
     /// <summary>Points belong to the account, so all its characters share them.</summary>
@@ -70,7 +70,7 @@ internal static class Extras
     }
 
     // Maps
-    static readonly Lazy<int[]> cursed=new(()=>XElement.Load(DataFile.At("CursedWeapons.xml")).Elements("item").Select(i=>(int)i.Attribute("id")!).ToArray());
+    static readonly Table<int[]> cursed=new(()=>XElement.Load(DataFile.At("CursedWeapons.xml")).Elements("item").Select(i=>(int)i.Attribute("id")!).ToArray());
     internal static bool CursedWeapons(Player p){p.Post(WorldPackets.Extended(ServerPackets.EX_CURSED_WEAPON_LIST,[cursed.Value.Length,..cursed.Value.Cast<object>()]));return true;}
     internal static bool SeedMap(Player p)
     {
@@ -139,22 +139,12 @@ internal static class Extras
         p.Machine=new(mac,string.Join('.',windows),processor,r.Text(256));return true;
     }
     internal static bool Noted(Player p,string what){Java.LOGGER.info($"{p.getName()} [{p.ObjectId}] {what}");return true;}
-    /// <summary>The fishing contest. Nobody can fish on this server yet, so the table has no names.</summary>
-    internal static bool FishTable(Player p)
-    {
-        var page=new NpcHtmlMessage();page.setFile(p,"data/html/fisherman/championship/fish_event002.htm");
-        page.replace("%TABLE%",string.Concat(Enumerable.Range(1,5).Select(i=>$"<tr><td width=70 align=center>{i}</td><td width=110 align=center>None</td><td width=80 align=center>0</td></tr>")));
-        page.replace("%prizeItem%",ItemData.getInstance().getTemplate(57)!.getName());
-        foreach(var (place,prize) in new[]{("First",800000),("Two",500000),("Three",300000),("Four",200000),("Five",100000)})page.replace("%prize"+place+"%",prize);
-        p.sendPacket(page);return true;
-    }
 }
 internal sealed record Machine(string Mac,string Windows,string Processor,string Graphics);
 /// <summary>The Seven Signs record window (SSQStatus).</summary>
 internal static class SignsWindow
 {
     const int RETAIN=10,CLAIM=35;
-    static readonly int[] festivals=[60,70,100,120,150];
     static int Percent(long part,long all)=>all==0?0:(int)Math.Round(part*100.0/all,MidpointRounding.AwayFromZero);
     internal static bool Show(Player p,int page)
     {
@@ -165,16 +155,18 @@ internal static class SignsWindow
         switch(page)
         {
             case 1:
-                long dawnStones=s.Score(dawn),duskStones=s.Score(dusk),stones=dawnStones+duskStones;
-                // Stones are worth up to 500 points. The Festival of Darkness is not held here, so it adds none.
-                long Worth(long own)=>stones==0?0:(long)Math.Round(own*500.0/stones,MidpointRounding.AwayFromZero);
-                long dawnTotal=Worth(dawnStones),duskTotal=Worth(duskStones),total=dawnTotal+duskTotal;
+                long dawnTotal=s.Points(dawn),duskTotal=s.Points(dusk),total=dawnTotal+duskTotal;
                 f.AddRange([s.Round,(int)(period switch{0=>M.THIS_IS_THE_INITIAL_PERIOD,1=>M.THE_SSQ_COMPETITION_PERIOD_IS_UNDERWAY,2=>M.THIS_IS_A_PERIOD_WHEN_SERVER_STATISTICS_ARE_CALCULATED,_=>M.THIS_IS_THE_SEAL_VALIDATION_PERIOD}),
-                    (int)(period is 0 or 2?M.UNTIL_TODAY_AT_6_00_P_M:M.UNTIL_NEXT_MONDAY_AT_6_00_P_M),(byte)s.getPlayerCabal(p.ObjectId),(byte)s.getPlayerSeal(p.ObjectId),s.Stones(p.ObjectId),0L,
-                    duskTotal,0L,duskTotal,(byte)Percent(duskTotal,total),dawnTotal,0L,dawnTotal,(byte)Percent(dawnTotal,total)]);break;
+                    (int)(period is 0 or 2?M.UNTIL_TODAY_AT_6_00_P_M:M.UNTIL_NEXT_MONDAY_AT_6_00_P_M),(byte)s.getPlayerCabal(p.ObjectId),(byte)s.getPlayerSeal(p.ObjectId),(long)s.Stones(p.ObjectId),(long)s.Waiting(p.ObjectId),
+                    (long)s.StonePoints(dusk),(long)s.Festival(dusk),duskTotal,(byte)Percent(duskTotal,total),(long)s.StonePoints(dawn),(long)s.Festival(dawn),dawnTotal,(byte)Percent(dawnTotal,total)]);break;
             case 2:
                 f.AddRange([(short)1,(byte)5]);
-                for(int i=0;i<5;i++)f.AddRange([(byte)(i+1),festivals[i],0L,(byte)1,"",0L,(byte)1,""]);
+                for(int i=0;i<5;i++)
+                {
+                    f.AddRange([(byte)(i+1),Festival.Worth[i]]);
+                    // Without a record the list still has one empty name.
+                    foreach(var best in new[]{s.Scores[i],s.Scores[i+5]}){string[] names=best.Members.Count==0?[""]:[..best.Members];f.AddRange([(long)best.Score,(byte)names.Length,..names]);}
+                }
                 break;
             case 3:
                 f.AddRange([(byte)RETAIN,(byte)CLAIM,(byte)3]);

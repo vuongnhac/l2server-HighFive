@@ -46,6 +46,21 @@ internal sealed class Shape
         for(int i=0;i<xs.Length;i++)best=Math.Min(best,double.Hypot((double)x-xs[i],(double)y-ys[i]));
         return best;
     }
+    /// <summary>Points along the border, some way apart (ZoneForm.visualizeZone).</summary>
+    internal IEnumerable<(int X,int Y)> Rim(int step)
+    {
+        if(round)
+        {
+            int count=(int)(2*Math.PI*radius/step);
+            for(int i=0;i<count;i++)yield return (xs[0]+(int)(Math.Cos(2*Math.PI/count*i)*radius),ys[0]+(int)(Math.Sin(2*Math.PI/count*i)*radius));
+            yield break;
+        }
+        for(int i=0;i<xs.Length;i++)
+        {
+            int j=(i+1)%xs.Length,dx=xs[j]-xs[i],dy=ys[j]-ys[i];double count=double.Hypot(dx,dy)/step;
+            for(int k=0;k<count;k++)yield return ((int)(xs[i]+k/count*dx),(int)(ys[i]+k/count*dy));
+        }
+    }
     public Location RandomPoint()
     {
         for(int i=0;i<200;i++)
@@ -153,7 +168,11 @@ internal class ZoneType(int id,string name,Shape shape)
     public void visualizeZone(int z){}
     public Location getRandomPoint()=>Shape.RandomPoint();
 }
-internal class MarkZone(int id,string name,Shape shape,ZoneId[] marks):ZoneType(id,name,shape){internal override ZoneId[] Marks=>marks;}
+internal class MarkZone(int id,string name,Shape shape,ZoneId[] marks):ZoneType(id,name,shape)
+{
+    internal override ZoneId[] Marks=>marks;
+    protected override void Entered(Creature c){if(c is Player p&&marks.Contains(ZoneId.PEACE))Nevit.Pause(p);}
+}
 /// <summary>Ground around the tree of the elves, where wounds close faster.</summary>
 internal sealed class MotherTreeZone(int id,string name,Shape shape):MarkZone(id,name,shape,[ZoneId.MOTHER_TREE])
 {
@@ -202,11 +221,27 @@ internal sealed class ResidenceZone(int id,string name,Shape shape,ZoneId mark):
     bool active;
     internal override ZoneId[] Marks=>mark!=ZoneId.SIEGE?[mark]:active?[ZoneId.SIEGE,ZoneId.PVP,ZoneId.NO_SUMMON_FRIEND]:[];
     public bool isActive()=>active;
-    internal void setActive(bool v)=>active=v;
+    internal void setActive(bool v)
+    {
+        if(active==v)return;
+        active=v;
+        if(mark==ZoneId.SIEGE)foreach(var p in getPlayersInside()){if(v)Join(p);else p.sendPacket(SystemMessageId.YOU_HAVE_LEFT_A_COMBAT_ZONE);p.Compass();}
+    }
+    /// <summary>On a battlefield nobody rides, except the staff and a castle lord on a strider.</summary>
+    void Join(Player p)
+    {
+        p.sendPacket(SystemMessageId.YOU_HAVE_ENTERED_A_COMBAT_ZONE);
+        if(FeatureConfig.ALLOW_MOUNTS_DURING_SIEGE||p.isGM())return;
+        bool lord=p.isClanLeader()&&CastleManager.getInstance().getCastleById(Residence)?.getOwner()==p.getClan();
+        if(p.isMounted()&&p.getMountType()!=MountType.WYVERN&&!(lord&&p.getMountType()==MountType.STRIDER))p.dismount();
+        if(p.getTransformation()?.isRiding()==true)p.untransform();
+    }
     protected override void Entered(Creature c)
     {
         if(mark==ZoneId.CLAN_HALL&&c is Player p&&ClanHallTable.getInstance().Get(Residence) is {Contested:false} hall)p.Post(hall.Furniture());
+        if(mark==ZoneId.SIEGE&&active&&c is Player fighter)Join(fighter);
     }
+    protected override void Left(Creature c){if(mark!=ZoneId.SIEGE||c is not Player p)return;if(active)p.sendPacket(SystemMessageId.YOU_HAVE_LEFT_A_COMBAT_ZONE);FortFlags.Lost(p);}
     public void banishForeigners(int owner)
     {
         foreach(var p in getPlayersInside())if(owner<=0||p.getClanId()!=owner)p.teleToLocation(TeleportWhereType.TOWN);
@@ -216,6 +251,19 @@ internal sealed class ResidenceZone(int id,string name,Shape shape,ZoneId mark):
         if(key is "castleId" or "fortId" or "residenceId" or "clanHallId")Residence=int.Parse(value);else base.setParameter(key,value);
     }
     public int getResidenceId()=>Residence;
+}
+/// <summary>A room of a clan hall from which its gatekeeper sends everyone inside to the battlefield.</summary>
+internal sealed class HallWaitingZone(int id,string name,Shape shape):MarkZone(id,name,shape,[ZoneId.NO_SUMMON_FRIEND])
+{
+    const long DELAY=30000;
+    internal int Residence,Index;
+    ScheduledFuture? task;
+    public override void setParameter(string key,string value){if(key=="residenceId")Residence=int.Parse(value);else if(key=="residenceZoneId")Index=int.Parse(value);else base.setParameter(key,value);}
+    internal void Call()
+    {
+        if(task!=null)return;
+        task=ThreadPool.schedule(()=>{task=null;if(getSpawnLoc() is {} at)foreach(var p in getPlayersInside())p.teleToLocation(at,false);},DELAY);
+    }
 }
 internal sealed class TownZone(int id,string name,Shape shape):MarkZone(id,name,shape,[ZoneId.TOWN])
 {
@@ -409,7 +457,7 @@ internal sealed class ZoneManager
                 "PeaceZone"=>new MarkZone(id,name,shape,[ZoneId.PEACE]),"ArenaZone"=>new MarkZone(id,name,shape,[ZoneId.PVP]),"NoPvPZone"=>new MarkZone(id,name,shape,[ZoneId.NO_PVP]),
                 "CastleZone"=>new ResidenceZone(id,name,shape,ZoneId.CASTLE),"FortZone"=>new ResidenceZone(id,name,shape,ZoneId.FORT),"SiegeZone"=>new ResidenceZone(id,name,shape,ZoneId.SIEGE),
                 "ResidenceTeleportZone"=>new ResidenceZone(id,name,shape,ZoneId.NO_SUMMON_FRIEND),"ClanHallZone" or "SiegableHallZone"=>new ResidenceZone(id,name,shape,ZoneId.CLAN_HALL),
-                "HqZone"=>new MarkZone(id,name,shape,[ZoneId.HQ]),"TownZone"=>new TownZone(id,name,shape),"WaterZone"=>new MarkZone(id,name,shape,[ZoneId.WATER]),
+                "ResidenceHallTeleportZone"=>new HallWaitingZone(id,name,shape),"HqZone"=>new MarkZone(id,name,shape,[ZoneId.HQ]),"TownZone"=>new TownZone(id,name,shape),"WaterZone"=>new MarkZone(id,name,shape,[ZoneId.WATER]),
                 "NoLandingZone"=>new MarkZone(id,name,shape,[ZoneId.NO_LANDING]),"LandingZone"=>new MarkZone(id,name,shape,[ZoneId.LANDING]),"JailZone"=>new MarkZone(id,name,shape,[ZoneId.JAIL]),
                 "NoSummonFriendZone"=>new MarkZone(id,name,shape,[ZoneId.NO_SUMMON_FRIEND]),"NoStoreZone"=>new MarkZone(id,name,shape,[ZoneId.NO_STORE]),
                 "ConditionZone"=>new MarkZone(id,name,shape,[..Conditions(z)]),
@@ -464,6 +512,7 @@ internal sealed class ZoneManager
         var mark=kind switch{"SiegeZone"=>ZoneId.SIEGE,"CastleZone"=>ZoneId.CASTLE,"FortZone"=>ZoneId.FORT,_=>throw new ArgumentException(kind)};
         return all.OfType<ResidenceZone>().First(z=>z.Residence==id&&z.Kind==mark);
     }
+    internal HallWaitingZone? Waiting(int hall,int index)=>all.OfType<HallWaitingZone>().FirstOrDefault(z=>z.Residence==hall&&z.Index==index);
     internal ResidenceZone? Hall(int id)=>all.OfType<ResidenceZone>().FirstOrDefault(z=>z.Residence==id&&z.Kind==ZoneId.CLAN_HALL);
     /// <summary>A named area that only marks where something may appear.</summary>
     public ZoneType? getSpawnTerritory(string name)=>getZoneByName(name);
@@ -478,5 +527,11 @@ internal sealed class ZoneManager
     static readonly Lazy<Shape[]> waters=new(()=>[..source.Value.Where(z=>(string?)z.Row.Attribute("type")=="WaterZone").Select(z=>Shape.Parse(z.Row))]);
     /// <summary>Water by the data alone, for places read before there is a world.</summary>
     internal static bool Wet(int x,int y,int z)=>waters.Value.Any(w=>w.Contains(x,y,z));
+    static readonly Lazy<(int Place,Shape Area)[]> fishing=new(()=>[..source.Value.Where(z=>(string?)z.Row.Attribute("type")=="FishingZone").Select((z,i)=>
+        (((string?)z.Row.Attribute("name")??"") is var name&&name.StartsWith("fishing_place_",StringComparison.Ordinal)&&int.TryParse(name[14..],out int n)?n:-1-i,Shape.Parse(z.Row)))]);
+    /// <summary>The number of the fishing place at a point, 0 where there is none. Those without a number count as negative.</summary>
+    internal static int FishingPlace(int x,int y)=>fishing.Value.FirstOrDefault(f=>f.Area.Contains(x,y)).Place;
+    /// <summary>How high the water stands at a point, of several waters the one nearest to a height.</summary>
+    internal static int? WaterLevel(int x,int y,int z)=>waters.Value.Where(w=>w.Contains(x,y)).OrderBy(w=>Math.Abs((long)w.High-z)).FirstOrDefault()?.High;
     internal IEnumerable<ZoneType> All=>all;
 }
