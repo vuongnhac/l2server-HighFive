@@ -41,6 +41,7 @@ internal static class Chat
                 foreach(var o in Others(p))if(o.InstanceId==p.InstanceId&&Region(o)==region&&!Refuses(o,p))o.Post(Line(p,type,text));
                 return true;
             case WHISPER:
+                if(FakePlayerChatManager.getInstance().Whispered(p,to,text,n=>Line(p,type,text,"->"+n)))return true;
                 if(p.P.BlockAll){p.sendPacket(M.WHILE_BLOCKING_EVERYTHING_WHISPERING_IS_NOT_POSSIBLE);return false;}
                 if(People.Playing(to) is not {} one){p.sendPacket(M.THAT_PLAYER_IS_NOT_ONLINE);return false;}
                 if(Refuses(one,p)){p.sendPacket(M.THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE);return false;}

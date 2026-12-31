@@ -242,3 +242,19 @@ Ba bài Python cần gói pycryptodome.
 - **Bài thử cũ đã chỉnh.** SiegeGuards (WorldPortServices), FortFlags (WorldPortWars), SignsPriest giả (SignChecks), vị trí byte và bảng câu cá (WorldPortExtras), RealFight (WorldPortLand), QuestMonsters (WorldPortHired), integration.py (bỏ qua gói Nevit và Seven Signs, đọc qua dòng báo nhân vật còn ở lại), gameplay.py (chờ thoát tới 20 giây).
 - **Bài mới.** Backstage, Schedules, GameEvents và các nhóm của ba đợt; `Tests/Tcp/stay_test.py` cho cửa hàng khi thoát.
 - **Kết quả.** Build 0 lỗi, 0 cảnh báo. world-test 437/437, test 9.959 phép kiểm, game-test đạt, world-smoke 4 giờ mô phỏng không lỗi. TCP: integration, gameplay, party, walk, stay đạt. integration.py rớt một lần khi mọi bộ thử chạy cùng lúc, vì một gói USER_INFO tới xen giữa; bốn lần chạy sau đều đạt. gameplay, party và world-smoke chạy trước thay đổi cuối (điều kiện gọi golem công thành). Chạy trong bản sao của dự án, chưa phải trên client thật.
+
+## Buff khi thoát game, pháo đài, sự kiện và người chơi giả (31/12/2026)
+
+- **Lưu buff.** `World/Keepsakes.cs`. Buff và thời gian chờ kỹ năng được lưu khi thoát, theo từng nghề phụ, và theo chu kỳ CharacterDataStoreInterval. Người tạo buff sau khi vào lại là chính nhân vật, như Java. Hiệu ứng chỉ có trong quest không được lưu.
+- **Pháo đài và đổi vật phẩm.** Tiếp tế theo kỳ (`World/Castles.cs`, `World/Stewards.cs`), đổi Echo Crystal và phiếu vũ khí bóng (`Ports/Custom/Exchanges.cs`).
+- **TvT, Deathmatch, Capture the Flag.** `Ports/CustomEvents/Skirmishes.cs`, GM mở bằng //event_start.
+- **Người chơi giả.** `World/FakePlayers.cs`, `Ports/Custom/FakePlayers.cs`: hình dạng, tên tím, karma, soulshot, đi săn và nhặt đồ, trả lời tin nhắn riêng, tự nói chuyện, 18 người ở Gludio, lệnh fakechat, spawnfake, fakeinfo. Tắt theo cấu hình gốc.
+- **Thông báo và phần thưởng PvP.** PvpAnnounce.ini và PvpRewardItem.ini nay có tác dụng. Tắt theo cấu hình gốc.
+- **Lỗi cũ tìm ra và đã sửa.**
+  - HP, MP, CP và hồi phục của mọi nghề chuyển đều lấy bảng của nghề khởi đầu. Duelist cấp 85 có HP gốc 1.527 thay vì 3.643. Nay mỗi nghề dùng bảng riêng (`Data/player/vitals.tsv`, sinh bằng tools/world_port.py).
+  - Buff tăng HP và MP tối đa bị tính hai lần.
+  - Thư mục kỹ năng `custom` (8 kỹ năng, gồm Ghost Walking và Unsummon) chưa bao giờ được đọc.
+  - Kỹ năng hút máu nay không hồi lại phần sát thương mà CP của đối phương đã chịu, như Java.
+- **Bài thử cũ đã chỉnh.** Bài Orders bỏ danh sách ba lệnh được miễn.
+- **Bài mới.** Keepsakes, FortSupply, Exchanges, TvT, Deathmatch, CtF, Vitals, Skills, Fakes.
+- **Kết quả.** Build 0 lỗi, 0 cảnh báo. world-test 462/462, test 9.959 phép kiểm, game-test đạt, world-smoke 4 giờ mô phỏng không lỗi. TCP: integration, gameplay, party, walk, stay đạt. Chạy trong bản sao của dự án, chưa phải trên client thật.

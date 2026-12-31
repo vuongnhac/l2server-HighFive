@@ -21,6 +21,12 @@ internal sealed class Party(Player leader,int distribution)
     internal HighFiveWorld.Squad? Squad;
     public bool isInCommandChannel()=>Channel!=null;
     public CommandChannel? getCommandChannel()=>Channel;
+    /// <summary>A party put together by the server.</summary>
+    internal static Party Of(IEnumerable<Player> members)
+    {
+        Party? made=null;foreach(var p in members){if(made==null)made=new(p,0);else made.Members.Add(p);p.Group=made;}
+        made!.Publish();return made;
+    }
     public void Publish()
     {
         foreach(var p in Members)
@@ -94,6 +100,8 @@ internal sealed partial class PartyLobby
                     else if(HighFiveWorld.Penalties.Has(to,HighFiveWorld.PenaltyType.PARTY_BAN))from.sendPacket(new HighFiveWorld.SystemMessage(SystemMessageId.C1_HAS_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_JOIN_A_PARTY).addString(to.getName()));
                     else if(HighFiveWorld.Penalties.Jailed(from)||HighFiveWorld.Penalties.Jailed(to))from.sendMessage("You cannot invite a player while is in Jail.");
                     else if(from.isCursedWeaponEquipped()||to.isCursedWeaponEquipped())from.sendPacket(SystemMessageId.INVALID_TARGET);
+                    else if((from.isRegisteredOnEvent()||to.isRegisteredOnEvent())&&!(HighFiveWorld.GeneralConfig.ALLOW_PARTY_IN_SAME_EVENT&&from.InstanceId==to.InstanceId&&from.isRegisteredOnEvent()&&to.isRegisteredOnEvent()))from.sendMessage("Event paticipants cannot be invited to parties.");
+                    else if(from.isRegisteredOnEvent()&&from.getTeam()!=to.getTeam())from.sendMessage("You cannot be invited to a party of another team.");
                     else barred=false;
                     if(barred){p.Post([31]);break;}
                 }

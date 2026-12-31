@@ -87,6 +87,9 @@ Gói tin mới thêm vào World/Requests.cs. Clan, liên minh và công thành �
 | Cấu hình .ini | World/Config.cs, settings() trong tools/world_port.py | Tests/WorldPortSettings.cs |
 | Geodata | World/Geo.cs, World/AdminGeo.cs, Session/Steps.cs | Tests/WorldPortGeo.cs, Tests/WorldPortLand.cs |
 | Quái dùng chung | World/GameWorld.cs, World/Spawns.cs, Ports/Field/ | Tests/WorldPortFields.cs |
+| Lưu buff, tiếp tế pháo đài, đổi vật phẩm | World/Keepsakes.cs, World/Castles.cs, Ports/Custom/Exchanges.cs | Tests/WorldPortKeepsakes.cs |
+| TvT, Deathmatch, CtF | Ports/CustomEvents/Skirmishes.cs | Tests/WorldPortSkirmishes.cs |
+| Người chơi giả, HP/MP theo nghề | World/FakePlayers.cs, Ports/Custom/FakePlayers.cs, Session/Realm.cs (Vitals) | Tests/WorldPortFakes.cs |
 | Bình chọn, điểm boss, đấu giá, gói lẻ | World/Esteem.cs, World/ItemAuctions.cs, World/Extras.cs | Tests/WorldPortExtras.cs |
 
 ## 4. Giới hạn cần lưu ý

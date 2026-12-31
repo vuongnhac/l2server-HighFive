@@ -27,6 +27,9 @@ internal sealed class Desk
     internal long GroupReuse(int group)=>group<=0?0:Math.Max(0,groups.GetValueOrDefault(group)-GameWorld.Now);
     internal void Rest(ItemStack i,int group,long ms){reuse[i.Oid]=GameWorld.Now+ms;if(group>0)groups[group]=GameWorld.Now+ms;}
     internal void Rested(){reuse.Clear();groups.Clear();}
+    /// <summary>Items by their object id and groups under negative numbers, with the tick the wait is over.</summary>
+    internal IEnumerable<(int Id,long Until)> Waits()=>reuse.Select(r=>(r.Key,r.Value)).Concat(groups.Select(g=>(-g.Key,g.Value))).Where(w=>w.Value>GameWorld.Now);
+    internal void Wait(int id,long until){if(id<0)groups[-id]=until;else reuse[id]=until;}
     /// <summary>Clan level, class and rank the worn items were last checked against.</summary>
     internal string Standing="";
     /// <summary>The page of the community board a bookmark would lead to.</summary>
@@ -134,7 +137,7 @@ internal static class ItemDesk
     const int FORMAL_WEAR=6408;
     internal static SystemMessage Named(M plain,M enchanted,ItemStack i)=>i.Enchant>0?new SystemMessage(enchanted).addInt(i.Enchant).addItemName(i.Id):new SystemMessage(plain).addItemName(i.Id);
     /// <summary>Whether the character may give this item away or break it right now.</summary>
-    internal static bool Movable(Player p,ItemStack? i)=>i!=null&&p.P.Bag.Find(i.Oid)==i&&p.Desk.Scroll!=i&&p.Desk.Stone!=i&&!Tied(p,i);
+    internal static bool Movable(Player p,ItemStack? i)=>i!=null&&!p.Locked&&p.P.Bag.Find(i.Oid)==i&&p.Desk.Scroll!=i&&p.Desk.Stone!=i&&!Tied(p,i);
     /// <summary>A collar stays put while its animal is out, ridden or loaded with goods.</summary>
     static bool Tied(Player p,ItemStack i)=>i.T?.EtcType=="PET_COLLAR"&&(p.Beast is Pet pet&&pet.Collar==i||p.Seat?.Collar==i.Oid||p.Desk.Collar==i.Oid||i.Beast?.Items.Count>0||p.Beast==null&&p.hasSummon());
     /// <summary>An item picked by a window, or null when the amount is wrong or the item is tied up.</summary>
@@ -226,6 +229,7 @@ internal static class ItemDesk
     {
         int slot=Part.Slot(part);
         if(slot<0||p.P.Bag.Worn(slot) is not {T:{} t} item)return false;
+        if(p.Locked){p.sendPacket(M.THAT_ITEM_CANNOT_BE_TAKEN_OFF);return false;}
         if(p.isAttackingNow()||p.isCastingNow()){p.sendPacket(M.YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK);return false;}
         if(part==Part.L_HAND&&t.isEtcItem()||part==Part.LR_HAND&&(p.isCursedWeaponEquipped()||item.Id==COMBAT_FLAG)||p.isControlBlocked())return false;
         if(t.isWeapon()&&t.ForceEquip){p.sendPacket(M.THAT_ITEM_CANNOT_BE_TAKEN_OFF);return false;}
@@ -241,7 +245,7 @@ internal static class ItemDesk
         if(p.Desk is {} desk&&Barter.Of(p)!=null&&!collar){p.sendPacket(M.YOU_CANNOT_PICK_UP_OR_USE_ITEMS_WHILE_TRADING);return false;}
         if(p.Stall!=null&&!collar){p.sendPacket(M.YOU_MAY_NOT_USE_ITEMS_IN_A_PRIVATE_STORE_OR_PRIVATE_WORK_SHOP);return false;}
         if(t.getType2()==3){p.sendPacket(M.YOU_CANNOT_USE_QUEST_ITEMS);return false;}
-        if(p.isControlBlocked()||p.isDead()||p.Watching!=null||!i.Worn&&!OlympiadRules.Allows(p,i))return false;
+        if(p.isControlBlocked()||p.isDead()||p.Locked||p.Watching!=null||!i.Worn&&!OlympiadRules.Allows(p,i))return false;
         if(!i.Worn&&!ItemConditions.Meets(p,t,true))return false;
         // Besides fishing shots.
         if(p.isFishing()&&i.Id is <6535 or >6540){p.sendPacket(M.YOU_CANNOT_DO_THAT_WHILE_FISHING_3);return false;}
@@ -273,9 +277,11 @@ internal static class ItemDesk
     }
 
     // Getting rid of things
+    static bool Barred(Player p){if(p.Locked)p.sendMessage("You cannot use this item.");return p.Locked;}
     internal static bool Drop(Player p,int oid,long count,int x,int y,int z)
     {
         if(p.isFishing()){p.sendPacket(M.YOU_CANNOT_DO_THAT_WHILE_FISHING_2);return false;}
+        if(Barred(p))return false;
         var i=p.P.Bag.Find(oid);
         if(i?.T is not {} t||count==0||!Movable(p,i)||!t.Dropable||i.Augment!=0||p.isInsideZone(ZoneId.NO_ITEM_DROP))
         {
@@ -303,6 +309,7 @@ internal static class ItemDesk
     {
         if(count<1){p.sendPacket(M.YOU_CANNOT_DESTROY_IT_BECAUSE_THE_NUMBER_IS_INCORRECT);return false;}
         if(Occupied(p)){p.sendPacket(M.WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM);return false;}
+        if(Barred(p))return false;
         var i=p.P.Bag.Find(oid);
         if(i?.T is not {} t||p.isCastingNow()&&p.Casting?.getItemConsumeId()==i.Id||p.Desk.Scroll==i||p.Desk.Stone==i){p.sendPacket(M.THIS_ITEM_CANNOT_BE_DISCARDED);return false;}
         if(!t.Destroyable){p.sendPacket(t.Heroic?M.HERO_WEAPONS_CANNOT_BE_DESTROYED:M.THIS_ITEM_CANNOT_BE_DISCARDED);return false;}
@@ -320,6 +327,7 @@ internal static class ItemDesk
         if(p.Stall!=null||Barter.Of(p)!=null){p.sendPacket(M.WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM);return false;}
         int skill=p.getSkillLevel(CRYSTALLIZE);
         if(skill<=0){p.sendPacket(M.YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW);return false;}
+        if(Barred(p))return false;
         var i=p.P.Bag.Find(oid);
         if(i?.T is not {} t||t.Heroic||!Movable(p,i)||i.Mana>=0||i.Expires>0||t.Crystals<=0||t.CrystalId==0)return false;
         if(skill<=t.BaseGrade switch{"C"=>1,"B"=>2,"A"=>3,"S"=>4,_=>0}){p.sendPacket(M.YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW);return false;}
@@ -518,7 +526,7 @@ internal static class Shots
     internal static void Ready(Creature who)
     {
         who.ReloadAt=0;
-        if(who is Player p)Recharge(p,true,false);else if(who is Summon s)BeastShots.Recharge(s.Owner,true,false);
+        if(who is Player p)Recharge(p,true,false);else if(who is Summon s)BeastShots.Recharge(s.Owner,true,false);else if(who is Npc{T.Look:not null} n)Fakes.Load(n,false);
     }
     /// <summary>The next soulshot is loaded once the swing is over (Java onAttackFinish).</summary>
     internal static void ReadyAfter(Creature who,int ms)
@@ -538,6 +546,15 @@ internal static class Shots
             try{apply();}
             finally{s.Boost=(false,1);}
             BeastShots.Recharge(s.Owner,!spell,spell);return;
+        }
+        if(who is Npc{T.Look:not null} n&&!skill.isStatic())
+        {
+            bool spell=skill.isMagic();Fakes.Load(n,spell);
+            n.Boost=(!spell&&n.SoulLit&&skill.Has("PhysicalDamage","PhysicalSoulDamage","EnergyDamage","PhysicalDamageHpLink","FatalBlow","Backstab","SoulBlow"),spell&&n.SpiritLit?2:1);
+            try{apply();}
+            finally{n.Boost=(false,1);}
+            if(spell)n.SpiritLit=false;else n.SoulLit=false;
+            return;
         }
         if(who is not Player p||skill.isStatic()){apply();return;}
         bool magic=skill.isMagic(),soul=!magic&&skill.Has("PhysicalDamage","PhysicalSoulDamage","EnergyDamage","PhysicalDamageHpLink","FatalBlow","Backstab","SoulBlow")&&Spend(p,SOUL);

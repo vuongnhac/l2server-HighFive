@@ -89,6 +89,9 @@ internal static class FeatureConfig
     public static int FS_EXPREG1_FEE=9000;
     public static int FS_EXPREG2_FEE=10000;
     public static int FS_UPDATE_FRQ=360;
+    public static int FS_BLOOD_OATH_COUNT=1;
+    public static int FS_MAX_SUPPLY_LEVEL=6;
+    public static int FS_FEE_FOR_CASTLE=25000;
     public static int REPUTATION_SCORE_PER_KILL=1;
     public static bool ALLOW_WYVERN_ALWAYS=false;
     public static bool ALLOW_WYVERN_DURING_SIEGE=false;
@@ -149,11 +152,30 @@ internal static class FeatureConfig
     public static int CLAN_LEVEL_11_COST=75000;
     public static int CLAN_LEVEL_11_REQUIREMENT=170;
 }
+/// <summary>How many characters of one address may take part in something.</summary>
+internal static class DualboxCheckConfig
+{
+    static DualboxCheckConfig()=>Read();
+    static void Read()
+    {
+        Settings.Fill(typeof(DualboxCheckConfig));known.Clear();
+        foreach(string row in Settings.Text("Custom/DualboxCheck.ini","DualboxCheckWhitelist","127.0.0.1,0").Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
+            if(row.Split(',') is [var address,var more]&&int.TryParse(more,out int count))known[address.Trim()]=count;
+    }
+    static readonly Dictionary<string,int> known=[];
+    public static int DUALBOX_CHECK_MAX_L2EVENT_PARTICIPANTS_PER_IP=0;
+    /// <summary>The number allowed from an address, or null when there is no limit.</summary>
+    internal static int? Most(int usual,string address)=>usual<=0?null:!known.TryGetValue(address,out int more)?usual:more<=0?null:usual+more;
+}
 internal static class GeneralConfig
 {
     static GeneralConfig()=>Settings.Fill(typeof(GeneralConfig));
     public static bool SERVER_GMONLY=false;
+    public static bool CUSTOM_SKILLS_LOAD=false;
     public static bool GM_GIVE_SPECIAL_SKILLS=false;
+    public static bool ALLOW_PARTY_IN_SAME_EVENT=true;
+    /// <summary>Milliseconds between two stores of what a character has at work.</summary>
+    public static int CHAR_DATA_STORE_INTERVAL=900000;
     public static bool GM_GIVE_SPECIAL_AURA_SKILLS=false;
     public static bool GM_RESTART_FIGHTING=true;
     public static long DEFAULT_PUNISH_PARAM=0;
@@ -240,6 +262,7 @@ internal static class NpcConfig
 internal static class PlayerConfig
 {
     static PlayerConfig()=>Read();
+    public static bool STORE_SKILL_COOLTIME=true,SUBCLASS_STORE_SKILL_COOLTIME=false,ALT_STORE_DANCES=false,ALT_STORE_TOGGLES=false;
     static void Read()
     {
         Settings.Fill(typeof(PlayerConfig));if(MAX_SP<0)MAX_SP=long.MaxValue;

@@ -360,14 +360,16 @@ internal sealed class SpawnData
     public static SpawnData getInstance()=>GameWorld.Current.Service<SpawnData>();
     static readonly Table<XElement[]> source=new(()=>Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data","spawns"),"*.xml",SearchOption.AllDirectories)
         .Where(f=>!f.Contains("/custom/")&&!f.Contains("\\custom\\")).OrderBy(f=>f,StringComparer.Ordinal)
-        .SelectMany(f=>XElement.Load(f).Elements("spawn")).Where(e=>(string?)e.Attribute("name")!="FakePlayers").ToArray());
+        .SelectMany(f=>XElement.Load(f).Elements("spawn")).ToArray());
+    /// <summary>Rows of those who pass for players count only when the settings let them in.</summary>
+    static IEnumerable<XElement> Rows=>source.Value.Where(e=>FakePlayersConfig.FAKE_PLAYERS_ENABLED||(string?)e.Attribute("name")!="FakePlayers");
     readonly Dictionary<string,SpawnGroup> named=new(StringComparer.OrdinalIgnoreCase);
     readonly List<SpawnTemplate> areas=[];
     /// <summary>Units the shared world owns for this set of script registrations.</summary>
     internal void Populate()
     {
         var ids=GameWorld.Current.Events.Claimed;
-        foreach(var area in source.Value)
+        foreach(var area in Rows)
         {
             var copy=new XElement(area);
             foreach(var row in copy.Descendants("npc").Where(n=>n.Parent!.Name.LocalName is "spawn" or "group"&&!ids.Contains((int)n.Attribute("id")!)).ToArray())
@@ -394,7 +396,7 @@ internal sealed class SpawnData
     public SpawnGroup? getSpawnGroupByName(string name)
     {
         if(named.TryGetValue(name,out var known))return known;
-        foreach(var area in source.Value)
+        foreach(var area in Rows)
             if(area.Elements("group").FirstOrDefault(g=>name.Equals((string?)g.Attribute("name"),StringComparison.OrdinalIgnoreCase)) is {} hit)
             {
                 var copy=new XElement(area.Name,area.Attributes(),area.Element("territories"),area.Element("parameters"),hit);
@@ -581,9 +583,16 @@ internal sealed class WalkingManager
     ScheduledFuture? pulse;
     static (Dictionary<string,WalkRoute>,Dictionary<(int,int,int,int),string>,HashSet<int>) Load()
     {
-        var routes=new Dictionary<string,WalkRoute>();var attached=new Dictionary<(int,int,int,int),string>();var targets=new HashSet<int>();
         string folder=Path.Combine(AppContext.BaseDirectory,"Data","routes");
-        foreach(var r in Directory.GetFiles(folder,"*.xml").OrderBy(f=>f,StringComparer.Ordinal).SelectMany(f=>XElement.Load(f).Elements("route")))
+        return Read(Directory.GetFiles(folder,"*.xml").OrderBy(f=>f,StringComparer.Ordinal).SelectMany(f=>XElement.Load(f).Elements("route")));
+    }
+    /// <summary>Routes a script brings along, for this world only.</summary>
+    readonly Dictionary<string,WalkRoute> learned=[];
+    internal ICollection<WalkRoute> Learn(IEnumerable<XElement> rows){var routes=Read(rows).Item1;foreach(var (name,route) in routes)learned[name]=route;return routes.Values;}
+    static (Dictionary<string,WalkRoute>,Dictionary<(int,int,int,int),string>,HashSet<int>) Read(IEnumerable<XElement> rows)
+    {
+        var routes=new Dictionary<string,WalkRoute>();var attached=new Dictionary<(int,int,int,int),string>();var targets=new HashSet<int>();
+        foreach(var r in rows)
         {
             string name=(string)r.Attribute("name")!;
             var nodes=r.Elements("point").Select(p=>new WalkNode((int)p.Attribute("X")!,(int)p.Attribute("Y")!,(int)p.Attribute("Z")!,(int?)p.Attribute("delay")??0,(bool?)p.Attribute("run")==true,
@@ -616,7 +625,7 @@ internal sealed class WalkingManager
     }
     public void startMoving(Npc? n,string? routeName)
     {
-        if(n==null||n.isDead()||routeName==null||!data.Value.Routes.TryGetValue(routeName,out var route))return;
+        if(n==null||n.isDead()||routeName==null||!learned.TryGetValue(routeName,out var route)&&!data.Value.Routes.TryGetValue(routeName,out route))return;
         if(walks.TryGetValue(n,out var known))
         {
             if(known.Route==route){known.Suspended=false;if(known.WaitUntil==0&&Free(n))Go(known);return;}

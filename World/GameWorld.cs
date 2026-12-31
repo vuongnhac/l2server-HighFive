@@ -138,6 +138,8 @@ internal sealed class GameWorld
         if(only==null)foreach(var type in Zone.Types.Values.Where(t=>t.Kind is "Monster" or "FestivalMonster" or "RiftInvader" or "RaidBoss" or "GrandBoss" or "Chest" or "FriendlyMob" or "Guard"))Events.Claim(type.Id);
         // Escorts are spawned by their leader, so a script for the escort needs the leader here too.
         foreach(var type in Zone.Types.Values)if(!Events.Claimed.Contains(type.Id)&&type.Packs.Values.Any(p=>p.Any(m=>Events.Claimed.Contains(m.Id))))Events.Claim(type.Id);
+        // Kinds that stand somewhere only when the settings ask for them.
+        if(only==null&&FakePlayersConfig.FAKE_PLAYERS_ENABLED)foreach(var type in Zone.Types.Values.Where(t=>t.Look!=null))Events.Claim(type.Id);
         SpawnData.getInstance().Populate();
         Service<DayAndNight>().Open();
         Service<IslandPopulation>().Open();
@@ -148,6 +150,8 @@ internal sealed class GameWorld
         if(only==null)DoorData.getInstance().OpenAll();
         if(only==null){ClanHallTable.getInstance().Open();HallAuctions.Own.Open();}
         if(only==null)FenceData.getInstance().Load();
+        // Should the server break down, characters come back as they were at most this long ago.
+        if(only==null&&GeneralConfig.CHAR_DATA_STORE_INTERVAL>0)ThreadPool.scheduleAtFixedRate(()=>{foreach(var p in Everyone)Keepsakes.Store(p);},GeneralConfig.CHAR_DATA_STORE_INTERVAL,GeneralConfig.CHAR_DATA_STORE_INTERVAL);
         if(only==null&&OlympiadConfig.OLYMPIAD_ENABLED)Service<Olympiad>().Open();
         foreach(var one in Save.Placed)Guard(()=>Placing.Raise(one));
         if(only==null){Service<SignsKeeper>().Open();Mercenaries.Own.Open();Service<FishingContest>().Open();Lottery.Own.Open();MonsterRace.Own.Open();CubeHall.Own.Open();Coliseum.Own.Open();}
@@ -258,6 +262,8 @@ internal sealed class GameWorld
     }
     /// <summary>Units whose scripts want to know who comes into their sight.</summary>
     internal readonly HashSet<Npc> Lookouts=[];
+    /// <summary>Those here with the look of a player.</summary>
+    internal readonly HashSet<Npc> Guised=[];
     internal bool TakePetName(int collar,string name){bool free=Save.PetNames.Add(collar+"/"+name.ToLowerInvariant());SaveRequested|=free;return free;}
     internal static void Guard(Action run)
     {
@@ -281,7 +287,7 @@ internal sealed class GameWorld
         InstanceManager.getInstance().Returned(p);ZoneManager.getInstance().Revalidate(p);
         Players.Raise(EventType.ON_PLAYER_LOGIN,p,new OnPlayerLogin(p));
         See(p);Show(p);Friends.Presence(p,true);Mail.Entered(p);if(p.P.Macros.Count>0)Macros.Send(p);
-        PetCalls.Return(p);Audience.Entered(p);Boards.Entered(p);Access.Entered(p);StaffSkills.Entered(p);PvpColours.Update(p);Bulletins.Entered(p);RunningEvents.Entered(p);Esteem.Entered(p);Nevit.Entered(p);ClanHallTable.Entered(p);Curses.Entered(p);SignsKeeper.Entered(p);Rift.Entered(p);Festival.Discard(p);FortFlags.Lost(p);Premium.Entered(p);Couples.Entered(p);Voiced.Entered(p);AutoPlay.Entered(p);p.Recover();
+        Keepsakes.Restore(p);PetCalls.Return(p);Audience.Entered(p);Boards.Entered(p);Access.Entered(p);StaffSkills.Entered(p);PvpColours.Update(p);Bulletins.Entered(p);RunningEvents.Entered(p);Esteem.Entered(p);Nevit.Entered(p);ClanHallTable.Entered(p);Curses.Entered(p);SignsKeeper.Entered(p);Rift.Entered(p);Festival.Discard(p);FortFlags.Lost(p);Premium.Entered(p);Couples.Entered(p);Voiced.Entered(p);AutoPlay.Entered(p);p.Recover();
         if(p.P.Dimensional.Count>0)p.Post(Packets.ExNotifyPremiumItem());
         if(p.getClan() is {} clan)p.Post(PledgeSkills.List(clan));
         return p;
@@ -290,8 +296,8 @@ internal sealed class GameWorld
     {
         Current=this;
         if(!p.Present)return;
-        Barter.Cancel(p);p.Stall=null;Friends.Presence(p,false);PartyRooms.Gone(p);OlympiadManager.Gone(p);PetCalls.Part(p);p.Vessel?.Oust(p);
-        p.Easel.Close();p.Leaving=true;p.getCubicList().stopAll();p.getTrap()?.deleteMe();p.getDecoy()?.deleteMe();Esteem.Left(p);Nevit.Gone(p);FortFlags.Lost(p);Arenas.Left(p);CafePoints.Gone(p);Potions.Stop(p);p.Angler?.Drop();p.P.LeftAt=Millis;
+        Barter.Cancel(p);p.Stall=null;Friends.Presence(p,false);PartyRooms.Gone(p);OlympiadManager.Gone(p);PetCalls.Part(p);Keepsakes.Store(p);p.Vessel?.Oust(p);
+        p.Easel.Close();p.Leaving=true;p.getCubicList().stopAll();p.getTrap()?.deleteMe();p.getDecoy()?.deleteMe();Esteem.Left(p);Nevit.Gone(p);FortFlags.Lost(p);Arenas.Left(p);p.Skirmish?.Left(p);CafePoints.Gone(p);Potions.Stop(p);p.Angler?.Drop();p.P.LeftAt=Millis;
         p.getWorldInstance()?.onPlayerLogout(p);
         AerialCleftManager.getInstance().onLogout(p);if(p.getBlockCheckerArena()!=-1)HandysBlockCheckerManager.getInstance().onDisconnect(p);
         foreach(var script in Scripts.Values)script.CancelTimersOf(p);
@@ -358,6 +364,7 @@ internal sealed class GameWorld
         if(o.Present)return;
         o.Present=true;Objects[o.ObjectId]=o;Place(o);
         if(o is Creature c)ZoneManager.getInstance().Revalidate(c);
+        if(o is Npc{T.Look:not null} guised)Guised.Add(guised);
         if(o is Npc looker&&Events.Any(Hook.CREATURE_SEE,looker.getId()))Lookouts.Add(looker);
         if(o is Npc n and not Summon)getInstanceOf(o)?.AddNpc(n);
         Show(o);
@@ -368,7 +375,7 @@ internal sealed class GameWorld
         if(!o.Present)return;
         Hide(o);o.Present=false;
         if(o is Creature c){c.Halt();ZoneManager.getInstance().Clear(c);}
-        Unplace(o);Objects.Remove(o.ObjectId);if(o is Npc looker)Lookouts.Remove(looker);
+        Unplace(o);Objects.Remove(o.ObjectId);if(o is Npc looker){Lookouts.Remove(looker);Guised.Remove(looker);}
         foreach(var p in players.Values)if(p.Target==o)p.Target=null;
     }
     /// <summary>Drops the last references once a unit will never return.</summary>

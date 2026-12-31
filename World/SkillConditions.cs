@@ -50,7 +50,9 @@ internal static class SkillConditions
                 if(p.Sitting)return No(M.YOU_CANNOT_TRANSFORM_WHILE_SITTING);
                 if(p.isTransformed()||p.isInStance())return No(M.YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN);
                 if(p.isInsideZone(ZoneId.WATER))return No(M.YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER);
-                return !p.isMounted()&&!p.isFlyingMounted()||No(M.YOU_CANNOT_POLYMORPH_WHILE_RIDING_A_PET);
+                if(p.isMounted()||p.isFlyingMounted())return No(M.YOU_CANNOT_POLYMORPH_WHILE_RIDING_A_PET);
+                if(p.isRegisteredOnEvent()){p.sendMessage("You cannot transform while registered on an event.");return false;}
+                return true;
             case "CanUntransform":
                 if(p==null||p.isAlikeDead()||p.isCursedWeaponEquipped())return false;
                 return !p.isFlyingMounted()||p.isInsideZone(ZoneId.LANDING)||No(M.YOU_ARE_TOO_HIGH_TO_PERFORM_THIS_ACTION_PLEASE_LOWER_YOUR_ALTITUDE_AND_TRY_AGAIN);
@@ -71,7 +73,7 @@ internal static class SkillConditions
             case "TargetAffectedBySkill":return Under(target,c);
             case "TargetNotAffectedBySkill":return !Under(target,c);
             case "OpInZoneList":return c.List("zoneIds").Any(z=>ZoneManager.getInstance().getZoneById(Numeral(z))?.isInsideZone(who)==true)==c.Is("isWithin",true);
-            case "OpCanEscape":return !who.isInsideZone(ZoneId.NO_ESCAPE)&&p?.isInDuel()!=true;
+            case "OpCanEscape":return !who.isInsideZone(ZoneId.NO_ESCAPE)&&p?.isInDuel()!=true&&p?.isOnEvent()!=true;
             case "OpTargetNpc":return (p?.Aim()??target) is Npc or Door&&c.List("npcIds").Contains((p?.Aim()??target).getId().ToString());
             case "OpExistNpc":
                 var kinds=c.List("npcIds");

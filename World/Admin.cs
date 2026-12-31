@@ -38,7 +38,7 @@ internal static partial class Admin
         var made=new Dictionary<string,(Func<Call,bool>,string?)>(StringComparer.OrdinalIgnoreCase);
         // A handler answers false when the words make no sense. The staff member then sees how to write the command.
         void On(string names,string? usage,Func<Call,bool> run){foreach(string n in names.Split(' '))made.Add(n,(run,usage));}
-        Menus(On);Places(On);Holds(On);Goods(On);People(On);Skilled(On);Sights(On);Order(On);Events(On);Ground(On);Cursed(On);Means(On);Faces(On);Drawn(On);Fenced(On);Doorstep(On);Afresh(On);Census(On);Benches(On);Shows(On);
+        Menus(On);Places(On);Holds(On);Goods(On);People(On);Skilled(On);Sights(On);Order(On);Events(On);Ground(On);Cursed(On);Means(On);Actors(On);Faces(On);Drawn(On);Fenced(On);Doorstep(On);Afresh(On);Census(On);Benches(On);Shows(On);
         return made;
     }
     delegate void Register(string names,string? usage,Func<Call,bool> run);

@@ -27,6 +27,7 @@ internal static class GearData
         }
         return all;
     });
+    internal static Set? SetWith(int chest)=>sets.Value.GetValueOrDefault(chest);
     internal static Set? SetOf(Bag b)=>b.Worn(Doll.CHEST) is {} chest?sets.Value.GetValueOrDefault(chest.Id):null;
     static readonly HighFiveWorld.Table<Dictionary<string,double[]>> bonus=new(()=>XElement.Load(At("statBonus.xml")).Elements().ToDictionary(e=>e.Name.LocalName,
         e=>e.Elements("stat").OrderBy(s=>(int)s.Attribute("value")!).Select(s=>(double)s.Attribute("bonus")!).ToArray()));
@@ -134,9 +135,9 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
         switch(stat)
         {
             case "STR" or "DEX" or "CON" or "INT" or "WIT" or "MEN":return Points(stat);
-            case "maxHp":return body.Pool("hp",Level)*Bonus("CON");
-            case "maxCp":return body.Pool("cp",Level)*Bonus("CON");
-            case "maxMp":return (body.Pool("mp",Level)+FromAll("maxMp"))*Bonus("MEN");
+            case "maxHp":return Vitals.Of(p.Profession??body.Job,"hp",Level)*Bonus("CON");
+            case "maxCp":return Vitals.Of(p.Profession??body.Job,"cp",Level)*Bonus("CON");
+            case "maxMp":return (Vitals.Of(p.Profession??body.Job,"mp",Level)+FromAll("maxMp"))*Bonus("MEN");
             case "pAtk":return (FromWeapon(stat,body.Stat("PAtk"))+Enchanted(stat))*Bonus("STR")*LevelMod;
             case "mAtk":return (FromWeapon(stat,body.Stat("MAtk"))+Enchanted(stat))*Math.Pow(Bonus("INT")*LevelMod,2);
             case "pAtkSpd":return FromWeapon(stat,body.Stat("PAtkSpd"))*Bonus("DEX");

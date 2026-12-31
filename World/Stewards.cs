@@ -60,7 +60,7 @@ internal static class Stewards
         new("other","support","support",Fort.FUNC_SUPPORT,"Insignia (Supplementary Magic)","Enables the use of supplementary magic.",false,
             By(two),level=>level==1?FeatureConfig.FS_SUPPORT1_FEE:FeatureConfig.FS_SUPPORT2_FEE,FeatureConfig.FS_SUPPORT_FEE_RATIO),
     ];
-    internal static readonly string[] Kinds=["ClanHallManager","ClanHallDoorman","FortManager","Doorman","CastleDoorman","FortDoorman","Auctioneer"];
+    internal static readonly string[] Kinds=["ClanHallManager","ClanHallDoorman","FortManager","FortLogistics","Doorman","CastleDoorman","FortDoorman","Auctioneer"];
 
     // Pages
     internal static void Page(Player p,Npc n,string path,params (string Key,object Value)[] fill)
@@ -80,6 +80,7 @@ internal static class Stewards
                 else if(p.isGM()||Serves(hall,p))Welcome(p,n);else Page(p,n,"clanHallManager/chamberlain-of");
                 return true;
             case "FortManager":Page(p,n,"fortress/foreman"+(!Serves(n.getFort(),p)?n.getFort().getZone().isActive()&&p.getClan()!=null?"-busy":"-no":n.getFort().getZone().isActive()?"-busy":""));return true;
+            case "FortLogistics":Page(p,n,"fortress/logistics",("clanname",n.getFort().getOwnerClan()?.Name??"NPC"));return true;
             case "ClanHallDoorman":
                 if(ClanHallTable.getInstance().getNearbyClanHall(n.X,n.Y,500) is not {} home)return true;
                 if(Serves(home,p))Page(p,n,"clanHallDoorman/"+(Breeds(home)?"doorman2":"doorman1"),("clanname",p.getClan()!.Name));
@@ -107,7 +108,7 @@ internal static class Stewards
         string verb=w[0].ToLowerInvariant();
         return n.T.Kind switch
         {
-            "Auctioneer"=>HallDesk.Run(p,n,verb,w,command),"ClanHallManager"=>Manager(p,n,verb,w),"FortManager"=>Foreman(p,n,verb,w),
+            "Auctioneer"=>HallDesk.Run(p,n,verb,w,command),"ClanHallManager"=>Manager(p,n,verb,w),"FortManager"=>Foreman(p,n,verb,w),"FortLogistics"=>Officer(p,n,verb),
             "ClanHallDoorman" or "Doorman" or "CastleDoorman" or "FortDoorman"=>Doorman(p,n,verb,w),_=>false
         };
     }
@@ -203,6 +204,36 @@ internal static class Stewards
             case "list_back":Welcome(p,n);return true;
             case "goto":
                 if(Level(ClanHall.FUNC_TELEPORT) is >0 and var reach&&int.TryParse(a,out int to))TeleporterData.getInstance().getHolder(n.getId(),"tel"+reach)?.doTeleport(p,n,to);
+                return true;
+        }
+        return false;
+    }
+    static readonly int[] boxes=[35665,35697,35734,35766,35803,35834,35866,35903,35935,35973,36010,36042,36080,36117,36148,36180,36218,36256,36293,36325,36363];
+    /// <summary>The supply officer of a fortress: Blood Oaths and boxes of supplies for the lord (FortLogistics).</summary>
+    static bool Officer(Player p,Npc n,string verb)
+    {
+        const string AT="fortress/logistics",NO=AT+"-noprivs";const int BLOOD_OATH=9910;
+        var home=n.getFort();bool lord=p.isClanLeader()&&Serves(home,p);
+        switch(verb)
+        {
+            case "rewards":if(lord)Page(p,n,AT+"-rewards",("bloodoath",p.getClan()!.BloodOaths));else Page(p,n,NO);return true;
+            case "blood":
+                if(!lord){Page(p,n,NO);return true;}
+                var clan=p.getClan()!;if(clan.BloodOaths<=0){Page(p,n,AT+"-noblood");return true;}
+                p.addItem(ItemProcessType.QUEST,BLOOD_OATH,clan.BloodOaths,n,true);clan.BloodOaths=0;Page(p,n,AT+"-blood");return true;
+            case "supplylvl":
+                if(home.getFortState()!=2)Page(p,n,AT+"-1");else if(p.isClanLeader())Page(p,n,AT+"-supplylvl",("supplylvl",home.getSupplyLevel()));else Page(p,n,NO);
+                return true;
+            case "supply":
+                if(!lord)Page(p,n,NO);
+                else if(home.getSiege().isInProgress())Page(p,n,AT+"-siege");
+                else if(home.getSupplyLevel() is not (>0 and var level)||NpcData.getInstance().getTemplate(boxes[level-1]) is not {} species)Page(p,n,AT+"-nosupply");
+                else
+                {
+                    // The data calls the box a citizen, but it is there to be broken open.
+                    var box=new Npc(species.As("Monster")){InstanceId=n.InstanceId};box.spawnMe(n.X-23,n.Y+41,n.Z);
+                    home.setSupplyLevel(0);Page(p,n,AT+"-supply");
+                }
                 return true;
         }
         return false;

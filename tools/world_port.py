@@ -137,7 +137,7 @@ others/Katenar/Katenar
 '''.split()
 # Clan halls won in battle, below data/scripts/conquerablehalls. Written by hand in World/HallSieges.cs, only their pages are copied.
 # Scripts written by hand in World/ that only need their pages.
-PAGES=['custom/events/Wedding/Wedding']+[f'custom/events/{e}/{e}' for e in ('Elpies','Rabbits','Race')]+[f'events/{e}/{e}' for e in 'CharacterBirthday FreyaCelebration GiftOfVitality HeavyMedal L2Day LoveYourGatekeeper LuckyPig MasterOfEnchanting SavingSanta TheValentineEvent WatermelonNinja'.split()]
+PAGES=['custom/events/Wedding/Wedding','custom/EchoCrystals/EchoCrystals','custom/ShadowWeapons/ShadowWeapons','custom/events/TeamVsTeam/TvT','custom/events/Deathmatch/Deathmatch','custom/events/CaptureTheFlag/CtF','custom/FakePlayers/GludioFakePlayers']+[f'custom/events/{e}/{e}' for e in ('Elpies','Rabbits','Race')]+[f'events/{e}/{e}' for e in 'CharacterBirthday FreyaCelebration GiftOfVitality HeavyMedal L2Day LoveYourGatekeeper LuckyPig MasterOfEnchanting SavingSanta TheValentineEvent WatermelonNinja'.split()]
 HALLS='BanditStronghold DevastatedCastle FortressOfResistance FortressOfTheDead RainbowSpringsChateau WildBeastReserve'.split()
 def mirror(source,target,pattern='*'):
     """Copies changed files only and drops ones the source no longer has."""
@@ -225,8 +225,16 @@ def settings(data):
     for f in out.rglob('*.ini'):
         if f.relative_to(out).as_posix() not in used:f.unlink()
     Path('Data/world/config/keys.tsv').write_text('\n'.join('\t'.join(r) for r in rows)+'\n',encoding='utf-8',newline='\n')
+def vitals(data):
+    """Life, mana, combat points and their recovery by profession and level: every profession has a table of its own."""
+    rows=[]
+    for f in sorted((data/'stats/players/templates').glob('*/*.xml')):
+        root=ET.parse(f).getroot()
+        for level in root.find('lvlUpgainData').findall('level'):
+            rows.append([int(root.find('classId').text),int(level.get('val'))]+[repr(float(level.find(k).text)) for k in ('hp','mp','cp','hpRegen','mpRegen','cpRegen')])
+    Path('Data/player/vitals.tsv').write_text('\n'.join('\t'.join(map(str,r)) for r in sorted(rows))+'\n',encoding='utf-8',newline='\n')
 def generate(data):
-    residences(data)
+    residences(data);vitals(data)
     out=Path('Data')
     for name,where in (('skills','stats/skills'),('instances','instances'),('routes','routes'),('zones','zones'),('multisell','multisell'),('buylists','buylists'),
                        ('teleporters','teleporters'),('skillTrees','stats/players/skillTrees'),('mapregion','mapregion'),('pets','stats/pets'),('cubics','stats/cubics')):
@@ -235,6 +243,7 @@ def generate(data):
     for name in ('Seeds.xml','InstanceNames.xml','SkillLearn.xml','PetSkillData.xml','BoatData.xml','EnchantSkillGroups.xml','ItemAuctions.xml','PrimeShop.xml','CursedWeapons.xml','FenceData.xml','stats/players/classList.xml'):shutil.copyfile(data/name,out/Path(name).name)
     (out/'world/config').mkdir(parents=True,exist_ok=True)
     settings(data)
+    shutil.copyfile(data/'FakePlayerChatData.xml',out/'world/FakePlayerChatData.xml')
     shutil.copyfile(data/'stats/pets/16067_Deinonychus.xml',out/'16067_Deinonychus.xml')
     for name in ('ClassMaster.xml','AccessLevels.xml','AdminCommands.xml'):shutil.copyfile(data.parent/'config'/name,out/'world/config'/name)
     (out/'items.tsv').write_text('\n'.join(items(data))+'\n',encoding='utf-8',newline='\n')

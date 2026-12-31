@@ -34,6 +34,16 @@ internal class Npc:Creature
     internal (int Id,long Count)? Crop;
     internal double Overhit;
     internal bool Summoned,Removed;
+    /// <summary>For those who pass for players: murders weigh on them, they fall off their mount, collect what their prey leaves and load shots.</summary>
+    internal int Karma;
+    public int getKarma()=>Karma;
+    bool thrown;
+    internal bool Rides=>T.Look is {MountType:>0}&&!thrown;
+    internal readonly List<DroppedItem> Spoils=[];
+    internal bool SoulLit,SpiritLit;
+    internal void Dismount(){if(Rides)Saddle(true);}
+    internal void Remount(){if(thrown)Saddle(false);}
+    void Saddle(bool off){thrown=off;broadcastPacket(Fakes.Saddle(this));broadcastInfo();}
     /// <summary>Harmful skills cannot be aimed at it (EventMonster).</summary>
     internal bool SkillProof;
     /// <summary>What players' quests noted on this unit, the same for everyone who meets it.</summary>
@@ -153,7 +163,7 @@ internal class Npc:Creature
     /// <summary>The team whose glow it wears.</summary>
     internal Team Side;
     internal int Toughness=1;
-    public virtual bool isAutoAttackable(Creature? by)=>Prey!=null?by?.asPlayer() is {} foe&&Prey(foe):T.Kind=="Defender"?by?.isPlayable()==true&&by.asPlayer() is {} raider&&raider.IsBesieger(this):T.Kind=="Block"?by is not Player p||p.getBlockCheckerArena()>-1:T.Kind=="FriendlyNpc"?autoAttackable&&by?.isPlayable()!=true&&by is not Npc{T.Kind:"FriendlyNpc"}:IsEnemy&&autoAttackable;
+    public virtual bool isAutoAttackable(Creature? by)=>T.Look!=null&&isMonster()?Fakes.Fair(this,by):Prey!=null?by?.asPlayer() is {} foe&&Prey(foe):T.Kind=="Defender"?by?.isPlayable()==true&&by.asPlayer() is {} raider&&raider.IsBesieger(this):T.Kind=="Block"?by is not Player p||p.getBlockCheckerArena()>-1:T.Kind=="FriendlyNpc"?autoAttackable&&by?.isPlayable()!=true&&by is not Npc{T.Kind:"FriendlyNpc"}:IsEnemy&&autoAttackable;
     public bool isAggressive()=>(T.Aggro>0||T.Kind=="FestivalMonster")&&isAttackable();
     public int getAggroRange()=>T.AggroRange;
     public string getAiType()=>T.AiType;
@@ -210,6 +220,7 @@ internal class Npc:Creature
     public virtual void addDamageHate(Creature? who,long damage,long threat)
     {
         // Allies of the players never turn on them or on each other.
+        if(who!=null&&Fakes.Truce(who,this))return;
         if(T.Kind=="FriendlyNpc"&&(who?.isPlayable()==true||who is Npc{T.Kind:"FriendlyNpc"}))return;
         if(who==null||who==this||Allied?.Contains(who.asPlayer()?.ObjectId??0)==true)return;
         if(!Hate.TryGetValue(who,out var info))Hate[who]=info=new(who);
@@ -240,14 +251,14 @@ internal class Npc:Creature
         else if(Hate.TryGetValue(who,out var info))info.Hate+=amount;
         if(getMostHated()==null)
         {
-            if(getAI() is NpcAI calm)calm.GlobalAggro=-25;clearAggroList();getAI().setIntentionActive();setWalking();
+            if(getAI() is NpcAI calm)calm.GlobalAggro=-25;clearAggroList();getAI().setIntentionActive();if(T.Look==null)setWalking();
         }
     }
     public virtual void clearAggroList(){Hate.Clear();Overhit=0;}
 
     internal override void ReduceHp(double amount,Creature? attacker,Skill? skill,bool overTime)
     {
-        if(isDead())return;
+        if(isDead()||attacker!=null&&Fakes.Truce(attacker,this))return;
         if(attacker!=null&&amount>0&&!isInvul())
         {
             LastDamaged=GameWorld.Now;
@@ -276,6 +287,7 @@ internal class Npc:Creature
         if(Spoiler!=0)Sweep=Leavings.Spoil(T,Rewards.Of(this,player));
         base.doDie(killer);
         getAI().Dead();Fallen?.Invoke();
+        if(T.Look!=null)Fakes.Slain(this,killer);
         cancelDespawn();
         if(isRaid()&&!isRaidMinion()&&killer?.asPlayer() is {} slayer)RaidFame.Won(slayer,this);
         if(Unlocked)Rewards.Roll(this,player);else if(isAttackable()&&killer!=null&&!noReward)Rewards.Distribute(this,killer);
@@ -344,6 +356,7 @@ internal class Npc:Creature
         Escorted=Lethalable=true;SpawnRules.Apply(this);
         GameWorld.Current.Events.Spawned(this);
         if(Present)WalkingManager.getInstance().onSpawn(this);
+        if(Present&&T.Look!=null)FakePlayerChatManager.getInstance().Appeared(this);
     }
     public override bool spawnMe(){Appear();return true;}
     /// <summary>Everything a unit forgets when it comes back.</summary>
@@ -351,7 +364,7 @@ internal class Npc:Creature
     {
         Effects.stopAllEffects();Hate.Clear();Seen.Clear();Overhit=0;Spoiler=0;Sweep=null;Unlocked=false;Seed=null;Seeder=0;Sown=false;Crop=null;KillDelay=2500;Target=null;
         variables.Clear();QuestVars.Clear();QuestHelpers.Clear();coreDisabled=false;canReturn=true;seesSilent=false;setInvul(false);setInvisible(false);base.setImmobilized(false);
-        randomWalk=T.RandomWalk&&T.CanMove;setUndying(T.Undying);scriptValue=0;displayEffect=0;radius=height=null;Running=false;
+        randomWalk=T.RandomWalk&&T.CanMove;setUndying(T.Undying);scriptValue=0;displayEffect=0;radius=height=null;Running=T.Look!=null;Karma=0;thrown=false;Spoils.Clear();SoulLit=SpiritLit=false;
         enableAllSkills();ParalyzedUntil=0;summoner=null;summoned.Clear();
     }
     internal void Prepare(SpawnPoint at,int heading)
@@ -422,6 +435,12 @@ internal class Npc:Creature
     int[] Crest=>CrestClan>0&&GameWorld.Current.Clans.Get(CrestClan) is {} c?[c.Id,c.CrestId,c.AllyId,c.AllyCrestId]:new int[4];
     internal override IEnumerable<byte[]> Appearance(Player viewer)
     {
+        if(T.Look!=null)
+        {
+            foreach(var packet in Fakes.Shown(this))yield return packet;
+            if(Destination is {} way)yield return Packets.MoveToLocation(ObjectId,way.getX(),way.getY(),way.getZ(),X,Y,Z);
+            yield break;
+        }
         yield return Packet(12,ObjectId,T.Display+1000000,isAutoAttackable(viewer)?1:0,X,Y,Z,Heading,0,T.CastSpeed,getPAtkSpd(),T.Run,T.Walk,
             new int[6],MoveHaste,AttackHaste,getCollisionRadius(),getCollisionHeight(),rightHand,0,leftHand,true,Running,isInCombat(),isDead(),(byte)(Summoned?2:0),-1,ShownName,-1,Champion?ChampionMonstersConfig.CHAMP_TITLE:title??T.Title,new int[3],
             isInvisible()?Effects.VisualMask|AbnormalVisualEffect.STEALTH:Effects.VisualMask,Crest,(byte)(T.Flying?2:0),(byte)Side,getCollisionRadius(),getCollisionHeight(),0,T.Flying?1:0,0,color,T.Targetable,T.ShowName,0,displayEffect);

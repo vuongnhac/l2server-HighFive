@@ -26,7 +26,7 @@ internal sealed partial class Player
     double Rate(string row,string stat,string by,double more)
     {
         int level=getLevel();double pace=Sitting?1.5:!Session.Moving?1.1:Running?.7:1;
-        return Effects.Modify(stat,Math.Max(1,Realm.Root(getClassId()).Rate(row,level)*(level+89)/100.0*GearData.Bonus(by,(int)Stat(by))))*pace*more;
+        return Effects.Modify(stat,Math.Max(1,Vitals.Of(P.Profession??Q.InitialJob,row,level)*(level+89)/100.0*GearData.Bonus(by,(int)Stat(by))))*pace*more;
     }
     /// <summary>What three seconds give back to the life (calcHpRegen).</summary>
     internal double HpRecovery()
@@ -136,7 +136,7 @@ internal sealed partial class Player
             int part=(int)Math.Min(friend.getCurrentHp()-1,(int)amount*(int)given/100);
             if(part>0){friend.reduceCurrentHp(part,attacker,null);amount-=part;}
         }
-        if(!attacker.isPlayable()||amount<=0)return amount;
+        if(!attacker.isPlayable()&&attacker is not Npc{T.Look:not null}||amount<=0)return amount;
         double guard=getCurrentCp(),taken=Math.Min(guard,amount);
         if(taken>0)setCurrentCp(guard-taken);
         return amount-taken;
