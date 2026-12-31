@@ -185,6 +185,18 @@ internal static partial class WorldPortChecks
             /* now and then a spell is resisted */double Full(int k)=>Enumerable.Range(0,20).Max(_=>Hit(k));Check(Math.Abs(Full(4)/Full(1)-2)<.01,"square root of four");
             Shots.Empowered(a.World,bolt,()=>Same(4,a.World.Boost.Spirit,"charge at work"));Same(0,w.Shots&Shots.BLESSED,"spent");Same(1,a.World.Boost.Spirit,"over");
         });
+        Add("ItemShots","old spells of a high caster land unless they are measured by their own level",()=>
+        {
+            var t=TestWorld.With();var a=new Seat(t,"Magda",85,Field,10);var foe=Put(t,21278,Field,100);Pass(t,1000,a);var bolt=SkillData.getInstance().getSkill(1172,8)!;
+            int Landed()=>Enumerable.Range(0,100).Count(_=>Combat.Magical(a.World,foe,bolt,false)>1);
+            bool was=PlayerConfig.CALCULATE_MAGIC_SUCCESS_BY_SKILL_MAGIC_LEVEL;
+            try
+            {
+                PlayerConfig.CALCULATE_MAGIC_SUCCESS_BY_SKILL_MAGIC_LEVEL=true;Same(0,Landed(),"as in Java by default");
+                PlayerConfig.CALCULATE_MAGIC_SUCCESS_BY_SKILL_MAGIC_LEVEL=false;Check(Landed()>90,"lands");
+            }
+            finally{PlayerConfig.CALCULATE_MAGIC_SUCCESS_BY_SKILL_MAGIC_LEVEL=was;}
+        });
         Add("ItemBow","a bow shoots far, uses arrows and mana, and stays silent without them",()=>
         {
             var t=TestWorld.With();var a=new Seat(t,"Archie",80,Field);var foe=Put(t,20432,Field,400);Pass(t,1000,a);

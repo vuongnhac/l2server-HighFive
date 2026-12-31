@@ -49,6 +49,7 @@ internal sealed partial class ClanRegistry
     {
         internal int Unit=>P.AcademyMember?-1:P.ClanUnitId;
         internal int Class=>P.Profession??Job;
+        internal int Race=>Realm.Root(P.BaseClass(Job)).Race;
     }
     readonly Dictionary<int,(string Name,int Job,int Sex)> faces=[];
     internal IEnumerable<Clan> All=>clans.Values;
@@ -72,7 +73,7 @@ internal sealed partial class ClanRegistry
     {
         var all=Members(c);var main=all.Where(m=>m.Unit==0).ToArray();
         yield return Packet((int)ServerPackets.PLEDGE_SHOW_MEMBER_LIST_ALL,[0,c.Id,0,c.Name,c.getLeaderName(),c.CrestId,c.Level,c.Castle,c.Hideout,c.Fort,0,c.Reputation,0,0,c.AllyId,c.AllianceName??"",c.AllyCrestId,AtWar(c)?1:0,0,
-            main.Length,..main.SelectMany(m=>new object[]{m.Name,m.P.Level,m.Class,m.Online?m.Sex:1,m.Online?Realm.Jobs[m.Job].Race:1,m.Online?m.Id:0,m.P.Sponsor!=0?1:0})]);
+            main.Length,..main.SelectMany(m=>new object[]{m.Name,m.P.Level,m.Class,m.Online?m.Sex:1,m.Online?m.Race:1,m.Online?m.Id:0,m.P.Sponsor!=0?1:0})]);
         foreach(var (id,unit) in c.Units.OrderBy(u=>u.Key))
             yield return WorldPackets.Extended(ServerPackets.PLEDGE_RECEIVE_SUB_PLEDGE_CREATED,1,id,unit.Name,id==-1?"":all.FirstOrDefault(m=>m.Id==unit.Leader)?.Name??"");
         foreach(var m in all.Where(m=>m.Unit!=0))
@@ -83,7 +84,7 @@ internal sealed partial class ClanRegistry
     void Announce(Clan c,int id)
     {
         if(Members(c).FirstOrDefault(m=>m.Id==id) is not {} m)return;
-        var line=Packet((int)ServerPackets.PLEDGE_SHOW_MEMBER_LIST_UPDATE,m.Name,m.P.Level,m.Class,m.Sex,Realm.Jobs[m.Job].Race,m.Online?m.Id:0,m.Online?m.Unit:0,m.Unit==-1&&m.P.Sponsor!=0?1:0);
+        var line=Packet((int)ServerPackets.PLEDGE_SHOW_MEMBER_LIST_UPDATE,m.Name,m.P.Level,m.Class,m.Sex,m.Race,m.Online?m.Id:0,m.Online?m.Unit:0,m.Unit==-1&&m.P.Sponsor!=0?1:0);
         foreach(var (other,p) in c.Online)if(other!=id)p.Post(line);
     }
     /// <summary>Takes a member out of the clan, whether present or not. Until when, in Unix seconds, no other clan may be joined.</summary>

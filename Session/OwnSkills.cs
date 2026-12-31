@@ -19,7 +19,7 @@ internal sealed partial class Adventure
         if(id is not (PowerStrikeId or SpoilId or WindStrikeId or SelfHealId))return "skill not known";
         if(ownCast!=null||now<cast)return $"own skill still busy for {cast-now} ms";
         if(mp<(id switch{PowerStrikeId=>9,SpoilId=>10,_=>5}))return "not enough MP";
-        bool known=id switch{PowerStrikeId=>player.P.PowerStrike,SpoilId=>WorldPackets.CanSpoil(h),_=>stats.Skills.Any(s=>s.Id==id)};
+        bool known=id switch{PowerStrikeId=>player.P.PowerStrike,SpoilId=>WorldPackets.CanSpoil(h),_=>Realm.Jobs[player.InitialJob].Skills.Any(s=>s.Id==id)};
         if(!known)return "skill not known";
         if(id==PowerStrikeId&&player.getActiveWeaponInstance()?.getItemType() is not (WeaponType.SWORD or WeaponType.BLUNT))return "needs a sword or blunt weapon";
         if(id==SelfHealId)return null;

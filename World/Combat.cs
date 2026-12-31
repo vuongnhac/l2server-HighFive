@@ -154,7 +154,7 @@ internal static class Combat
     /// <summary>Whether a spell or a heal is a critical one; never more than one in five.</summary>
     internal static bool MagicCritical(Creature from)=>Math.Min(PlayerConfig.MAX_MCRIT_RATE,(int)from.Effects.Modify("mCritRate",from.BaseStat("mCritRate")/10)*10)>Rnd.get(1000);
     static bool Takes(Creature from,Creature to,Skill skill)=>skill.ActivateRate>99||
-        Rnd.get(100)<100-(int)Math.Round(Math.Pow(1.3,to.getLevel()-(skill.getMagicLevel()>0?skill.getMagicLevel():from.getLevel()))*to.Effects.Modify("magicSuccRes",1)*Gap(from,to,"SkillChancePenaltyForLvLDifferences","2.5, 3.0, 3.25, 3.5",true));
+        Rnd.get(100)<100-(int)Math.Round(Math.Pow(1.3,to.getLevel()-(PlayerConfig.CALCULATE_MAGIC_SUCCESS_BY_SKILL_MAGIC_LEVEL&&skill.getMagicLevel()>0?skill.getMagicLevel():from.getLevel()))*to.Effects.Modify("magicSuccRes",1)*Gap(from,to,"SkillChancePenaltyForLvLDifferences","2.5, 3.0, 3.25, 3.5",true));
     /// <summary>The spell of a cubic: its own power counts in full and the strength of its owner not at all.</summary>
     internal static double Cubed(Creature owner,Creature to,Skill skill,int power,bool critical)=>Spell(owner,to,skill,power,critical,true);
     internal static double Magical(Creature from,Creature to,Skill skill,bool critical)=>Spell(from,to,skill,from.getMAtk(),critical);
@@ -165,7 +165,7 @@ internal static class Combat
         double def=to.getMDef()+(shield==1?to.Stat("sDef"):0);
         if(pvp)def*=to.Effects.Modify(magic?"pvpMagicalDef":"pvpPhysSkillsDef",1);
         double damage=cubic?91*(might+skill.getPower())/Math.Max(1,def):91*Math.Sqrt(Math.Max(1,might)*from.Boost.Spirit)/Math.Max(1,def)*skill.getPower();
-        if(!Takes(from,to,skill))
+        if(PlayerConfig.ALT_GAME_MAGICFAILURES&&!Takes(from,to,skill))
         {
             bool drain=skill.Has("HpDrain");
             if(from is Player caster)

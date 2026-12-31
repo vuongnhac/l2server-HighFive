@@ -119,13 +119,16 @@ internal sealed partial class Progress
     public int Sp {get;set;}
     Bag bag=new();
     public Bag Bag {get=>bag;set{bag=value;if(wielded!=0)Arm();}}
-    internal Template? Body;
+    Template? born;
+    /// <summary>Template of the class at work, once the first equipment is handed out.</summary>
+    internal Template? Body=>born==null?null:Realm.Root(Profession??born.Job);
+    internal int BaseClass(int job)=>ClassIndex!=0&&MainClass is {} main?main.ClassId:Profession??job;
     /// <summary>Whether the starting equipment has been handed out as real items.</summary>
     public bool Outfitted {get;set;}
     /// <summary>Gives a new character its first equipment, once.</summary>
     internal void Outfit(int job)
     {
-        Body??=Realm.Jobs[job];
+        born??=Realm.Jobs[job];
         if(Outfitted)return;
         Outfitted=true;
         var armed=Bag.Worn(Doll.RHAND);
@@ -387,7 +390,7 @@ internal sealed class Player(Progress progress,int job,int objectId=0)
     public bool isInCategory(string name)=>Categories.TryGetValue(name,out var ids)&&ids.Contains(getClassId());
     public static bool InCategory(string name,int id)=>Categories.TryGetValue(name,out var ids)&&ids.Contains(id);
     public bool Near {get;set;}=true;
-    public Race getRace()=>(Race)Realm.Jobs[job].Race;
+    public Race getRace()=>(Race)Realm.Root(P.BaseClass(job)).Race;
     public PlayerClass getPlayerClass()=>(PlayerClass)getClassId();
     static readonly Dictionary<int,int> Parents=System.Xml.Linq.XElement.Load(
         Path.Combine(PlayerData.Folder,"classList.xml")).Elements("class")

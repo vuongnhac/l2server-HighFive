@@ -104,6 +104,18 @@ internal static partial class WorldPortChecks
             Order(gm,"ride_strider");Check(p.World.isMounted(),"rides");Order(gm,"unride");Check(!p.World.isMounted(),"walks");
             string info=Sheet(gm,"character_info Player");Check(info.Contains("Player")&&!info.Contains("%name%")&&!info.Contains("%maxhp%"),"info");
         });
+        Add("Admin","a new class brings its race, body and attributes, and a subclass leaves the race alone",()=>
+        {
+            var t=new TestWorld(_=>false);var gm=Staff(t,"Boss");var p=new Seat(t,"Player",85,Giran,10);Pass(t,1000,p);Aim(gm,p.World);
+            Same(HighFiveQuests.Race.HUMAN,p.World.getRace(),"human");int wit=(int)p.World.Stat("WIT");
+            // UserInfo: position, vehicle, id, name, then race, sex and main class.
+            (int Race,int Class) Shown(){var b=WorldPackets.Info(p.World.Session.Self,seen:p.World);int at=21+2*(p.World.getName().Length+1);return (BitConverter.ToInt32(b,at),BitConverter.ToInt32(b,at+8));}
+            Same((0,10),Shown(),"shown human");Order(gm,"setclass 103");Same(HighFiveQuests.Race.ELF,p.World.getRace(),"elf");Same((1,103),Shown(),"shown as an elf");
+            Same(Realm.Jobs[25].Stat("WIT")-Realm.Jobs[10].Stat("WIT"),(int)p.World.Stat("WIT")-wit,"wit of an elf");
+            var look=WorldPackets.List("x",0,[p.World.Session.Self]);int from=1+4+4+1+2*(p.World.getName().Length+1)+4+4+4+4+4+4;Same((1,103),(BitConverter.ToInt32(look,from),BitConverter.ToInt32(look,from+4)),"elf in the list");
+            Check(p.World.addSubClass(118,1)&&p.World.setActiveClass(1),"subclass");Same(118,p.World.getClassId(),"at work");Same((1,103),Shown(),"still an elf");
+            Same(Realm.Jobs[53].Stat("WIT")-Realm.Jobs[10].Stat("WIT"),(int)p.World.Stat("WIT")-wit,"attributes of the subclass");
+        });
         Add("Admin","monsters appear, die and vanish, and people travel",()=>
         {
             var t=new TestWorld(_=>false);var gm=Staff(t,"Boss",at:Steppe);var p=new Seat(t,"Player",40,Giran);Pass(t,1000,p);

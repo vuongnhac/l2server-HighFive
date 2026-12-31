@@ -51,14 +51,14 @@ internal static class StaffView
     {
         var clans=GameWorld.Current.Clans;var members=clans.Members(c);
         return Packet((int)ServerPackets.GM_VIEW_PLEDGE_INFO,[p.getName(),c.Id,0,c.Name,c.getLeaderName(),c.CrestId,c.Level,c.Castle,c.Hideout,c.Fort,0,c.Reputation,0,0,c.AllyId,c.AllianceName??"",c.AllyCrestId,clans.AtWar(c)?1:0,0,
-            members.Length,..members.SelectMany(m=>new object[]{m.Name,m.P.Level,m.Class,m.Sex,Realm.Jobs[m.Job].Race,m.Online?m.Id:0,m.P.Sponsor!=0?1:0})]);
+            members.Length,..members.SelectMany(m=>new object[]{m.Name,m.P.Level,m.Class,m.Sex,m.Race,m.Online?m.Id:0,m.P.Sponsor!=0?1:0})]);
     }
     static byte[] Status(Player p)
     {
-        var h=p.Session.Self;var clan=p.getClan();var sheet=new GearSheet(p.P,Realm.Jobs[h.Job],p.Effects.Modify);
+        var h=p.Session.Self;var clan=p.getClan();var sheet=new GearSheet(p.P,h.Frame,p.Effects.Modify);
         int V(string stat)=>Java.Int(sheet.Total(stat));
         int run=(int)sheet.BarePace("runSpd"),walk=(int)sheet.BarePace("walkSpd");var haste=sheet.Haste(p.getRunSpeed(),p.getPAtkSpd());var (element,power)=sheet.Attack;
-        return Packet((int)ServerPackets.GM_VIEW_CHARACTER_INFO,[p.X,p.Y,p.Z,p.Heading,p.ObjectId,p.getName(),Realm.Jobs[h.Job].Race,h.Sex,p.getClassId(),p.getLevel(),p.getExp(),h.Ratio,
+        return Packet((int)ServerPackets.GM_VIEW_CHARACTER_INFO,[p.X,p.Y,p.Z,p.Heading,p.ObjectId,p.getName(),h.Body.Race,h.Sex,p.getClassId(),p.getLevel(),p.getExp(),h.Ratio,
             V("STR"),V("DEX"),V("CON"),V("INT"),V("WIT"),V("MEN"),p.getMaxHp(),(int)p.getCurrentHp(),p.getMaxMp(),(int)p.getCurrentMp(),p.getSp(),(int)Math.Min(int.MaxValue,p.P.Bag.Weight),p.getMaxLoad(),p.getPkKills(),
             ..WorldPackets.Worn(h).Cast<object>(),GearSheet.Talismans(p.P),GearSheet.Cloak(p.P)?1:0,
             p.getPAtk(),p.getPAtkSpd(),p.getPDef(),V("rEvas"),V("accCombat"),V("critRate"),p.getMAtk(),p.getMAtkSpd(),p.getPAtkSpd(),p.getMDef(),p.getPvpFlag(),p.getKarma(),

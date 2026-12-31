@@ -170,9 +170,7 @@ internal static partial class Admin
             if(c.Target is not {} p)return c.Tell(M.INVALID_TARGET);
             if(p.getRace()==Race.KAMAEL)return c.Say("The class of a Kamael belongs to its sex.");
             p.Recast+=h=>h with{Sex=1-h.Sex};p.sendMessage("Your gender has been changed by a GM");
-            // A moment in another shape makes the client load the new looks.
-            ThreadPool.schedule(()=>{if(p.Present&&!p.isTransformed()){p.transform(HORSE);ThreadPool.schedule(()=>{if(p.getTransformationId()==HORSE)p.untransform();},300);}},300);
-            return true;
+            NewLooks(p);return true;
         });
 
         static Player[] Linked()=>[..World.getPlayers().Where(p=>!p.Detached&&p.Address.Length>0)];

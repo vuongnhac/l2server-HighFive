@@ -8,6 +8,12 @@ internal record Hero(int Id,string Name,int Sex,int Job,int Hair,int Color,int F
 {
     [System.Text.Json.Serialization.JsonIgnore] public int Profession=>Progress.Profession??Job;
     public HighFiveQuests.Progress Progress {get;init;}=new();
+    /// <summary>The main class, whichever subclass is at work.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] internal int BaseClass=>Progress.BaseClass(Job);
+    /// <summary>Template of the main class: race and body.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] internal Template Body=>Realm.Root(BaseClass);
+    /// <summary>Template of the class at work: attributes, life and speeds.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] internal Template Frame=>Realm.Root(Profession);
     [System.Text.Json.Serialization.JsonIgnore] public int Level=>Progress.Level;
     /// <summary>Unix seconds at which a deleted character is gone for good, 0 otherwise.</summary>
     public long DeleteAt {get;init;}
@@ -42,6 +48,16 @@ internal sealed class Realm
     public static readonly Dictionary<int,Template> Jobs=Directory.GetFiles(
         Path.Combine(PlayerData.Folder,"StartingClass"),"*.xml")
         .Select(x=>new Template(XElement.Load(x),Path.GetFileName(x))).OrderBy(x=>x.Job).ToDictionary(x=>x.Job);
+
+    /// <summary>
+    /// The starting template a class descends from. Attributes and speeds follow the class at work, race and body the main
+    /// class (Java setClassTemplate and getBaseTemplate), whatever the character was created as.
+    /// </summary>
+    internal static Template Root(int job)
+    {
+        for(HighFiveQuests.PlayerClass? c=(HighFiveQuests.PlayerClass)job;c is {} at;c=HighFiveWorld.PlayerClasses.getParent(at))if(Jobs.TryGetValue((int)at,out var t))return t;
+        return Jobs[0];
+    }
 
     public Realm(string path)
     {

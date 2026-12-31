@@ -60,7 +60,12 @@ internal static partial class Admin
             if(c.Int(1) is not {} id||!Enum.IsDefined((PlayerClass)id)||!Realm.Jobs.ContainsKey(id)&&PlayerClasses.NameOf(id).StartsWith("Class ",StringComparison.Ordinal))return false;
             if(c.Target is not {} p)return c.Tell(M.INVALID_TARGET);
             if(p.getClassId()==id)return false;
+            var race=p.getRace();bool mage=p.isMageClass();
             p.setPlayerClass(id);if(!p.isSubClassActive())p.setBaseClass(id);
+            // The class of a Kamael belongs to its sex.
+            int sex=p.getRace()!=Race.KAMAEL?-1:id switch{123 or 125 or 127 or 128 or 131 or 132=>0,124 or 126 or 129 or 130 or 133 or 134=>1,_=>-1};
+            bool turned=sex>=0&&p.Session.Self.Sex!=sex;if(turned)p.Recast+=h=>h with{Sex=sex};
+            if(turned||race!=p.getRace()||race is Race.HUMAN or Race.ORC&&mage!=p.isMageClass())NewLooks(p);
             p.sendMessage($"A GM changed your class to {p.getClassName()}.");p.broadcastUserInfo();
             c.GM.sendMessage($"{p.getName()} is a {p.getClassName()}.");return true;
         });
@@ -406,6 +411,8 @@ internal static partial class Admin
         Access.Note(p,"You are now "+now);
         return p==c.GM||c.Say($"You made {p.getName()} {now}");
     }
+    /// <summary>A moment in another shape makes the client load the new looks.</summary>
+    static void NewLooks(Player p)=>ThreadPool.schedule(()=>{if(p.Present&&!p.isTransformed()){p.transform(HORSE);ThreadPool.schedule(()=>{if(p.getTransformationId()==HORSE)p.untransform();},300);}},300);
     static void Shape(Player p,int id){if(p.transform(id))p.broadcastUserInfo();}
     /// <summary>//pledge. True when the menu is to follow.</summary>
     static bool Pledge(Call c)

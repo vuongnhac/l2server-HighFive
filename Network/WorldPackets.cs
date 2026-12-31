@@ -40,9 +40,8 @@ internal static class WorldPackets
         List<object> f=[heroes.Length,7,false];
         foreach(var h in heroes)
         {
-            var t=Realm.Jobs[h.Job];
-            var sheet=new GearSheet(h.Progress,t);double hp=(int)sheet.Total("maxHp"),mp=(int)sheet.Total("maxMp");
-            f.AddRange([h.Name,h.Id,name,key,0,0,h.Sex,t.Race,h.Profession,1,h.X,h.Y,h.Z,hp,mp,h.Progress.Sp,h.Progress.Xp,h.Ratio,
+            var sheet=new GearSheet(h.Progress,h.Frame);double hp=(int)sheet.Total("maxHp"),mp=(int)sheet.Total("maxMp");
+            f.AddRange([h.Name,h.Id,name,key,0,0,h.Sex,h.Body.Race,h.BaseClass,1,h.X,h.Y,h.Z,hp,mp,h.Progress.Sp,h.Progress.Xp,h.Ratio,
                 h.Level,h.Progress.Karma,h.Progress.PkKills,h.Progress.PvpKills,new int[7],Paper(h),h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,hp,mp,h.Doomed,h.Profession,h==heroes[^1]?1:0,
                 Glow(h),new int[6],0d,0d,20000]);
         }
@@ -50,23 +49,23 @@ internal static class WorldPackets
     }
     public static byte[] Selected(Hero h,int key)
     {
-        var t=Realm.Jobs[h.Job];var sheet=new GearSheet(h.Progress,t);
+        var t=h.Frame;var sheet=new GearSheet(h.Progress,t);
         var s=t.Stats;
-        return Packet(11,h.Name,h.Id,"",key,0,0,h.Sex,t.Race,h.Profession,1,h.X,h.Y,h.Z,
+        return Packet(11,h.Name,h.Id,"",key,0,0,h.Sex,h.Body.Race,h.Profession,1,h.X,h.Y,h.Z,
             (double)HighFiveWorld.Java.Int(sheet.Total("maxHp")),(double)HighFiveWorld.Java.Int(sheet.Total("maxMp")),h.Progress.Sp,h.Progress.Xp,h.Level,h.Progress.Karma,h.Progress.PkKills,s[3],s[0],s[2],s[5],s[1],s[4],
             720,0,h.Profession,new int[4],new byte[64],0);
     }
     public static byte[] Info(Hero h,int? currentHp=null,int? currentMp=null,bool slow=false,byte team=0,HighFiveWorld.Player? seen=null)
     {
-        var t=Realm.Jobs[h.Job];
-        var shape=t.Static.Element(h.Sex==0?"collisionMale":"collisionFemale")!;
+        var t=h.Frame;var body=h.Body;
+        var shape=body.Static.Element(h.Sex==0?"collisionMale":"collisionFemale")!;
         Inventory(h);var p=h.Progress;
         var sheet=new GearSheet(p,t,seen==null?null:seen.Effects.Modify);
         int V(string stat)=>HighFiveWorld.Java.Int(sheet.Total(stat));
         int hp=V("maxHp"),mp=V("maxMp"),cp=V("maxCp");
         double slowed=slow?.7:1;var clan=seen?.getClan();
         var (element,power)=sheet.Attack;var haste=sheet.Haste(sheet.Total("runSpd")*slowed,V("pAtkSpd"));
-        return Packet(50,h.X,h.Y,h.Z,seen?.Vessel?.ObjectId??0,h.Id,p.Shape?.Name??h.Name,t.Race,h.Sex,h.Profession,h.Level,h.Progress.Xp,h.Ratio,new[]{V("STR"),V("DEX"),V("CON"),V("INT"),V("WIT"),V("MEN")},
+        return Packet(50,h.X,h.Y,h.Z,seen?.Vessel?.ObjectId??0,h.Id,p.Shape?.Name??h.Name,body.Race,h.Sex,h.BaseClass,h.Level,h.Progress.Xp,h.Ratio,new[]{V("STR"),V("DEX"),V("CON"),V("INT"),V("WIT"),V("MEN")},
             hp,currentHp??hp,mp,currentMp??mp,p.Sp,(int)Math.Min(int.MaxValue,p.Bag.Weight),V("weightLimit"),p.Bag.Worn(Doll.RHAND)!=null?40:20,Paper(h,i=>i.Oid),Paper(h),Paper(h,i=>i.Augment),
             GearSheet.Talismans(p),GearSheet.Cloak(p)?1:0,V("pAtk"),V("pAtkSpd"),V("pDef"),V("rEvas"),V("accCombat"),V("critRate"),V("mAtk"),V("mAtkSpd"),V("pAtkSpd"),V("mDef"),seen?.getPvpFlag()??0,p.Karma,
             (int)sheet.BarePace("runSpd"),(int)sheet.BarePace("walkSpd"),50,50,Wings(seen,sheet),
@@ -90,12 +89,12 @@ internal static class WorldPackets
     /// <summary>How this character looks to other players (CharInfo).</summary>
     public static byte[] Look(Hero h,HighFiveWorld.Player p,bool dead,bool fighting,HighFiveWorld.Npc? image=null)
     {
-        var t=Realm.Jobs[h.Job];
-        var shape=t.Static.Element(h.Sex==0?"collisionMale":"collisionFemale")!;
+        var t=h.Frame;var body=h.Body;
+        var shape=body.Static.Element(h.Sex==0?"collisionMale":"collisionFemale")!;
         var paper=Paper(h);var glint=Paper(h,i=>i.Augment);
         var sheet=new GearSheet(h.Progress,t);var haste=sheet.Haste(p.getRunSpeed(),p.getPAtkSpd());
         var clan=p.isCursedWeaponEquipped()?null:p.getClan();
-        return Packet((int)ServerPackets.CHAR_INFO,image?.X??p.Deck?.getX()??p.X,image?.Y??p.Deck?.getY()??p.Y,image?.Z??p.Deck?.getZ()??p.Z,image!=null?0:p.Vessel?.ObjectId??0,image?.ObjectId??h.Id,p.ShownName,t.Race,h.Sex,p.getBaseClass(),visibleSlots.Select(i=>paper[i]).ToArray(),visibleSlots.Select(i=>glint[i]).ToArray(),
+        return Packet((int)ServerPackets.CHAR_INFO,image?.X??p.Deck?.getX()??p.X,image?.Y??p.Deck?.getY()??p.Y,image?.Z??p.Deck?.getZ()??p.Z,image!=null?0:p.Vessel?.ObjectId??0,image?.ObjectId??h.Id,p.ShownName,body.Race,h.Sex,h.BaseClass,visibleSlots.Select(i=>paper[i]).ToArray(),visibleSlots.Select(i=>glint[i]).ToArray(),
             GearSheet.Talismans(h.Progress),GearSheet.Cloak(h.Progress)?1:0,p.getPvpFlag(),p.getKarma(),p.getMAtkSpd(),p.getPAtkSpd(),0,(int)sheet.BarePace("runSpd"),(int)sheet.BarePace("walkSpd"),50,50,Wings(p,sheet),haste.Move,haste.Attack,Girth(h,shape,true),Girth(h,shape,false),
             h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,p.ShownTitle,clan?.Id??0,clan?.CrestId??0,clan?.AllyId??0,clan?.AllyCrestId??0,
             !p.Sitting,!p.Walking,fighting,dead||p.Feigning,p.isInvisible(),(byte)p.getMountType(),(byte)(p.Stall?.Type??0),Cubes(p),false,p.Effects.VisualMask,
@@ -183,7 +182,7 @@ internal static class WorldPackets
     {
         if(HighFiveWorld.GameWorld.Current!=null&&HighFiveWorld.People.Playing(h.Id) is {} p)
             return [p.getInventoryLimit(),p.getWareHouseLimit(),C.WAREHOUSE_SLOTS_CLAN,p.getPrivateSellStoreLimit(),p.getPrivateBuyStoreLimit(),p.getRecipeLimit(true),p.getRecipeLimit(false),(int)p.Stat("inventoryLimit"),C.INVENTORY_MAXIMUM_QUEST_ITEMS];
-        bool dwarf=Realm.Jobs[h.Job].Race==4,staff=HighFiveWorld.Access.Staff(h.Progress.AccessLevel);
+        bool dwarf=h.Body.Race==4,staff=HighFiveWorld.Access.Staff(h.Progress.AccessLevel);
         return [staff?C.INVENTORY_MAXIMUM_GM:dwarf?C.INVENTORY_MAXIMUM_DWARF:C.INVENTORY_MAXIMUM_NO_DWARF,dwarf?C.WAREHOUSE_SLOTS_DWARF:C.WAREHOUSE_SLOTS_NO_DWARF,C.WAREHOUSE_SLOTS_CLAN,
             dwarf?C.MAX_PVTSTORESELL_SLOTS_DWARF:C.MAX_PVTSTORESELL_SLOTS_OTHER,dwarf?C.MAX_PVTSTOREBUY_SLOTS_DWARF:C.MAX_PVTSTOREBUY_SLOTS_OTHER,C.DWARF_RECIPE_LIMIT,C.COMMON_RECIPE_LIMIT,0,C.INVENTORY_MAXIMUM_QUEST_ITEMS];
     }

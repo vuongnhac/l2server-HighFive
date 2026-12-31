@@ -26,7 +26,7 @@ internal sealed partial class Player
     double Rate(string row,string stat,string by,double more)
     {
         int level=getLevel();double pace=Sitting?1.5:!Session.Moving?1.1:Running?.7:1;
-        return Effects.Modify(stat,Math.Max(1,Realm.Jobs[Q.InitialJob].Rate(row,level)*(level+89)/100.0*GearData.Bonus(by,(int)Stat(by))))*pace*more;
+        return Effects.Modify(stat,Math.Max(1,Realm.Root(getClassId()).Rate(row,level)*(level+89)/100.0*GearData.Bonus(by,(int)Stat(by))))*pace*more;
     }
     /// <summary>What three seconds give back to the life (calcHpRegen).</summary>
     internal double HpRecovery()

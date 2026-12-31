@@ -296,6 +296,8 @@ internal static class PlayerConfig
     public static int ALT_PERFECT_SHLD_BLOCK=10;
     public static int MAX_PCRIT_RATE=500;
     public static int MAX_MCRIT_RATE=200;
+    public static bool ALT_GAME_MAGICFAILURES=true;
+    public static bool CALCULATE_MAGIC_SUCCESS_BY_SKILL_MAGIC_LEVEL=true;
     public static int MAX_RUN_SPEED=250;
     public static int MAX_PATK_SPEED=1500;
     public static int MAX_MATK_SPEED=1999;

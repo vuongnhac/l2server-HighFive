@@ -23,7 +23,7 @@ internal sealed partial class Adventure
     internal IEnumerable<Mob> OwnField=>nearby.Values;
     readonly Dictionary<int,long> cooldown=[];
     readonly HashSet<string> links=[];
-    readonly Template stats;
+    Template stats=>Realm.Root(player.getClassId());
     int hp,mp;
     Mob? target;
     bool attacking;
@@ -38,7 +38,7 @@ internal sealed partial class Adventure
     public Adventure(Hero h,Func<byte[],Task> output,Action commit,ScriptGlobals? globals=null)
     {
         send=packet=>{Relay(packet);return output(packet);};save=commit;player=new(h.Progress,h.Job,h.Id){Name=h.Name};
-        stats=Realm.Jobs[h.Job];h.Progress.Outfit(h.Job);
+        h.Progress.Outfit(h.Job);
         if(player.P.ReturnPoint is {} back){player.P.InstanceId=0;player.P.ReturnPoint=null;player.teleToLocation(back);}
         scene.Hellbound=h.Progress.Hellbound=globals?.Island([h.Progress.Hellbound])??h.Progress.Hellbound;
         player.Session=scene;scene.Visible=()=>nearby.Values;scene.Viewer=player;
