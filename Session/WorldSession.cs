@@ -28,6 +28,7 @@ internal sealed partial class Adventure:W.IWorldSession
     internal void JoinWorld(W.GameWorld world,Hero h)
     {
         shared=world;self=h;sharedSpawns=world.StaticSpawns;Retire();
+        shownItems=Shown(h);// the list went out with the packets that opened the world
         scene.Abroad=(id,at,random,delay)=>
         {
             shared!.Activate();
@@ -122,6 +123,7 @@ internal sealed partial class Adventure:W.IWorldSession
         player.Outbox.Enqueue(up);player.Outbox.Enqueue(Info(self,hp,mp,slowUntil!=0,Side,avatar));shared!.Broadcast(avatar!,up);
         return true;
     }
+    void W.IWorldSession.Reappear(){foreach(var m in nearby.Values)if(m.Hp>0)player.Post(m.Info());}
     void W.IWorldSession.Teleport(Location to){Stop();target=null;slide=null;player.Destination=to;}
     void W.IWorldSession.Shift(Location to){Stop();slide=to;avatar!.Place(to.X,to.Y,to.Z);}
     void W.IWorldSession.Halt()=>Stop();
@@ -282,10 +284,28 @@ internal sealed partial class Adventure:W.IWorldSession
         player.Outbox.Enqueue(Packet(25,page.Npc,html,page.Item));
     }
     /// <summary>Links of windows the client keeps open by itself. Null for any other command.</summary>
+    /// <summary>Shift-click: picks a creature and shows what it is. False when this click means nothing special.</summary>
+    bool Examined(Hero h,int id,W.WorldObject? thing)
+    {
+        if(!W.NpcView.Allowed(avatar!))return false;
+        W.Creature? on;
+        if(thing==null){if(!nearby.TryGetValue(id,out var m)||AsPrey(m) is not {} prey)return false;Stop();target=m;avatar!.Target=null;on=prey;}
+        else
+        {
+            if(thing==avatar||!avatar!.Visible.ContainsKey(thing)||!(thing is W.Npc and not W.Summon||thing is W.Player&&avatar.isGM()))return false;
+            Stop();target=null;forced=null;avatar.Target=on=(W.Creature)thing;
+        }
+        player.Post(Packet(185,id,(short)(Hostile(on)?h.Level-on.getLevel():0),0));
+        player.Post(Packet(35,h.Id,id,h.X,h.Y,h.Z,0));
+        player.Post(Health(id,(int)on.getCurrentHp(),on.getMaxHp()));
+        if(on is W.Npc n)W.NpcView.Open(avatar!,n);else W.Admin.Run(avatar!,"admin_character_info "+on.getName());
+        player.Post([31]);return true;
+    }
     bool? Free(string command)
     {
         if(command.StartsWith("admin_"))return W.Admin.Run(avatar!,command.TrimEnd());
         if(command.StartsWith("_diary?")||command.StartsWith("_match?"))return W.Heroes.Follow(avatar!,command);
+        if(W.NpcView.Knows(command))return (avatar!.isGM()||Offered(command))&&W.NpcView.Run(avatar,command);
         if(W.Boards.Knows(command))return W.Boards.Follow(avatar!,command);
         const string move="_olympiad?command=move_op_field&field=";
         if(command.StartsWith(move))return int.TryParse(command[move.Length..],out int field)&&W.Audience.Watch(avatar!,field-1);
@@ -321,7 +341,7 @@ internal sealed partial class Adventure:W.IWorldSession
         var offers=Offers(n);
         if(offers.Count==0){((W.IWorldSession)this).Dialog(new(n.ObjectId,W.WorldScript.getNoQuestMsg(avatar!)));return;}
         if(offers.Count==1){Consult(h,n,offers[0],["Script",offers[0].Name]);return;}
-        ((W.IWorldSession)this).Dialog(new(n.ObjectId,"<html><body>"+string.Join("<br>",offers.Select(q=>$"<a action=\"bypass -h Script {q.Name}\">{q.Name.Replace('_',' ')}</a>"))+"</body></html>"));
+        ((W.IWorldSession)this).Dialog(new(n.ObjectId,"<html><body>"+string.Join("<br>",offers.Select(q=>$"<a action=\"bypass -h Script {q.Name}\">{q.Title}</a>"))+"</body></html>"));
     }
     void Follow(Hero h,string command)
     {
@@ -401,6 +421,8 @@ internal sealed partial class Adventure:W.IWorldSession
                     Stop();target=null;avatar.Target=body;
                     avatar.Post(Packet(185,id,(short)0,0));avatar.Post(Packet(35,h.Id,id,h.X,h.Y,h.Z,0));return true;
                 }
+                // Position of the character, then 1 for a click with Shift held down.
+                if(op==ClientPackets.ACTION&&r.BaseStream.Length-r.BaseStream.Position>=13&&r.ReadBytes(12).Length==12&&r.ReadByte()==1&&Examined(h,id,thing))return true;
                 if(thing==null||thing==avatar||!avatar.Visible.ContainsKey(thing))return id>=SharedIds?Refuse():Leave();
                 if(thing is W.Summon own&&own==avatar.Beast&&avatar.Target==own){avatar.Post(Packet((int)ServerPackets.PET_STATUS_SHOW,own.Type));return Refuse();}
                 if(thing is W.DroppedItem loot)

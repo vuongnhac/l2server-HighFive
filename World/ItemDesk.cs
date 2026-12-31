@@ -502,6 +502,18 @@ internal static class Shots
             if(t.getHandlerName() switch{"SoulShots"=>physical?SOUL:0,"SpiritShot"=>magic?SPIRIT:0,"BlessedSpiritShot"=>magic?BLESSED:0,_=>0} is >0 and var kind)Load(p,shot,kind);
         }
     }
+    /// <summary>Loads a soulshot, if there is none in the weapon, before a blow or a skill begins. The client drops the glow of a shot that is loaded while the arm swings.</summary>
+    internal static void Ready(Creature who)
+    {
+        who.ReloadAt=0;
+        if(who is Player p)Recharge(p,true,false);else if(who is Summon s)BeastShots.Recharge(s.Owner,true,false);
+    }
+    /// <summary>The next soulshot is loaded once the swing is over (Java onAttackFinish).</summary>
+    internal static void ReadyAfter(Creature who,int ms)
+    {
+        who.ReloadAt=GameWorld.Now+ms;
+        ThreadPool.schedule(()=>{if(who.ReloadAt!=0&&GameWorld.Now>=who.ReloadAt&&who.Present&&!who.isDead())Ready(who);},ms);
+    }
     /// <summary>Whether a weapon blow is critical; the rate is in thousandths and never above one half.</summary>
     internal static bool Critical(double rate)=>Rnd.get(1000)<Math.Min(PlayerConfig.MAX_PCRIT_RATE,rate);
     /// <summary>Lets the caster's charges work on everything one skill does, then uses them up and refills them.</summary>
@@ -580,9 +592,12 @@ internal static class Shots
         if(t.Text("reduced_mp_consume").Split(',') is [var chance,var less]&&int.Parse(less)>0&&Rnd.get(100)<int.Parse(chance))mana=int.Parse(less);
         if(p.getCurrentMp()<mana){p.sendPacket(M.NOT_ENOUGH_MP);return false;}
         if(mana>0)p.setCurrentMp(p.getCurrentMp()-mana);
-        bag.Take(load,1);p.Changed();return true;
+        bag.Take(load,1);p.Changed();
+        if(bolts)p.sendPacket(M.YOUR_CROSSBOW_IS_PREPARING_TO_FIRE);
+        const int RED=1;int pause=Pause(p);p.Post(Packets.SetupGauge(p.ObjectId,RED,pause,pause));
+        return true;
     }
-    /// <summary>Extra pause between two shots of a bow.</summary>
+    /// <summary>How long a bow or crossbow needs from one shot to the next; the swing itself may take longer.</summary>
     internal static int Pause(Player p)=>Weapon(p)?.T is {} t&&t.GearType is "BOW" or "CROSSBOW"?(int)(Weapon(p)!.T!.Field("reuse_delay")*333.0/Math.Max(1,p.getPAtkSpd())):0;
     /// <summary>What the attack packet shows: whether shots were used and of which grade.</summary>
     internal static byte Mark(Player p,bool used)=>used?(byte)(16|Math.Min(6,Weapon(p)?.T!.GradeLevel??0)):(byte)0;

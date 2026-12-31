@@ -22,11 +22,12 @@ Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng cl
 - **Quái thường:** mọi quái, boss, rương và lính gác ngoài đồng nằm trong thế giới chung. Mọi người thấy cùng một con, cùng vết thương, cùng xác và một lần rơi đồ. Core, Queen Ant, Orfen và Etis chỉ có một bản. Quái ban ngày và ban đêm thay nhau.
 - **Script ngoài đồng:** khoảng 118 script trong Ports/Field phản ứng với quái dùng chung. Bản cũ trong phiên chỉ còn phục vụ quái của quest.
 - **Geodata:** chép tệp `XX_YY.l2j` vào Data/geodata trước khi build. Có tầm nhìn, tìm đường, vật cản, độ cao, sát thương khi ngã, cửa đóng và các lệnh GM về địa hình. Bộ nguồn không kèm tệp geodata nào.
+- **Mặt đất khi không có geodata:** `Data/ground.tsv`, tạo lại bằng `python -X utf8 tools/ground.py <thư mục client>` (cần numpy, chỉ đọc client).
 - **Chết và PvP:** mất kinh nghiệm, cờ PvP, karma, rơi đồ, vitality.
 - **Phụ bản:** Seven Signs, Jinia, Freya, Kamaloka, Rim Kamaloka, Zaken, Crystal Caverns, Chambers of Delusion, Dark Cloud Mansion, Mithril Mine, Nornil's Garden và ngục lâu đài.
 - **Clan hall:** đấu giá, tiền thuê, chức năng, cửa, trang quản lý.
 - **Cấu hình:** đọc tệp trong Data/world/config/ini. Khoảng 400 trên 1.097 khóa có tác dụng.
-- Bộ world-test có 337 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md).
+- Bộ world-test có 340 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md).
 
 ## Đợt điều kiện và hiệu ứng kỹ năng
 
@@ -188,7 +189,7 @@ Tên nhân vật, tọa độ, HP, sát thương và đồ nhận được lấy
 3. Chạy **02-StartServer.cmd** và giữ cửa sổ mở. Hai dịch vụ cùng tiến trình lắng nghe 127.0.0.1 trên cổng 2106 và 7777. Nếu cổng bận, dừng tiến trình đang dùng cổng rồi thử lại.
 4. Khi có client High Five hợp lệ hỗ trợ cấu hình máy chủ riêng, đặt máy chủ đăng nhập là 127.0.0.1 và cổng 2106 trên cùng máy. Các revision hỗ trợ là 267, 268, 271 và 273. Đăng nhập bằng tài khoản vừa tạo, chọn server số 1, tạo nhân vật rồi chọn vào game. Gói tải xuống không có client, bản đồ hay tài nguyên đồ họa.
 5. Khi nhận EnterWorld và gửi xong các gói khởi tạo, console in tên nhân vật và revision. Dòng này xác nhận trạng thái phía server. Cần xem trực tiếp cửa sổ client để biết thế giới đã hiển thị hay chưa.
-6. Dùng Ctrl+C để dừng. Dừng server trước khi tạo thêm tài khoản. Có thể mở HighFive.exe và dùng menu thay cho các tệp cmd.
+6. Dùng Ctrl+C để dừng. Dừng server trước khi tạo thêm tài khoản hoặc đổi mật khẩu. Quên mật khẩu thì chạy `HighFive.exe password <tên tài khoản>` (hoặc mục 4 trong menu) và gõ mật khẩu mới hai lần. Lệnh giữ nguyên nhân vật và để lại một bản sao `accounts.json.<thời gian>.bak`. Có thể mở HighFive.exe và dùng menu thay cho các tệp cmd.
 
 Dữ liệu ở %LOCALAPPDATA%\MobiusHighFiveLocal\accounts.json. Tài khoản dùng salt ngẫu nhiên và PBKDF2-SHA256. Sao lưu khi server đã dừng. Không chia sẻ tệp này. Phiên chơi dùng vé một lần hết hạn sau 90 giây. Dịch vụ chỉ dành cho localhost, giữ PacketEncryption=False của GameServer gốc. Giao thức đăng nhập dùng thuật toán cũ để tương thích. Không đưa dịch vụ ra Internet.
 
@@ -199,6 +200,7 @@ Cài .NET SDK 8 và mở HighFive.sln bằng Visual Studio 2022 17.8 trở lên 
 ```
 dotnet build HighFive.sln -c Release
 dotnet run -c Release --no-build -- account ten_test
+dotnet run -c Release --no-build -- password ten_test
 dotnet run -c Release --no-build -- serve
 ```
 

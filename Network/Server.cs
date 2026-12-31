@@ -141,6 +141,7 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
             w.Stop();
             hero=hero! with {X=dest.X,Y=dest.Y,Z=dest.Z};
             realm.SavePosition(name,hero);
+            if(w.Avatar!=null)w.Avatar.Arriving=true;
             w.Actor.Outbox.Enqueue(Packets.TeleportToLocation(hero.Id,hero.X,hero.Y,hero.Z,dest.Heading));
             w.Refresh(hero).GetAwaiter().GetResult();
         }
@@ -295,7 +296,7 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                         Leave();realm.SavePosition(name,hero);hero=null;later=null;
                         state=State.AUTHENTICATED;
                         await Send(Packet(113,1));await Characters();break;
-                    case ClientPackets.REQUEST_ITEM_LIST when hero!=null:await Send(Items(hero));break;
+                    case ClientPackets.REQUEST_ITEM_LIST when hero!=null:await Dispatch(w=>w.ShowItems(hero));break;
                     case ClientPackets.REQUEST_SKILL_LIST when hero!=null:await Send(Skills(hero));break;
                     case ClientPackets.MOVE_TO_LOCATION when hero!=null:
                         if(world==null||world.Dead||world.Rooted||world.Bound){await Send([31]);break;}

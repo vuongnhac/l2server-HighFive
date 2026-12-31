@@ -108,7 +108,7 @@ internal sealed partial class Adventure
         Packet(51,from,to,damage,(byte)(crit?32:0),x,y,z,(short)0,tx,ty,tz);
     static int Damage(double attack,double defense,bool crit)=>
         Math.Max(1,(int)(76*attack/Math.Max(1,defense)*(crit?2:1)*(.9+Random.Shared.NextDouble()*.2)));
-    readonly byte[]?[] told=new byte[]?[2];
+    byte[]? toldJournal;
     byte[]? toldSelf;
     async Task ShowSelf(Hero h,bool always=true)
     {
@@ -126,12 +126,9 @@ internal sealed partial class Adventure
         Announce(h);
         save();
         await ShowSelf(h,changed);
-        foreach(var (slot,packet) in new[]{Items(h),Journal(h)}.Select((p,i)=>(i,p)))
-        {
-            if(!changed&&told[slot] is {} last&&last.AsSpan().SequenceEqual(packet))continue;
-            told[slot]=packet;await send(packet);
-        }
-        await SendQuestItems(h);
+        await TellItems(h);
+        var journal=Journal(h);
+        if(changed||toldJournal is not {} last||!last.AsSpan().SequenceEqual(journal)){toldJournal=journal;await send(journal);}
         foreach(string sound in player.Sounds)
             await send(Packet(158,0,sound.ToLowerInvariant().Replace("itemsound_","ItemSound."),new int[6]));
         foreach(var action in player.Actions)await send(Packet(39,action.ObjectId,action.ActionId));
@@ -140,13 +137,29 @@ internal sealed partial class Adventure
         player.Actions.Clear();
         player.Sounds.Clear();player.Messages.Clear();
     }
-    bool questItems;
-    /// <summary>Quest items have a window of their own, sent while there are any.</summary>
-    async Task SendQuestItems(Hero h)
+    /// <summary>An item as the client knows it. The cell is left out: the client itself chose it.</summary>
+    sealed record ShownItem(ItemStack Item,int Id,long Count,int Slot,int Enchant,bool Named,int Augment,int Mana,long Expires,int Element,int Power,string Guard);
+    Dictionary<int,ShownItem>? shownItems;
+    static Dictionary<int,ShownItem> Shown(Hero h)
     {
-        bool any=Inventory(h).Any(i=>i.T?.IsQuestItem==true);
-        if(any||questItems)await send(QuestItems(h));
-        questItems=any;
+        var all=new Dictionary<int,ShownItem>();
+        foreach(var i in Inventory(h))all[i.Oid]=new(i,i.Id,i.Count,i.Slot,i.Enchant,i.Named,i.Augment,i.Mana,i.Expires,i.Element,i.Power,string.Join(',',i.Defence()));
+        return all;
+    }
+    /// <summary>The whole inventory, for a client that has none yet or asks for it. It lays out the window anew.</summary>
+    internal async Task ShowItems(Hero h)
+    {
+        shownItems=Shown(h);await send(Items(h));await send(QuestItems(h));
+    }
+    /// <summary>Tells the client which items came, changed or went since it last heard of them (Java InventoryUpdate).</summary>
+    async Task TellItems(Hero h)
+    {
+        if(shownItems is not {} old){await ShowItems(h);return;}
+        var now=Shown(h);var news=new List<(int,ItemStack,long)>();
+        foreach(var (oid,was) in old)if(!now.ContainsKey(oid))news.Add((3,was.Item,was.Count));
+        foreach(var (oid,item) in now)if(!old.TryGetValue(oid,out var was))news.Add((1,item.Item,item.Count));else if(was!=item)news.Add((2,item.Item,item.Count));
+        shownItems=now;
+        if(news.Count>0)await send(ItemChanges(news));
     }
     async Task Kill(Hero h,Mob m,long now,bool summon=false)
     {
@@ -187,7 +200,7 @@ internal sealed partial class Adventure
 
         await Update(h,level);
     }
-    async Task Strike(Hero h,Mob m,long now,bool magic=false,bool powerStrike=false,long wait=0)
+    async Task Strike(Hero h,Mob m,long now,bool magic=false,bool powerStrike=false,bool ordinary=false)
     {
         if(!magic&&!powerStrike&&m.T.Id is >=27185 and <=27188&&avatar?.Beast==null&&player.hasSummon()&&player.Summon!.Id is >=12311 and <=12313&&player.P.Stages.GetValueOrDefault(421)==2)
         {
@@ -195,7 +208,8 @@ internal sealed partial class Adventure
             await FlushScene();return;
         }
         bool crit=magic?Random.Shared.Next(100)<3:W.Shots.Critical(Sheet.Total("critRate"));
-        bool soul=!magic&&avatar!=null&&W.Shots.Spend(avatar,W.Shots.SOUL);
+        if(ordinary&&avatar!=null)W.Shots.Ready(avatar);
+        bool soul=!magic&&avatar!=null&&W.Shots.Charged(avatar,W.Shots.SOUL);
         int spirit=!magic||avatar==null?1:W.Shots.Spend(avatar,W.Shots.BLESSED)?4:W.Shots.Spend(avatar,W.Shots.SPIRIT)?2:1;
         int damage=magic?Math.Max(1,(int)(91*Math.Sqrt(Sheet.Total("mAtk")*spirit)*12/Math.Max(1,m.T.MagicDefense)*(crit?2:1))):
             Damage(player.Auras.Modify("pAtk",Sheet.Total("pAtk")*(soul?2:1)+(powerStrike?30:0),now),m.Auras.Modify("pDef",m.T.Defense,now),crit);
@@ -203,21 +217,43 @@ internal sealed partial class Adventure
         if(opponent!=null&&avatar!=null)
         {
             // An ordinary blow goes by the same rules as in the shared world; only what quests lend stays with the session.
-            double own=Sheet.Total("pAtk");avatar.Boost=(soul,1);
-            (damage,crit,mark)=W.Combat.Swing(avatar,opponent);avatar.Boost=(false,1);
-            damage=(int)(damage*player.Auras.Modify("pAtk",own,now)/Math.Max(1,own));
+            (damage,crit,mark)=Round();
+        }
+        (int Damage,bool Critical,int Mark) Round()
+        {
+            double own=Sheet.Total("pAtk");avatar!.Boost=(soul,1);
+            var (hurt,critical,how)=W.Combat.Swing(avatar,opponent!);avatar.Boost=(false,1);
+            return ((int)(hurt*player.Auras.Modify("pAtk",own,now)/Math.Max(1,own)),critical,how);
         }
         bool astray=mark==W.Combat.MISSED;
         if(!magic&&!astray)damage+=player.TrialPower(m.T.Id);
         if(m.Invulnerable)damage=0;
+        int span=(int)Math.Clamp(500000/Math.Max(1,Sheet.Total("pAtkSpd")),200,5000);
+        int[] times=avatar==null?[(int)(span*.644)]:W.Combat.HitTimes(avatar,span,m.Distance(h));
+        var hits=new List<(int Damage,bool Critical,int Mark)>{(damage,crit,mark)};
+        if(ordinary&&times.Length>1&&opponent!=null&&avatar!=null)
+        {
+            var second=Round();
+            if(second.Mark!=W.Combat.MISSED)second.Damage+=player.TrialPower(m.T.Id);
+            if(m.Invulnerable)second.Damage=0;
+            hits=[(damage/2,crit,mark),(second.Damage/2,second.Critical,second.Mark)];damage=hits[0].Damage+hits[1].Damage;
+        }
+        soul&=hits.Any(b=>b.Mark!=W.Combat.MISSED);// a blow that goes astray leaves the shot in the weapon
+        if(soul)W.Shots.Spend(avatar!,W.Shots.SOUL);
         if(!magic&&m.ReflectUntil>now)
         {
             hp=Math.Max(1,hp-Math.Min(m.Hp,damage)/5);
             await send(Health(h.Id,hp,TopHp));
         }
-        if(!magic)await send(Packet(51,h.Id,m.Id,damage,(byte)(mark|(avatar==null?0:W.Shots.Mark(avatar,soul))),h.X,h.Y,h.Z,(short)0,m.X,m.Y,m.Z));
-        if(avatar!=null)W.Shots.Recharge(avatar,!magic,magic);
-        if(wait>0){blow=new(m,astray?ASTRAY:damage,crit,now+wait,h.Progress.QuestWeapon);return;}
+        if(!magic)await send(W.Combat.Shown(h.Id,m.Id,[..hits],avatar==null?0:W.Shots.Mark(avatar,soul),(h.X,h.Y,h.Z),(m.X,m.Y,m.Z)));
+        if(avatar!=null&&!ordinary)W.Shots.Recharge(avatar,!magic,magic);
+        else if(avatar!=null&&soul)W.Shots.ReadyAfter(avatar,span);
+        if(ordinary)
+        {
+            // An arrow may still be on its way when the next one leaves.
+            for(int i=0;i<hits.Count;i++)blows.Enqueue(new(m,hits[i].Mark==W.Combat.MISSED?ASTRAY:hits[i].Damage,hits[i].Critical,now+times[hits.Count==1?^1:i],h.Progress.QuestWeapon));
+            struck=now+W.Combat.Bound(times,span);return;
+        }
         if(opponent!=null){await Meet(h,m,now,astray?ASTRAY:damage,crit,h.Progress.QuestWeapon);return;}
         await Harm(h,m,now,damage,magic?new Skill(1177,1):powerStrike?new Skill(3,1):null,false,powerStrike?Math.Max(0,damage-m.Hp):0,magic?0:h.Progress.QuestWeapon);
     }
@@ -298,8 +334,8 @@ internal sealed partial class Adventure
             else if(t.Distance(h)<=Range+t.T.Radius)
             {
                 // Counted from when it was due, or every blow of a fast fighter would lose the rest of a beat.
-                swing=(now-swing<=60?swing:now)+Math.Clamp((int)(500000/Math.Max(1,Sheet.Total("pAtkSpd"))),200,5000)+(avatar==null?0:W.Shots.Pause(avatar));
-                if(avatar==null||W.Shots.Draw(avatar))await Strike(h,t,now,wait:(swing-now)/2);else {Stop();await send(Packet(38,h.Id));}
+                swing=(now-swing<=60?swing:now)+(Math.Clamp((int)(500000/Math.Max(1,Sheet.Total("pAtkSpd"))),200,5000) is var one&&avatar!=null?Math.Max(one,W.Shots.Pause(avatar)):one);
+                if(avatar==null||W.Shots.Draw(avatar))await Strike(h,t,now,ordinary:true);else {Stop();await send(Packet(38,h.Id));}
             }
             else {Stop();await send(Packet(38,h.Id));}
         }
@@ -400,7 +436,7 @@ internal sealed partial class Adventure
             ((q.First.Contains(m.T.Id)||q.Talk.Contains(m.T.Id))&&Active(q))).ToList();
         if(command==null)
         {
-            string body=string.Join("<br>",available.Select(q=>$"<a action=\"bypass Script {q.Name}\">{q.Name.Replace('_',' ')}</a>"));
+            string body=string.Join("<br>",available.Select(q=>$"<a action=\"bypass Script {q.Name}\">{q.Title}</a>"));
             await Html(m,$"<html><body>{WebUtility.HtmlEncode(m.T.Name)}<br>{body}</body></html>");
             return;
         }

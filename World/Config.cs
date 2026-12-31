@@ -201,6 +201,7 @@ internal static class NpcConfig
 {
     static NpcConfig()=>Settings.Fill(typeof(NpcConfig));
     public static bool RAID_DISABLE_CURSE=false;
+    public static bool ALT_GAME_VIEWNPC=false;
     public static double RAID_HP_REGEN_MULTIPLIER=1.0;
     public static double RAID_MP_REGEN_MULTIPLIER=1.0;
     public static int DEFAULT_CORPSE_TIME=7;

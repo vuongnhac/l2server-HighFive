@@ -115,6 +115,7 @@ Java có lỗi rõ ràng hoặc dùng biến chung giữa các tổ đội. Bả
 - **Kỹ năng của NPC ngoài tầm:** NPC tiến tới mục tiêu. Java chỉ từ chối.
 - **Clan hall:** người thua đấu giá luôn được trả tiền. Chỉ nhận cấp và kỹ năng có trên trang. Chỉ người đứng đầu clan được hủy giá. Lệnh GM đổi chủ hall sẽ hủy phiên đấu giá đang chạy.
 - **Thông báo karma:** hiện giá trị mới. Java hiện giá trị cũ.
+- **Quest khi hạ quái:** quest được báo ngay để vật phẩm rơi cùng lúc với đồ thường. Java báo sau 2,5 giây. Script AI vẫn chờ 2,5 giây.
 - **//geo_can_move:** kiểm tra đường đi thật. Java kiểm tra tầm nhìn.
 
 ## Giữ nguyên hạn chế của Java

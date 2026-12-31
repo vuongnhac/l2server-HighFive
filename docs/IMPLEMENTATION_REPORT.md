@@ -151,13 +151,16 @@ Thay đổi ở bài thử cũ:
 | Geodata | Có | Có, trừ tệp pathnode | Đạt trên địa hình tự tạo | Chưa |
 | Quái và khoảng 118 script ngoài đồng | Có | Có | Đạt với một số script tiêu biểu, phần còn lại chỉ qua fuzz | Chưa |
 
-Kết quả chạy: world-test 337 bài, test, game-test, world-smoke 4 giờ mô phỏng, Tests/Tcp/integration.py, Tests/Tcp/gameplay.py và Tests/Tcp/party_test.py đều đạt. world-fuzz còn hai lỗi null, giống mã Java (Katenar và Ranku). Chạy tools/convert.py trên một bản sao cho ra đúng các tệp Scripts hiện có.
+Kết quả chạy: world-test 340 bài, test, game-test, world-smoke 4 giờ mô phỏng, Tests/Tcp/integration.py, Tests/Tcp/gameplay.py và Tests/Tcp/party_test.py đều đạt. world-fuzz còn hai lỗi null, giống mã Java (Katenar và Ranku). Chạy tools/convert.py trên một bản sao cho ra đúng các tệp Scripts hiện có.
 
 Lỗi có sẵn được tìm ra và sửa:
 
 - Thời gian chờ vào lại phụ bản đọc mili giây thành phút. Crystal Caverns và ngục lâu đài vì thế khóa vĩnh viễn sau một lần vào.
 - Dịch chuyển tới tọa độ sát giới hạn số nguyên có thể làm máy chủ đứng.
 - Script của phiên và của thế giới chung cùng chạy cho một con quái.
+- Tin quái chết tới quest và script trễ 5 giây.
+- Chạy tới vật phẩm dùng gói dành cho nhân vật, nên client đứng yên mà vẫn nhặt được đồ.
+- Lên cấp không có hiệu ứng, không có thông báo và không hồi đầy CP.
 - Độ chính xác của NPC trên cấp 77, né của NPC từ cấp 70, độ chính xác và né của pet tính sai.
 - Vùng clan hall tranh đoạt không được nhận ra. Rim Kamaloka chọn sai nhóm quái.
 
@@ -168,6 +171,32 @@ Thay đổi ở bài thử cũ:
 - Hồi sinh trong bộ thử trả 65 % HP, theo cấu hình gốc.
 - Bài đánh khi đang niệm phép niệm lại nếu đòn của quái làm đứt phép. Việc đứt phép là ngẫu nhiên và làm bài này thỉnh thoảng trượt.
 - Bài pet, spoil, gmspeed, haste, đồ nội thất clan hall và cách đi lại trong bài thử phiên được chỉnh theo hành vi mới.
+
+## Cửa sổ túi đồ (31/12/2026)
+
+- Trước đây mỗi thay đổi gửi lại cả ItemList (17), client xếp lại cửa sổ từ đầu. Nay `Adventure.TellItems` chỉ gửi InventoryUpdate (33) cho món thêm, đổi hoặc mất, như Java. ItemList chỉ gửi lúc vào game và khi client hỏi.
+- `ItemStack.Place` giữ số ô client gửi qua RequestSaveInventoryOrder, lưu cùng nhân vật và gửi lại trong ItemList. Bản cũ chỉ giữ thứ tự và luôn gửi ô 0.
+- Bài thử đã chỉnh: `Tests/Tcp/gameplay.py` tự dựng túi từ gói 33 rồi so với ItemList thay vì chờ gói 17 sau mỗi bước; bài đếm gói trong `WorldPortCasts.cs` chờ gói 33. Bài mới: `ItemWindow`.
+- `ItemShots: blessed spiritshots` có thể trượt ngẫu nhiên khi quái kháng phép (sát thương về 1).
+
+## Hiệu ứng soulshot khi đánh (31/12/2026)
+
+- Trước đây shot mới được nạp ngay sau gói Attack, nên MagicSkillUse của shot rơi vào giữa cú vung và client chỉ hiện khi trận đánh dừng (quái chết). Nay `Shots.Ready` nạp trước cú đánh hoặc skill, `Shots.ReadyAfter` nạp lại khi cú vung xong, như `Creature.doAutoAttack` và `onAttackFinish` của Java. Áp dụng cho người chơi, pet, quái chung và quái của phiên.
+- Đòn hụt không còn tốn soulshot, như Java.
+- Bài mới trong `ItemShots`; bài cũ về soulshot chờ hết cú vung rồi mới kiểm tra nạp lại. Chưa xác nhận trên client thật.
+
+## Thời điểm trúng đòn, Shift+click, tầm nhìn và mặt đất (31/12/2026)
+
+- **Trúng đòn.** `Combat.HitTimes` theo calculateTimeToHit của Java: một tay 0,644, hai tay 0,735, cung và nỏ 0,95 của cú vung; vũ khí đôi trúng hai lần (0,2726 và 0,6), mỗi lần nửa sát thương. Trước đây mọi đòn trúng ở 0,5 nên quái chết trước khi shot hiện. Chu kỳ cung/nỏ là số lớn hơn giữa cú vung và thời gian nạp, không cộng hai số.
+- **Tên bay và tốc đánh cao.** Công thức Java chỉ là tỉ lệ của cú vung, nên đánh càng nhanh, quái càng chết sớm trước khi tên tới. `Combat.HitTimes` nay không trừ máu trước lúc client cho thấy: thời điểm AnimNotify_AttackShot trong animation của client, cộng thời gian tên bay (NArrow/Nbolt: 1.500, tăng 3.000 mỗi giây) và 120 ms. Cố ý muộn hơn Java khi tốc đánh cao hoặc bắn xa. Tốc độ bắn không đổi.
+- **Shift+click.** `World/NpcView.cs` mở npcinfo.htm (nút Kill, Delete) và các trang NpcView. GM luôn dùng được; người chơi thường cần `AltGameViewNpc` trong NPC.ini và chỉ xem. Biểu tượng lấy từ `Data/icons.tsv`, sinh bằng tools/icons.py. NPC dùng kháng nguyên tố trong mẫu khi tính sát thương.
+- **Tầm nhìn.** Như Java: ô hiện tại và tám ô quanh (mỗi ô 2.048), gửi ngay khi sang ô mới. Không nhỏ hơn 2.600 như trước. Sau dịch chuyển, mọi thứ quanh nhân vật được gửi lại khi client báo APPEARING.
+- **Mặt đất.** `Data/ground.tsv` có 4.650 vùng, 205.432 điểm và sàn của 3.766 vị trí cố định, sinh bằng tools/ground.py từ bản đồ client (chỉ đọc). Trước đây, thiếu geodata thì quái đứng ở đáy vùng sinh, khoảng một nửa chìm hơn 100 đơn vị. Quái đi dạo cũng đi giữa các điểm này. Đây là khác biệt có chủ ý so với Java; ô có tệp `.l2j` vẫn dùng geodata.
+- **Độ cao theo cỡ thân.** Client coi tọa độ z là giữa thân, nên một đơn vị phải ở trên sàn đúng bằng `collision height` của nó. Bằng chứng: vị trí cố định trong nhà của dữ liệu gốc (cao 15 → 15, 27 → 27, 36 → 36, 66 → 66 trên sàn) và ảnh chụp client (Hirokai, Cursed Seer chìm khi cộng 27 cho mọi loài). `Ground.Height` nâng mọi NPC cố định bị chìm (859 vị trí). Quái và boss đặt lơ lửng thì hạ xuống sàn như geodata của Java (714 vị trí, tính cả loài bay và chỗ dưới nước là những trường hợp được giữ nguyên); NPC thường thì giữ. Quái đuổi theo và lính đi kèm cũng tính theo cỡ thân (`Creature.Beside`). Khác Java có chủ ý.
+- **Rơi khỏi bản đồ.** Client rơi xuyên đất quá 2.500 đơn vị thì server đưa về chỗ đứng vững cuối cùng (`Rescued` trong Steps.cs, thử trong walk_test.py). Nguyên nhân có khả năng nhất: người chơi chạy nhanh (GM speed), server tính độ cao theo đường thẳng nên ở dưới mặt đất tới 488 đơn vị trên đoạn 168982,-86455 → 162843,-82592. Nay `World/Land.cs` dùng `Data/terrain.gz` (195 bản đồ, sinh bằng tools/ground.py) để người và quái đi theo địa hình ngoài trời; nhà, cầu, hang không có trong đó. Khoảng lệch được chấp nhận tăng theo tốc độ.
+- **Tên quest trong hội thoại** bỏ số và tách từ (`Quest.Title`).
+- **Giới hạn.** 26 vùng không có điểm (chủ yếu Gracia), hai bản đồ 13_23 và 12_24 không đọc được. Bảy bản đồ khác không có độ cao mặt đất.
+- **Bài thử.** Mới: ItemShots (thời điểm trúng), Admin (Shift+click), Sight, Fields (mặt đất). Sửa: Fields "fixed place", "measured ground" và "crosses a hill" tính theo cỡ thân; ItemShots "weapon arrives" cho vũ khí đôi trúng muộn hơn; ItemShots "blessed spiritshots" lấy lần mạnh nhất vì phép đôi khi bị kháng; ItemShots "blow glows" chấp nhận đòn hụt, vì đòn hụt không sáng, như Java; SkillPackets "Might" và walk_test.py thử lại khi quái đánh đứt phép hoặc cú đánh bị hụt. Chưa xác nhận trên client thật.
 
 ## Chạy lại
 

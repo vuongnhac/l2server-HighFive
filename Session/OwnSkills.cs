@@ -36,6 +36,7 @@ internal sealed partial class Adventure
         {SkillLog.Note(h.Id,"RUNS to the target");return;}
         if(OwnObstacle(h,id,now) is {} why){SkillLog.Note(h.Id,"REFUSED "+why);await send([31]);return;}
         Halt(h);
+        if(avatar is {ReloadAt:not 0})W.Shots.Ready(avatar);
         var aim=id==SelfHealId?null:target;
         var (launch,hit)=W.SkillCaster.Timing(W.SkillData.getInstance().getSkill(id,1)!,Sheet.Total("pAtkSpd"),Sheet.Total("mAtkSpd"));
         // Haste shortens the time until the next use as well.
@@ -52,7 +53,7 @@ internal sealed partial class Adventure
     public async Task Beat(Hero h,long now)
     {
         await Chase(h,now);await Bury(now);
-        if(blow is {} b&&now>=b.Due){Bind(h,now);await Land(h,now);}
+        if(blows.TryPeek(out var b)&&now>=b.Due){Bind(h,now);await Land(h,now);}
         if(FightDue(h,now)){await Tick(h,now);return;}
         if(ownCast is not {} c||!Dead&&now<(c.Launched?c.Hit:c.Launch))return;
         Bind(h,now);await AdvanceOwnSkill(h,now);

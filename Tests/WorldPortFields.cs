@@ -22,8 +22,9 @@ internal static partial class WorldPortChecks
             // Half of them carry shackles, so a dozen without any would mean the quest never hears of them.
             for(int i=0;i<40&&shackles==0;i++)
             {
+                long had=a.Game.Actor.P.Bag.GetValueOrDefault(1368);
                 if(t.Until(()=>t.Npcs(20004).Any(n=>!n.isDead()),200_000,1000)){var next=Wild(t,20004);t.W.Activate();a.Walk(next);next.reduceCurrentHp(1e6,a.World,null);deaths++;Meet(t,a);}
-                shackles=a.Game.Actor.P.Bag.GetValueOrDefault(1368);
+                shackles=a.Game.Actor.P.Bag.GetValueOrDefault(1368)-had;
             }
             Check(shackles is 1,$"quest item after {deaths} imps: {shackles}");Same(0L,b.Game.Actor.P.Bag.GetValueOrDefault(1368),"not for someone without the quest");
             Check(t.Until(()=>home.getLastSpawn() is {} n&&n.Present&&!n.isDead(),400_000,1000),"respawns");
@@ -54,13 +55,43 @@ internal static partial class WorldPortChecks
             foreach(var area in System.Xml.Linq.XElement.Load(file).Elements("spawn").Where(e=>(string?)e.Attribute("name")!="FakePlayers"&&(string?)e.Attribute("spawnByDefault")!="false"))
             foreach(var e in area.Elements("npc").Where(e=>e.Attribute("x")!=null&&((int?)e.Attribute("count")??1)==1))
             {
-                var at=(Id:(int)e.Attribute("id")!,X:(int)e.Attribute("x")!,Y:(int)e.Attribute("y")!,Z:(int)e.Attribute("z")!);
+                var at=(Id:(int)e.Attribute("id")!,X:(int)e.Attribute("x")!,Y:(int)e.Attribute("y")!,Z:Ground.Height(NpcData.getInstance().getTemplate((int)e.Attribute("id")!),(int)e.Attribute("x")!,(int)e.Attribute("y")!,(int)e.Attribute("z")!));
                 wanted[at]=wanted.GetValueOrDefault(at)+1;
             }
-            foreach(var (at,n) in wanted)if(stand[at].Count()!=n)lost.Add($"{at} x{stand[at].Count()} for {n}");
+            // RandomSpawn picks a place for some species, whatever the data says.
+            foreach(var (at,n) in wanted)if(!AiRules.Points.ContainsKey(at.Id)&&stand[at].Count()!=n)lost.Add($"{at} x{stand[at].Count()} for {n}");
             var strayed=there.Where(n=>Zone.Types[n.Item1].Kind is not("Monster" or "RaidBoss" or "GrandBoss" or "Chest")&&(n.Item2,n.Item3,n.Item4)!=(n.X,n.Y,n.Z)).ToArray();
             Check(wanted.Count>5000&&lost.Count==0,$"{lost.Count} of {wanted.Count}: "+string.Join("; ",lost.Take(25)));
             Check(strayed.Length==0,$"{strayed.Length} stand elsewhere: "+string.Join("; ",strayed.Take(15)));
+        });
+        Add("Fields","units of an area stand on measured ground and stay on it while they wander",()=>
+        {
+            var t=new TestWorld();var all=t.W.Objects.Values.OfType<Npc>().Where(n=>n.InstanceId==0&&n.Point?.Measured!=null&&n.getLeader()==null&&!AiRules.Points.ContainsKey(n.getId())).ToArray();
+            var known=new HashSet<(int,int,int)>(File.ReadLines(Path.Combine(AppContext.BaseDirectory,"Data","ground.tsv")).Where(l=>l.StartsWith("area")).SelectMany(l=>l.Split('\t')[2].Split(' ')).Select(p=>p.Split(',').Select(int.Parse).ToArray()).Select(p=>(p[0],p[1],p[2])));
+            int Floor(Npc n)=>n.Z-(int)Math.Round(n.getCollisionHeight());int off=all.Count(n=>!known.Contains((n.X,n.Y,Floor(n))));Check(all.Length>10000&&off<all.Length/100,$"{off} of {all.Length} off the ground");
+            var calm=all.First(n=>n.isMonster()&&!n.isAggressive()&&n.isRandomWalkingEnabled()&&!n.T.Flying&&n.Point!.Measured!.Stroll(n,426)!=null);var from=(calm.X,calm.Y,calm.Z);
+            var a=new Seat(t,"Ivy",80,new Location(calm.X+700,calm.Y,calm.Z));Check(t.Until(()=>{a.Turn();return !calm.isMoving()&&(calm.X,calm.Y,calm.Z)!=from;},600_000),"walks");
+            Check(known.Contains((calm.X,calm.Y,Floor(calm))),"and stops on the ground");
+            // The client takes a place for the middle of the body: the floor of these halls lies at -4397.
+            foreach(int id in new[]{22670,22671,22672,22673})
+            {
+                var hall=t.W.Objects.Values.OfType<Npc>().Where(n=>n.getId()==id&&n.InstanceId==0&&n.Y is >48000 and <54000&&n.X is >189000 and <195000).ToArray();
+                Check(hall.Length>0&&hall.All(n=>Math.Abs(Floor(n)+4397)<=3),$"{id} in the Giants' Cave: {string.Join(' ',hall.Select(Floor).Distinct())}");
+            }
+            var boss=NpcData.getInstance().getTemplate(25680)!;Same(-4397+91,Ground.Height(boss,193902,54135,-4184),"the boss is not left in the air");
+            Same(-4184,Ground.Height(NpcData.getInstance().getTemplate(30006),193902,54135,-4184),"others stay as high as they were put");
+        });
+        Add("Fields","whoever crosses a hill goes over it and not through it",()=>
+        {
+            // Below Pilgrim's Temple: a straight line between these two lies up to 488 under the land.
+            Location from=new(168982,-86455,-3007),to=new(162843,-82592,-3345);
+            Check(Land.Height(from.getX(),from.getY()) is >-3045 and <-3025&&Land.Height(to.getX(),to.getY()) is >-3380 and <-3360,"heights of the client's map");
+            var t=TestWorld.With();var n=Put(t,20432,from);var a=new Seat(t,"Hana",80,from);Pass(t,250,a);n.setRunning();n.MoveTo(to.getX(),to.getY(),to.getZ());
+            double low=1e9,high=-1e9;int steps=0;
+            while(n.isMoving()&&steps++<2000){t.Run(250);double above=n.Z-Land.Height(n.X,n.Y)!.Value;low=Math.Min(low,above);high=Math.Max(high,above);}
+            Check(steps>40&&n.isInsideRadius2D(to.getX(),to.getY(),0,20),"arrives");Check(low>=n.getCollisionHeight()-8&&high<=50,$"{low:F0} to {high:F0} above the land");
+            // On a bridge or in a cave the land says nothing.
+            Same(-2000.0,Land.Along(from.getX(),from.getY(),-2000,from.getX()-50,from.getY(),-2000,to,27),"high above");Same(-3500.0,Land.Along(from.getX(),from.getY(),-3500,from.getX()-50,from.getY(),-3500,to,27),"below");
         });
         Add("Fields","no monster is shown twice or lost anywhere in the world",()=>
         {

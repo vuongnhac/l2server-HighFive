@@ -155,7 +155,7 @@ internal static class Zone
                 int x,y,z;
                 if(loc.Attribute("x")!=null)
                 {
-                    x=(int)loc.Attribute("x")!;y=(int)loc.Attribute("y")!;z=(int)loc.Attribute("z")!;
+                    x=(int)loc.Attribute("x")!;y=(int)loc.Attribute("y")!;z=HighFiveWorld.Ground.Height(type,x,y,(int)loc.Attribute("z")!);
                 }
                 else if(polygons.Length>0)
                 {
@@ -173,6 +173,8 @@ internal static class Zone
                             if((a[u].Y>y)!=(a[v].Y>y)&&x<(double)(a[v].X-a[u].X)*(y-a[u].Y)/(a[v].Y-a[u].Y)+a[u].X)inside=!inside;
                     }
                     if(!inside){Skipped++;Console.Error.WriteLine($"Skipped {area.Attribute("name")} {n}");continue;}
+                    var ground=HighFiveWorld.Ground.Of(HighFiveWorld.Ground.Key((int)poly.Attribute("minZ")!,(int)poly.Attribute("maxZ")!,a));
+                    if(ground.Length>0){(x,y,z)=ground[(int)((Count+1)*7919L%ground.Length)];z=HighFiveWorld.Ground.On(z,type.Height);}
                 }
                 else {Skipped++;Console.Error.WriteLine($"Skipped {area.Attribute("name")} {n}");continue;}
                 if(AiRules.Points.TryGetValue(type.Id,out var options)&&options.Length>0)
@@ -192,7 +194,7 @@ internal static class Zone
                         int mx=x+aux.Next(-55,56),my=y+aux.Next(-55,56);
                         var block=(mx>>11,my>>11);
                         if(!Cells.TryGetValue(block,out var other))Cells[block]=other=[];
-                        other.Add(new(0x20000000+(++Count),subordinate,mx,my,z,0,Math.Max(1,seconds)*1000,leader,spawnData,phase));
+                        other.Add(new(0x20000000+(++Count),subordinate,mx,my,z+(int)Math.Round(subordinate.Height-type.Height),0,Math.Max(1,seconds)*1000,leader,spawnData,phase));
                         Rows[0x20000000+Count]=source;MinionCount++;
                     }
                 }

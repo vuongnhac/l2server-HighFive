@@ -32,6 +32,7 @@ internal sealed class TestSession:IWorldSession
     public bool Moving {get;set;}
     public bool Revive(){if(hp>0)return false;Hp=(int)(MaxHp*PlayerConfig.RESPAWN_RESTORE_HP);return true;}
     public void Teleport(HighFiveQuests.Location to)=>Moves++;
+    public void Reappear(){}
     public void Shift(HighFiveQuests.Location to)=>World.Place(to.X,to.Y,to.Z);
     public void Halt(){}
     public int Reach=>2500;

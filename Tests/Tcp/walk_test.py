@@ -4,7 +4,7 @@ import math,os,struct,tempfile,threading,time
 os.environ['HF_WALK']='1'
 from integration import host,game,login,send,recv,ints,text,word
 
-MOVE,STOP,PAWN,ATTACK,STATUS,FAIL,DIE,DROP,GET,DELETE,NPC=47,71,114,51,24,31,0,22,23,8,12
+MOVE,STOP,PAWN,ATTACK,STATUS,FAIL,DIE,DROP,GET,DELETE,NPC,TELEPORT=47,71,114,51,24,31,0,22,23,8,12,34
 
 class Client:
     def __init__(self,s):
@@ -48,6 +48,16 @@ def steps(c):
     d=c.move((x-900,y+5000,z));e=c.move((x,y,z),(d[0]+10,d[1]+10,d[2]));assert math.dist(d[:2],e[:2])<25,('the request itself tells the place',d,e)
     time.sleep(math.dist(e[:2],(x,y))/c.pace+1);print('PASS steps: pace, reports of the client, a click far away')
 
+def abyss(c):
+    """Falling through the client's map ends where the character last stood; an ordinary drop does not."""
+    x,y,z=c.move(c.at);time.sleep(2)
+    c.report(x,y,z);time.sleep(.1);c.report(x,y,z);n=len(c.log)
+    for low in(700,1400):c.report(x,y,z-low);time.sleep(.1)
+    assert not any(c.mine(TELEPORT)(b) for _,b in c.log[n:]),'an ordinary drop'
+    for low in(2100,2800,3600):c.report(x,y,z-low);time.sleep(.1)
+    back=struct.unpack_from('<iii',c.wait(c.mine(TELEPORT),n)[1],5);assert math.dist(back,(x,y,z))<60,('back on the ground',back,(x,y,z))
+    c.at=(x,y,z);time.sleep(1.7);print('PASS abyss: a fall through the map ends where one last stood')
+
 def fight(c):
     here=c.move(c.at);monsters={}
     for _,b in list(c.log):
@@ -55,9 +65,11 @@ def fight(c):
     assert monsters,'no monster in view'
     oid,place=min(((o,p) for o,p in monsters.items() if math.dist(p[:2],here[:2])>250),key=lambda q:math.dist(q[1][:2],here[:2]))
     c.click(oid);time.sleep(.2);n=c.click(oid,1);begun,_=c.wait(c.mine(PAWN),n)
-    _,stop=c.wait(c.mine(STOP),n,20);at,_=c.wait(c.mine(ATTACK),n,20);x,y,z=struct.unpack_from('<iii',stop,5)
+    _,stop=c.wait(c.mine(STOP),n,20);at,blow=c.wait(c.mine(ATTACK),n,20);x,y,z=struct.unpack_from('<iii',stop,5)
     assert math.dist((x,y),place[:2])<100,('close to it',math.dist((x,y),place[:2]))
     assert at-begun>=(math.dist(here[:2],(x,y))/c.pace)*.9,'not before it got there'
+    # A blow that goes astray hurts nobody: wait for one that does not.
+    while blow[13]&0x80:_,blow=c.wait(c.mine(ATTACK),len(c.log),10)
     # A step in the middle of the swing waits until the blow has hurt.
     n=len(c.log);send(c.s,b'\x0f'+struct.pack('<7i',x+200,y,z,0,0,0,1));c.wait(lambda b:b[0]==FAIL,n)
     hurt,_=c.wait(lambda b:b[0]==STATUS and word(b,1)==oid,n);went,_=c.wait(c.mine(MOVE),n);assert 0<=went-hurt<.2,('step after the blow',went-hurt)
@@ -77,7 +89,7 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory() as folder, host(folder) as ports, game(ports[1],273) as s:
         send(s,login(ports));recv(s,9);send(s,b'\x13');choices=recv(s,13);race,job=struct.unpack_from('<II',choices,5)
         send(s,b'\x0c'+text('Hero0')+ints(race,0,job)+bytes(36));recv(s,15);recv(s,9)
-        c=Client(s);steps(c)
+        c=Client(s);steps(c);abyss(c)
         # The village has no monsters in view of the start; the field to the west has.
         for go in range(3):
             if any(b[0]==NPC and word(b,9)==1 for _,b in c.log):break

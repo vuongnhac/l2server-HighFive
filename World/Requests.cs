@@ -129,7 +129,7 @@ internal static class Requests
                 var resting=p.Resting().ToArray();
                 p.Post(Packet((int)ServerPackets.SKILL_COOL_TIME,[resting.Length,..resting.SelectMany(s=>new object[]{s.Skill.getId(),s.Skill.getLevel(),s.Skill.getReuseDelay()/1000,(int)Math.Max(1,s.Left/1000)})]));return true;
             case ClientPackets.BYPASS_USER_CMD:return UserCommands.Run(p,r.ReadInt32());
-            case ClientPackets.APPEARING:p.Changed();return true;
+            case ClientPackets.APPEARING:if(p.Arriving)GameWorld.Current.Arrived(p);p.Changed();return true;
             case ClientPackets.START_ROTATING:
                 p.broadcastPacket(new RawPacket(Packet((int)ServerPackets.START_ROTATING,p.ObjectId,r.ReadInt32(),r.ReadInt32(),0)));return true;
             case ClientPackets.FINISH_ROTATING:
@@ -177,7 +177,7 @@ internal static class Requests
             case ExClientPackets.REQUEST_SAVE_INVENTORY_ORDER:
                 int count=Math.Clamp(r.ReadInt32(),0,125);var order=new List<(int Oid,int At)>();
                 for(int i=0;i<count&&Left(r,8);i++)order.Add((r.ReadInt32(),r.ReadInt32()));
-                p.P.Bag.Arrange(order.OrderBy(o=>o.At).Select(o=>o.Oid).ToArray());return true;
+                p.P.Bag.Settle(order);return true;
             case ExClientPackets.REQUEST_CHANGE_NICKNAME_COLOR:return ItemUses.ColorTitle(p,r.ReadInt32(),r.Text(64),r.ReadInt32());
             case ExClientPackets.REQUEST_RESET_NICKNAME:return ItemUses.PlainTitle(p);
             case ExClientPackets.EX_BOOKMARK_PACKET:return Bookmarks.Request(p,r);

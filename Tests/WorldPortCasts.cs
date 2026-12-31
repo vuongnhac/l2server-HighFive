@@ -118,13 +118,14 @@ internal static partial class WorldPortChecks
             foreach(int id in new[]{100,1184})
             {
                 a.Send(ClientPackets.REQUEST_TARGET_CANCELD,(short)1);prey.Mob.Undying=true;prey.Mob.Hp=prey.Mob.T.Hp;a.World.setCurrentMp(9999);a.Walk(At(prey.X+30,prey.Y,prey.Z));a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);
-                var film=CastFilm(t,a,id,7000);int hit=Staged(film,a,id,prey.ObjectId,"skill "+id);
+                var film=CastFilm(t,a,id,7000);/* a blow of the prey may break the cast */for(int i=0;i<20&&Of(film,ServerPackets.MAGIC_SKILL_CANCELED).Count>0;i++)film=CastFilm(t,a,id,7000);
+                int hit=Staged(film,a,id,prey.ObjectId,"skill "+id);
                 var hurt=Of(film,ServerPackets.STATUS_UPDATE).First(f=>Ints(f.Body,1)[0]==prey.ObjectId);Check(hurt.At>=hit&&hurt.At<hit+50,$"skill {id} hurts at {hurt.At} of {hit}");
             }
             a.Send(ClientPackets.REQUEST_TARGET_CANCELD,(short)1);a.Packets.Clear();a.Send(ClientPackets.REQUEST_MAGIC_SKILL_USE,1068,0,(byte)0);
             Check(!a.Got(ServerPackets.MAGIC_SKILL_USE)&&a.Got(ServerPackets.ACTION_FAIL),"Might needs a target");
             a.Packets.Clear();a.Send(ClientPackets.ACTION,a.World.ObjectId,0,0,0,(byte)0);Check(a.World.Target==a.World&&a.Got(ServerPackets.MY_TARGET_SELECTED)&&!a.Got(ServerPackets.ACTION_FAIL),"picks oneself");
-            a.World.setCurrentMp(9999);Staged(CastFilm(t,a,1068,7000),a,1068,a.World.ObjectId,"Might");Check(a.World.isAffectedBySkill(1068),"blessed");
+            a.World.setCurrentMp(9999);var might=CastFilm(t,a,1068,7000);for(int i=0;i<20&&Of(might,ServerPackets.MAGIC_SKILL_CANCELED).Count>0;i++)might=CastFilm(t,a,1068,7000);Staged(might,a,1068,a.World.ObjectId,"Might");Check(a.World.isAffectedBySkill(1068),"blessed");
         });
         Add("SkillPackets","skills of the session's own flow go through the same phases",()=>
         {
@@ -164,8 +165,8 @@ internal static partial class WorldPortChecks
         Add("SkillPackets","an idle character is not told its unchanged state again and again",()=>
         {
             var t=TestWorld.With();var (a,_)=Hunter(t,40);Film(t,a,3000);var film=Film(t,a,5000);
-            Same((0,0,0),(Of(film,ServerPackets.USER_INFO).Count,Of(film,ServerPackets.ITEM_LIST).Count,Of(film,ServerPackets.QUEST_LIST).Count),"silence");
-            a.Game.Actor.P.Grant(57,5);a.Game.Actor.Dirty=true;Same(1,Of(Film(t,a,500),ServerPackets.ITEM_LIST).Count,"news");
+            Same((0,0,0),(Of(film,ServerPackets.USER_INFO).Count,Of(film,ServerPackets.ITEM_LIST).Count+Of(film,ServerPackets.INVENTORY_UPDATE).Count,Of(film,ServerPackets.QUEST_LIST).Count),"silence");
+            a.Game.Actor.P.Grant(57,5);a.Game.Actor.Dirty=true;Same(1,Of(Film(t,a,500),ServerPackets.INVENTORY_UPDATE).Count,"news");
         });
     }
 }

@@ -166,7 +166,7 @@ internal static class Combat
     {
         int own=skill==null?-1:Array.IndexOf(elements,skill.AttributeType.ToLowerInvariant());
         var arm=(from as Player)?.P.Bag.Worn(Doll.RHAND);
-        double Edge(int e)=>from.Effects.Modify(elements[e]+"Power",0)+(arm!=null&&arm.Element==e?arm.Power:0);
+        double Edge(int e)=>from.Effects.Modify(elements[e]+"Power",0)+(arm!=null&&arm.Element==e?arm.Power:0)+(from is Npc n&&n.T.Element==e?n.T.ElementPower:0);
         int at=own>=0?own:arm is {Element:>=0}?arm.Element:-1;
         if(at<0)
         {
@@ -262,15 +262,23 @@ internal static class Combat
         int interval=(int)Math.Clamp(500000.0/from.getPAtkSpd(),200,5000);
         // Counted from when it was due, or every blow of a fast fighter would lose the rest of a beat.
         long begin=player!=null&&GameWorld.Now-from.AttackEnds<=60?from.AttackEnds:GameWorld.Now;
-        from.AttackEnds=begin+interval+(player==null?0:Shots.Pause(player));
+        from.AttackEnds=begin+Math.Max(interval,player==null?0:Shots.Pause(player));
         from.Heading=from.calculateHeadingTo(to);
         from.Effects.OnAction();
         if(from.asPlayer() is {} fighter&&fighter.Beast!=to&&!fighter.isInsideZone(ZoneId.PVP))fighter.updatePvPStatus(to);
         var summon=from as Summon;
-        bool soul=player!=null?Shots.Spend(player,Shots.SOUL):summon!=null&&BeastShots.Spend(summon,Shots.SOUL);
-        from.Boost=(soul,1);var (damage,critical,mark)=Swing(from,to);from.Boost=(false,1);
-        from.broadcastPacket(new RawPacket(Packet(51,from.ObjectId,to.ObjectId,damage,(byte)(mark|(player==null?soul?16:0:Shots.Mark(player,soul))),from.X,from.Y,from.Z,(short)0,to.X,to.Y,to.Z)));
-        ThreadPool.schedule(()=>
+        Shots.Ready(from);
+        bool soul=player!=null?Shots.Charged(player,Shots.SOUL):summon!=null&&(summon.Loaded&Shots.SOUL)!=0;
+        var times=HitTimes(from,interval,from.calculateDistance2D(to));from.StrikesUntil=GameWorld.Now+Bound(times,interval);
+        var hits=new (int Damage,bool Critical,int Mark)[times.Length];
+        from.Boost=(soul,1);
+        for(int i=0;i<hits.Length;i++){hits[i]=Swing(from,to);hits[i].Damage/=hits.Length;}
+        from.Boost=(false,1);
+        // A blow that goes astray leaves the shot in the weapon.
+        soul&=hits.Any(b=>b.Mark!=MISSED);
+        if(soul){if(player!=null)Shots.Spend(player,Shots.SOUL);else BeastShots.Spend(summon!,Shots.SOUL);Shots.ReadyAfter(from,interval);}
+        from.broadcastPacket(new RawPacket(Shown(from.ObjectId,to.ObjectId,hits,!soul?0:player==null?16:Shots.Mark(player,true),(from.X,from.Y,from.Z),(to.X,to.Y,to.Z))));
+        foreach(var ((damage,critical,mark),after) in hits.Zip(times))ThreadPool.schedule(()=>
         {
             if(from.isDead()||!from.Present||to.isDead()||!to.Present||from.InstanceId!=to.InstanceId)return;
             if(mark==MISSED){to.Effects.OnAvoided(from);if(to is Npc missed)missed.addDamageHate(from,0,1);return;}
@@ -280,8 +288,38 @@ internal static class Combat
             to.reduceCurrentHp(damage,from,null);
             Aftermath(from,to,damage);
             if(player!=null)Shots.Struck(player,to,critical);
-        },interval/2);
-        if(player!=null)Shots.Recharge(player,true,false);else if(summon!=null)BeastShots.Recharge(summon.Owner,true,false);
+        },after);
+    }
+    // The client plays 46 frames at 30 a second, 1.1 times faster than the server counts: a swing is over after .836 of the interval.
+    // The weapon connects, or the arrow leaves, at the latest at these parts of the interval over all races (AnimNotify_AttackShot).
+    const double MELEE=.5,FIRST=.42,SECOND=.55,RELEASE=.62;
+    /// <summary>An arrow or bolt starts at 1500 a second and gains 3000 a second each second (NArrow and Nbolt of the client).</summary>
+    internal static int Flight(double distance)=>(int)(500*(Math.Sqrt(1+4*Math.Max(0,distance)/1500)-1));
+    /// <summary>What the way to the client and the change of pose take, so that the hit is seen before what comes of it.</summary>
+    internal const int SEEN=120;
+    /// <summary>
+    /// When the hits of a swing land. Java (calculateTimeToHit) gives a part of the interval only, so the faster the fighter, the
+    /// earlier a monster falls: before the arrow, and the light of the shot, has reached it. Here a hit never comes before the
+    /// client shows it. Two weapons strike twice.
+    /// </summary>
+    internal static int[] HitTimes(Creature from,int interval,double distance)
+    {
+        int At(double java,double shown,int way=0)=>(int)Math.Max(interval*java,interval*shown+way+SEEN);
+        switch(Traits.Arm(from))
+        {
+            case "BOW" or "CROSSBOW":return [At(.95,RELEASE,Flight(distance))];
+            case "DUAL" or "DUALFIST" or "DUALDAGGER":int first=At(.2726,FIRST);return [first,Math.Max(first+50,At(.6,SECOND))];
+        }
+        var held=(from is Player p?p.P.Bag.Worn(Doll.RHAND)?.T:from is Npc n&&n.getRightHandItem()>0?ItemData.getInstance().getTemplate(n.getRightHandItem()):null);
+        return [At(held?.getBodyPart()==Part.LR_HAND?.735:.644,MELEE)];
+    }
+    /// <summary>How long the swing binds the fighter. An arrow on its way no longer does.</summary>
+    internal static int Bound(int[] times,int interval)=>Math.Min(times[^1],(int)(interval*.95));
+    /// <summary>The attack packet. The light of a shot belongs to every hit that does not miss.</summary>
+    internal static byte[] Shown(int from,int to,(int Damage,bool Critical,int Mark)[] hits,int shot,(int X,int Y,int Z) at,(int X,int Y,int Z) there)
+    {
+        byte Flags(int mark)=>(byte)(mark==MISSED?mark:mark|shot);
+        return Packet(51,[from,to,hits[0].Damage,Flags(hits[0].Mark),at.X,at.Y,at.Z,(short)(hits.Length-1),..hits.Skip(1).SelectMany(b=>new object[]{to,b.Damage,Flags(b.Mark)}),there.X,there.Y,there.Z]);
     }
 }
 /// <summary>The highest values the settings allow. The staff may run and strike faster (Java PlayerStat).</summary>

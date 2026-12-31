@@ -16,6 +16,10 @@ internal sealed partial class Species
     internal int Attribute(string name)=>name switch{"STR"=>Str,"DEX"=>Dex,"CON"=>Con,"INT"=>Int,"WIT"=>Wit,"MEN"=>Men,_=>0};
     /// <summary>Beast shots one blow or spell takes.</summary>
     public int Soulshots=1,Spiritshots=1;
+    /// <summary>Resistance to fire, water, wind, earth, holy and dark, and the attribute of the creature's own blows, -1 for none.</summary>
+    internal readonly int[] Resistances=new int[6];
+    internal int Element=-1,ElementPower;
+    static readonly string[] elements=["fire","water","wind","earth","holy","dark"];
     HighFiveQuests.WeaponType attackType;
     public HighFiveQuests.WeaponType getBaseAttackType()=>attackType;
     static readonly Lazy<Dictionary<int,HashSet<int>>> lessons=new(()=>XElement.Load(HighFiveWorld.DataFile.At("SkillLearn.xml")).Elements("npc")
@@ -44,6 +48,9 @@ internal sealed partial class Species
         attackType=Enum.TryParse((string?)stats?.Element("attack")?.Attribute("type"),out HighFiveQuests.WeaponType w)?w:HighFiveQuests.WeaponType.FIST;
         Soulshots=(int)V(x.Element("shots"),"soul",1);Spiritshots=(int)V(x.Element("shots"),"spirit",1);
         MagicPower=V(stats?.Element("attack"),"magical",5);CastSpeed=333;
+        var attribute=stats?.Element("attribute");
+        for(int e=0;e<6;e++)Resistances[e]=(int)V(attribute?.Element("defence"),elements[e],0);
+        Element=Array.IndexOf(elements,((string?)attribute?.Element("attack")?.Attribute("type"))?.ToLowerInvariant());ElementPower=Element<0?0:(int)V(attribute?.Element("attack"),"value",0);
         var status=x.Element("status");
         bool Flag(string key,bool def)=>(bool?)status?.Attribute(key)??def;
         Undying=Flag("undying",!Hostile);Attackable=Flag("attackable",true);Targetable=Flag("targetable",true);

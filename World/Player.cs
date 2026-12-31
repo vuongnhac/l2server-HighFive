@@ -27,6 +27,8 @@ internal interface IWorldSession
     double BaseStat(string stat);
     bool Revive();
     void Teleport(HighFiveQuests.Location to);
+    /// <summary>Shows the field monsters of this character again, once the client has loaded a new place.</summary>
+    void Reappear();
     /// <summary>Moves the character without a loading screen, as a knock-back or a flight in panic does.</summary>
     void Shift(HighFiveQuests.Location to);
     /// <summary>Ends an attack in progress.</summary>
@@ -83,6 +85,10 @@ internal sealed partial class Player:Creature
     internal readonly Dictionary<Type,object> Requests=[];
     internal readonly Dictionary<string,Action<object>> Listeners=[];
     internal (int X,int Y,int Z) Checked=(int.MinValue,0,0);
+    /// <summary>The part of the world whose surroundings the client was last shown.</summary>
+    internal (int X,int Y) Looked=(int.MinValue,0);
+    /// <summary>The client was sent elsewhere and has not yet said that it is there.</summary>
+    internal bool Arriving;
     internal bool Leaving;
     /// <summary>When the bonus for recommendations runs out.</summary>
     internal long EsteemEnds;

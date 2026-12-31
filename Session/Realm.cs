@@ -109,6 +109,23 @@ internal sealed class Realm
             return true;
         }
     }
+    /// <summary>Gives an account a new password and keeps its characters. Returns the copy made of the old file, or null when nothing changed.</summary>
+    internal string? ChangePassword(string name,string password)
+    {
+        name=name.ToLowerInvariant();
+        if(!Regex.IsMatch(password,@"\A[!-~]{8,16}\z"))return null;
+        var salt=RandomNumberGenerator.GetBytes(16);
+        var hash=Hash(password,salt);
+        lock(gate)
+        {
+            if(!users.TryGetValue(name,out var account))return null;
+            string backup=$"{file}.{DateTime.Now:yyyyMMdd-HHmmss-fff}.bak";
+            File.Copy(file,backup);
+            users[name]=account with{Salt=salt,Hash=hash};
+            Save();
+            return backup;
+        }
+    }
     public bool Verify(string user,string pw)
     {
         Account? account;

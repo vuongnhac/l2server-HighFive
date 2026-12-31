@@ -331,7 +331,8 @@ internal static partial class Admin
     }
     static bool Remove(Call c,Npc n)
     {
-        if(!Placing.Raze(n))return true;
+        // A creature called by a quest has no spawn point and simply goes.
+        if(!Placing.Raze(n))n.deleteMe();
         return c.Say($"Deleted {n.getName()} from {n.ObjectId}.");
     }
     static bool Choice(Call c,Species[] all,string title,string more,string back)

@@ -206,6 +206,65 @@ internal static partial class WorldPortChecks
             Order(gm,"setcharquest Player 1 state CREATE");Same(1,p.World.P.Stages[1],"started");Check(Sheet(gm,"charquestmenu Player 1").Contains(q.Name),"list");Order(gm,$"setcharquest Player {q.Name} cond 3");Same(3,p.World.P.Stages[1],"further");
             Order(gm,$"setcharquest Player {q.Name} state DELETE");Check(p.World.P.Stages.GetValueOrDefault(1)==0,"removed");Check(Sheet(gm,"quest_info "+q.Name).Contains(q.Name),"info");
         });
+        Add("Admin","a shift-click shows a creature to the staff, whose buttons kill and delete it",()=>
+        {
+            foreach(bool field in new[]{true,false})
+            {
+                var t=TestWorld.With();var (gm,prey)=Hunter(t,80);gm.Hero.Progress.AccessLevel=100;HighFiveWorld.Npc n=field?prey:Put(t,20432,At(gm.World.X+40,gm.World.Y,gm.World.Z));Pass(t,1000,gm);
+                Check(gm.World.isGM(),"staff");gm.Packets.Clear();void Click(byte shift)=>gm.Send(ClientPackets.ACTION,n.ObjectId,0,0,0,shift);
+                Click(0);Check(!gm.Got(ServerPackets.NPC_HTML_MESSAGE),"a plain click shows nothing");gm.Packets.Clear();
+                Click(1);var page=gm.Page();Check(page.Contains("admin_kill")&&page.Contains("admin_delete")&&page.Contains(n.getName())&&page.Contains($"{(int)n.getCurrentHp()}/{n.getMaxHp()}"),"page");
+                Check(!System.Text.RegularExpressions.Regex.IsMatch(page,"%[a-z_0-9]+%"),"every place is filled");Check(gm.World.Aim()==n,"picked");
+                string Press(string button){gm.Packets.Clear();gm.Send(ClientPackets.REQUEST_BYPASS_TO_SERVER,button);return gm.Page();}
+                foreach(var what in new[]{"view","skills","aggrolist"}){var text=Press($"NpcViewMod {what} {n.ObjectId}");Check(text.Contains(n.getName())&&!System.Text.RegularExpressions.Regex.IsMatch(text,"%[a-zA-Z_]+%"),what);}
+                if(n.T.Drops.Length>0)Check(Press($"NpcViewMod dropList DROP {n.ObjectId}").Contains("Chance:"),"drops");
+                Check(Press("NpcViewMod view 12345")==""&&Press("NpcViewMod dropList DROP")=="","nonsense");
+                if(field){Press("admin_delete");Pass(t,500,gm);Check(!gm.Game.OwnField.Any(m=>m.Id==n.ObjectId),"own creature deleted");continue;}
+                Press("admin_kill");Pass(t,500,gm);Check(n.isDead(),"killed");
+                var second=Put(t,20432,At(gm.World.X+40,gm.World.Y,gm.World.Z));
+                Pass(t,1000,gm);n=second;Click(1);Press("admin_delete");Pass(t,500,gm);Check(!second.Present,"deleted");
+            }
+            var other=TestWorld.With();var guest=new Seat(other,"Guest",40,Giran);var folk=Put(other,20432,At(Giran.getX()+40,Giran.getY(),Giran.getZ()));Pass(other,1000,guest);guest.Packets.Clear();
+            guest.Send(ClientPackets.ACTION,folk.ObjectId,0,0,0,(byte)1);guest.Send(ClientPackets.REQUEST_BYPASS_TO_SERVER,"NpcViewMod view "+folk.ObjectId);guest.Send(ClientPackets.REQUEST_BYPASS_TO_SERVER,"admin_kill");
+            Check(!guest.Got(ServerPackets.NPC_HTML_MESSAGE)&&!folk.isDead(),"nothing for players");
+        });
+        Add("Dialogs","quests are offered by name, without their number",()=>
+        {
+            string Title(int id)=>Quest.All.First(q=>q.Id==id&&q.Name.StartsWith("Q")).Title;
+            Same(("Guardian Of The Skies","Good Day To Fly"),(Title(699),Title(10273)),"titles");
+            Check(Quest.All.All(q=>q.Title.Length>0&&!System.Text.RegularExpressions.Regex.IsMatch(q.Title,"^Q[0-9]")),"none keeps its number");
+        });
+        Add("Sight","people are shown from two parts of the world away at once, and again when a new place has loaded",()=>
+        {
+            // The part of the world that holds x 81920..83967 and its neighbours, as Java divides it.
+            var t=TestWorld.With();var a=new Seat(t,"Anna",40,new Location(82000,148000,-3469));
+            var far=Put(t,30080,new Location(85900,148000,-3469));var beyond=Put(t,30081,new Location(86100,148000,-3469));Pass(t,1000,a);
+            Check(a.World.Visible.ContainsKey(far)&&!a.World.Visible.ContainsKey(beyond),"3900 away, but not 4100");
+            a.Packets.Clear();a.Walk(new Location(84000,148000,-3469));t.Run(250);a.Turn();Check(a.Packets.Any(p=>p[0]==12&&BitConverter.ToInt32(p,1)==beyond.ObjectId),"shown on the next beat after the border");
+            a.World.teleToLocation(new Location(82000,148000,-3469),0,null);Pass(t,1000,a);a.World.Arriving=true;
+            bool Shown(){bool any=a.Packets.Any(p=>p[0]==12&&BitConverter.ToInt32(p,1)==far.ObjectId);a.Packets.Clear();return any;}
+            a.Packets.Clear();a.Send(ClientPackets.APPEARING);Check(Shown(),"again when the client has arrived");a.Send(ClientPackets.APPEARING);Check(!Shown(),"but once");
+        });
+        Add("Admin","a new password replaces the old one and leaves the characters and other accounts alone",()=>
+        {
+            string folder=Path.Combine(Path.GetTempPath(),"hf-password-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
+            try
+            {
+                var realm=new Realm(folder);Check(realm.Add("tester","secret123")&&realm.Add("second","another123"),"accounts");
+                var m=new MemoryStream();var w=new BinaryWriter(m);w.Write(Encoding.Unicode.GetBytes("Kept\0"));foreach(int v in new[]{0,0,0,0,0,0,0,0,0,0,0,0})w.Write(v);m.Position=0;realm.Create("tester",new BinaryReader(m));
+                string file=Path.Combine(folder,"accounts.json");
+                realm=new Realm(folder);realm.Keep();byte[] old=File.ReadAllBytes(file);
+                foreach(string bad in new[]{"short","seventeen-letters","with space","mật-khẩu-mới"})Check(realm.ChangePassword("tester",bad)==null,"refused "+bad);
+                Check(realm.ChangePassword("nobody","changed456")==null&&old.SequenceEqual(File.ReadAllBytes(file)),"nothing written");
+                string? backup=realm.ChangePassword("Tester","changed456");Check(backup!=null&&old.SequenceEqual(File.ReadAllBytes(backup)),"copy of the old file");
+                realm=new Realm(folder);Check(realm.Verify("tester","changed456")&&!realm.Verify("tester","secret123")&&realm.Verify("second","another123"),"passwords");
+                var before=System.Text.Json.Nodes.JsonNode.Parse(old)!;var after=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(file))!;
+                Check(after["tester"]!["Heroes"]!.AsArray().Count==1,"hero");
+                foreach(string field in new[]{"Salt","Hash"}){Check(before["tester"]![field]!.ToJsonString()!=after["tester"]![field]!.ToJsonString(),"new "+field);after["tester"]![field]=before["tester"]![field]!.DeepClone();}
+                Same(before.ToJsonString(),after.ToJsonString(),"the rest is untouched");
+            }
+            finally{Directory.Delete(folder,true);}
+        });
         Add("Admin","offline characters are promoted, moved and repaired in the save",()=>
         {
             string folder=Path.Combine(Path.GetTempPath(),"hf-admin-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);

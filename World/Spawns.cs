@@ -46,6 +46,8 @@ internal sealed class SpawnPoint:IPositionable
     public void setSpawnTemplate(NpcSpawnTemplate? entry)=>Entry=entry;
     public NpcSpawnTemplate? getNpcSpawnTemplate()=>Entry;
     internal SpawnGroup? Group=>Entry?.getGroup();
+    /// <summary>The measured ground of the area it spawned in, if there is any.</summary>
+    internal NpcSpawnTemplate? Measured=>Entry is {} e&&e.hasTerritory()&&e.Measured?e:null;
     internal bool HasTerritory=>Entry?.hasTerritory()==true;
     public bool isInsideSpawnTerritory(int a,int b)=>Entry?.isInsideTerritory(a,b)==true;
     /// <summary>Whether wandering may take the unit to this point.</summary>
@@ -157,20 +159,37 @@ internal sealed class NpcSpawnTemplate
     List<Shape> Banned=>group.Territories.Count>0?group.Banned:area.Banned;
     public bool hasTerritory()=>Areas.Count>0;
     public bool isInsideTerritory(int x,int y)=>Areas.Any(a=>a.Contains(x,y))&&!Banned.Any(b=>b.Contains(x,y));
+    (int X,int Y,int Z)[] Dry(Shape area)=>Banned is {Count:>0} closed?[..area.Known.Where(p=>!closed.Any(b=>b.Contains(p.X,p.Y)))]:area.Known;
+    /// <summary>A point on the ground within reach of a wandering unit, null if none is known.</summary>
+    internal Location? Stroll(Npc n,int reach)
+    {
+        var near=Areas.SelectMany(Dry).Where(p=>double.Hypot((double)p.X-n.X,(double)p.Y-n.Y) is var way&&way>=20&&way<=reach&&Math.Abs(p.Z+n.getCollisionHeight()-n.Z)<=Math.Max(40,way*.6)).ToArray();
+        if(near.Length==0)return null;
+        var (x,y,z)=near[Rnd.get(near.Length)];return new(x,y,Ground.On(z,n.getCollisionHeight()));
+    }
+    internal bool Measured=>Areas.Any(a=>a.Known.Length>0);
     public Location? getSpawnLocation()
     {
         if(places.Length>0)
         {
             double roll=100*Rnd.nextDouble(),sum=0;
-            foreach(var (at,chance) in places)if(roll<=(sum+=chance))return at.clone();
+            foreach(var (at,chance) in places)if(roll<=(sum+=chance))
+            {
+                var place=at.clone();place.setZ(Ground.Height(NpcData.getInstance().getTemplate(id),place.getX(),place.getY(),place.getZ()));return place;
+            }
             return null;
         }
         if(Areas.Count==0)return null;
         var ground=Areas[Rnd.get(Areas.Count)];
         var banned=Banned;
+        // Without geodata the measured points tell where the ground is.
+        if(GeoEngine.getInstance() is var map&&!map.hasGeo(ground.MinX,ground.MinY)&&!map.hasGeo(ground.MaxX,ground.MaxY)&&Dry(ground) is {Length:>0} known)
+        {
+            var (x,y,z)=known[Rnd.get(known.Length)];return new(x,y,Ground.On(z,NpcData.getInstance().getTemplate(id)?.Height??0),-1);
+        }
         Location point=ground.RandomPoint();
         for(int i=0;i<100&&banned.Any(b=>b.Contains(point.getX(),point.getY()));i++)point=ground.RandomPoint();
-        // Without geodata the ground height is unknown, so units stand at the bottom of their territory.
+        // Where the ground height is unknown, units stand at the bottom of their territory.
         var geo=GeoEngine.getInstance();
         if(!geo.hasGeo(point.getX(),point.getY()))point.setZ(ground.Low+Math.Min(20,Math.Max(0,ground.High-ground.Low)/2));
         else
@@ -471,7 +490,7 @@ internal sealed class MinionList(Npc master)
         foreach(var m in minions.ToArray())
         {
             if(m.isDead()||m.isMovementDisabled())continue;
-            var (x,y)=Around(master);m.teleToLocation(x,y,master.Z);
+            var (x,y)=Around(master);m.teleToLocation(x,y,m.Beside(master));
         }
     }
     static (int X,int Y) Around(Npc master)
@@ -490,7 +509,7 @@ internal sealed class MinionList(Npc master)
         m.Effects.stopAllEffects();m.setLeader(master);m.InstanceId=master.InstanceId;
         var (x,y)=Around(master);var at=master.T.Flying?new Location(x,y,master.Z):GeoEngine.getInstance().getValidLocation(master.X,master.Y,master.Z,x,y,master.Z,master.InstanceId);
         m.ResetState();
-        m.X=at.getX();m.Y=at.getY();m.Z=at.getZ();m.Heading=master.Heading;
+        m.X=at.getX();m.Y=at.getY();m.Z=at.getZ()+m.Beside(master)-master.Z;m.Heading=master.Heading;
         m.setRandomWalking(false);m.setIsRaidMinion(master.isRaid());
         master.getMinionList().onMinionSpawn(m);
         m.Appear();
@@ -694,7 +713,7 @@ internal sealed class WalkingManager
             if(m.isDead()||m.isMoving()||m.isInCombat()||m.isMovementDisabled()||m.calculateDistance2D(n)<=200)continue;
             if(n.isRunning())m.setRunning();else m.setWalking();
             double angle=Rnd.nextDouble()*2*Math.PI;int distance=Rnd.get(50,100);
-            m.MoveTo(n.X+(int)(Math.Cos(angle)*distance),n.Y+(int)(Math.Sin(angle)*distance),n.Z);GameWorld.Current.Wake(m);
+            m.MoveTo(n.X+(int)(Math.Cos(angle)*distance),n.Y+(int)(Math.Sin(angle)*distance),m.Beside(n));GameWorld.Current.Wake(m);
         }
         if(walk.ForFollowers)
         {

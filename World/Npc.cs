@@ -122,7 +122,8 @@ internal class Npc:Creature
         "maxHp"=>T.Hp,"maxMp"=>T.MaxMp,"pAtk"=>T.Power,"mAtk"=>T.MagicPower,"pDef"=>T.Defense,"mDef"=>T.MagicDefense,
         "pAtkSpd"=>T.Speed,"mAtkSpd"=>T.CastSpeed,"runSpd"=>T.Run,"walkSpd"=>T.Walk,"regHp"=>T.HpRegen,"regMp"=>T.MpRegen,
         "accCombat"=>Accuracy,"rEvas"=>Evasion,
-        "critRate"=>T.Critical*10*GearData.Bonus("DEX",T.Dex),"mCritRate"=>10*GearData.Bonus("WIT",T.Wit),_=>0
+        "critRate"=>T.Critical*10*GearData.Bonus("DEX",T.Dex),"mCritRate"=>10*GearData.Bonus("WIT",T.Wit),
+        "fireRes"=>T.Resistances[0],"waterRes"=>T.Resistances[1],"windRes"=>T.Resistances[2],"earthRes"=>T.Resistances[3],"holyRes"=>T.Resistances[4],"darkRes"=>T.Resistances[5],_=>0
     };
     public override bool isNpc()=>true;
     public override bool isAttackable()=>T.Hostile||T.Kind is "FriendlyMob" or "Guard" or "Defender" or "FortCommander" or "FeedableBeast" or "TamedBeast" or "L2Monster" or "Block";

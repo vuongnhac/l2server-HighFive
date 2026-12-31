@@ -30,7 +30,8 @@ internal sealed partial class Adventure
     Pursuit? pursuit;
     long nextLook;
     sealed record Blow(Mob On,int Damage,bool Critical,long Due,int Weapon);
-    Blow? blow;
+    readonly Queue<Blow> blows=[];
+    long struck;
     readonly Dictionary<int,long> corpses=[];
     /// <summary>The shared world's view of those that still lie there, and the last one to fall.</summary>
     readonly Dictionary<int,FieldPrey> carcasses=[];
@@ -55,7 +56,7 @@ internal sealed partial class Adventure
     /// In the middle of a cast, or of a swing that has not hurt yet. Java keeps the next step or skill until that is over;
     /// carried out at once it would cut the animation short, and dropped it would look as if the click was lost.
     /// </summary>
-    public bool Occupied(long now)=>!Dead&&(CastingNow||blow!=null||avatar is {} a&&a.isAttackingNow()&&a.AttackEnds-W.GameWorld.Now>250000/Math.Max(1,a.getPAtkSpd()));
+    public bool Occupied(long now)=>!Dead&&(CastingNow||struck>now||avatar is {} a&&a.isAttackingNow()&&a.StrikesUntil>W.GameWorld.Now);
     /// <summary>
     /// The client tells where it shows the character. The server follows it while the two are close, above all in height,
     /// for it knows no ground of its own. Reports from before a teleport are far off, or come too early, and are left out.
@@ -63,15 +64,36 @@ internal sealed partial class Adventure
     public Location? Sync(Hero h,int x,int y,int z,long now)
     {
         if(Instant||Dead||Rooted||Bound||avatar?.Watching!=null)return null;
-        if(way==null&&spot!=(h.X,h.Y,h.Z)){spot=(h.X,h.Y,h.Z);settle=now+1500;return null;}
+        if(way==null&&spot!=(h.X,h.Y,h.Z)){spot=firm=(h.X,h.Y,h.Z);reported=h.Z;settle=now+1500;return null;}
         double off=double.Hypot((double)x-h.X,(double)y-h.Y);
         MoveLog.Note(h,x,y,z,off,way!=null);
-        if(now<settle||off>600||Math.Abs((long)z-h.Z)>1500)return null;
+        if(now>=settle&&off<=2000&&!Rescued(h,x,y,z))return null;
+        // Somebody very fast gets farther between two reports.
+        if(now<settle||off>Math.Max(600,Pace*1.5)||Math.Abs((long)z-h.Z)>1500)return null;
         if(avatar is {} seen&&W.DoorData.getInstance().Between(h.X,h.Y,h.Z,x,y,z,seen.InstanceId,false))return null;
         // Standing, a small difference is only the client coming to rest a little later.
         var to=way!=null||off>60?new Location(x,y,z):new Location(h.X,h.Y,z);
         if(way is {} w){w.X=x;w.Y=y;w.Z=z;w.At=now;w.Last=(x,y,z);}
         spot=(to.X,to.Y,to.Z);return spot==(h.X,h.Y,h.Z)?null:to;
+    }
+    /// <summary>The last place where the client was not falling, and the height it reported last.</summary>
+    (int X,int Y,int Z) firm;int reported;
+    const int ABYSS=2500;
+    /// <summary>
+    /// False for a character that has fallen through the map of the client, which goes on for ever: it is sent back to where it
+    /// last stood on something. The deepest real drops are shorter. The sea reaches under the land, so being in water says nothing;
+    /// a diver goes down slowly and counts as steady.
+    /// </summary>
+    bool Rescued(Hero h,int x,int y,int z)
+    {
+        bool steady=Math.Abs((long)z-reported)<150;reported=z;
+        if(avatar==null||avatar.isFlying()||avatar.Vessel!=null||firm==default){firm=(x,y,z);return true;}
+        if((long)firm.Z-z>ABYSS&&!steady)
+        {
+            var (a,b,c)=firm;Stop();avatar.teleToLocation(a,b,c);return false;
+        }
+        if(steady)firm=(x,y,z);
+        return true;
     }
     double Pace
     {
@@ -137,7 +159,12 @@ internal sealed partial class Adventure
         if(Rooted||Bound){Halt(h);return null;}
         double dx=w.To.X-w.X,dy=w.To.Y-w.Y,left=double.Hypot(dx,dy),step=Pace*Math.Max(0,now-w.At)/1000;w.At=now;
         bool there=left<=step+.5;
-        if(!there){w.X+=dx*step/left;w.Y+=dy*step/left;w.Z+=(w.To.Z-w.Z)*step/left;}
+        if(!there)
+        {
+            double x=w.X+dx*step/left,y=w.Y+dy*step/left,z=w.Z+(w.To.Z-w.Z)*step/left;
+            if(avatar is {} a&&!a.isFlying()&&a.Vessel==null&&!a.isInsideZone(W.ZoneId.WATER))z=W.Land.Along(w.X,w.Y,w.Z,x,y,z,new(w.To.X,w.To.Y,w.To.Z),a.getCollisionHeight());
+            (w.X,w.Y,w.Z)=(x,y,z);
+        }
         var want=there?w.To:new Location((int)w.X,(int)w.Y,(int)w.Z);
         if(!there&&(want.X,want.Y,want.Z)==w.Last)return null;
         var at=Ground(h,want);var now3=(at.X,at.Y,at.Z);
@@ -208,12 +235,14 @@ internal sealed partial class Adventure
         var body=new MemoryStream();var w=new BinaryWriter(body);w.Write(id);w.Write(force);w.Write(new byte[9]);body.Position=0;
         return Handle(h,op,new BinaryReader(body),now);
     };
-    /// <summary>A blow hurts in the middle of the swing, as in Java.</summary>
+    /// <summary>A blow hurts when the weapon arrives, not when the arm is raised.</summary>
     async Task Land(Hero h,long now)
     {
-        if(blow is not {} b||now<b.Due)return;
-        blow=null;if(Dead||b.On.Hp<=0||nearby.GetValueOrDefault(b.On.Id)!=b.On)return;
-        await Meet(h,b.On,now,b.Damage,b.Critical,b.Weapon);
+        while(blows.TryPeek(out var b)&&now>=b.Due)
+        {
+            blows.Dequeue();if(Dead||b.On.Hp<=0||nearby.GetValueOrDefault(b.On.Id)!=b.On)continue;
+            await Meet(h,b.On,now,b.Damage,b.Critical,b.Weapon);
+        }
     }
     const int ASTRAY=-1;
     /// <summary>An ordinary blow reaches a field monster, with all that such a blow brings about.</summary>

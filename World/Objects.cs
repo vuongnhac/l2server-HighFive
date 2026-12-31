@@ -146,6 +146,10 @@ internal abstract class Creature:WorldObject
     bool undying;
     internal WorldObject? Target;
     internal long CastEnds,AttackEnds,ParalyzedUntil;
+    /// <summary>When the blow is over that used up a soulshot and the next one is loaded, 0 for never.</summary>
+    internal long ReloadAt;
+    /// <summary>When the last hit of the present swing lands.</summary>
+    internal long StrikesUntil;
     internal Skill? Casting;
     internal ScheduledFuture? CastTask;
     /// <summary>Whether the skill being cast has left the caster's hands.</summary>
@@ -325,6 +329,9 @@ internal abstract class Creature:WorldObject
     /// <summary>The points still to go through on the way round something, and the goal that way leads to.</summary>
     readonly Queue<Location> trail=[];
     (int X,int Y) trailEnd;
+    /// <summary>The height at which this creature is on the same floor as another one. A place is the middle of the body.</summary>
+    internal int Beside(WorldObject other)=>other is not Creature near||GeoEngine.getInstance().hasGeo(other.X,other.Y)?other.Z:other.Z+(int)Math.Round(getCollisionHeight()-near.getCollisionHeight());
+    internal void MoveTo(WorldObject to,int offset=0)=>MoveTo(to.X,to.Y,Beside(to),offset);
     internal void MoveTo(int x,int y,int z,int offset=0)
     {
         if(isMovementDisabled()){trail.Clear();Destination=null;return;}
@@ -381,7 +388,8 @@ internal abstract class Creature:WorldObject
             return;
         }
         StepX+=dx*step/left;StepY+=dy*step/left;
-        int z=Z+(int)((goal.getZ()-Z)*step/left);
+        double from=StepX-dx*step/left,back=StepY-dy*step/left;int z=Z+(int)((goal.getZ()-Z)*step/left);
+        if(this is not (Vessel or Npc{T.Flying:true} or Player{Flies:true})&&!isInsideZone(ZoneId.WATER))z=(int)Land.Along(from,back,Z,StepX,StepY,z,goal,getCollisionHeight());
         setXYZ((int)StepX,(int)StepY,z);
     }
     public virtual void teleToLocation(IPositionable at)=>teleToLocation(at.getX(),at.getY(),at.getZ(),at.getHeading());

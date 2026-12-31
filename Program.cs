@@ -22,21 +22,22 @@ if(args is ["integration-host",var folder])
 }
 if(args.Length==0)
 {
-    Console.WriteLine("High Five local server | 1. Create account  2. Start  3. Run checks  0. Exit");
+    Console.WriteLine("High Five local server | 1. Create account  2. Start  3. Run checks  4. Change password  0. Exit");
     switch(Console.ReadLine())
     {
         case "1":args=["account"];break;
         case "2":args=["serve"];break;
         case "3":args=["test"];break;
+        case "4":args=["password"];break;
         default:return;
     }
 }
-if(args is ["account"])
+if(args is ["account"] or ["password"])
 {
     Console.Write("Account name (3-14 letters, digits or underscore): ");
-    args=["account",Console.ReadLine()??""];
+    args=[args[0],Console.ReadLine()??""];
 }
-if(args is ["serve"] or ["account",_] or ["gm",_,_])
+if(args is ["serve"] or ["account",_] or ["password",_] or ["gm",_,_])
 {
     var dataDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MobiusHighFiveLocal");
     Directory.CreateDirectory(dataDir);
@@ -60,15 +61,30 @@ if(args is ["serve"] or ["account",_] or ["gm",_,_])
     }
     if(args.Length==2)
     {
-        Console.Write("New password (8-16 printable ASCII characters, no spaces): ");
-        string password="";
-        if(Console.IsInputRedirected)password=Console.ReadLine()??"";
-        else while(true)
+        static string Ask(string prompt)
         {
-            var k=Console.ReadKey(true);
-            if(k.Key==ConsoleKey.Enter)break;
-            if(k.Key==ConsoleKey.Backspace){if(password.Length>0)password=password[..^1];}
-            else if(!char.IsControl(k.KeyChar))password+=k.KeyChar;
+            Console.Write(prompt);
+            if(Console.IsInputRedirected)return Console.ReadLine()??"";
+            string typed="";
+            while(true)
+            {
+                var k=Console.ReadKey(true);
+                if(k.Key==ConsoleKey.Enter)return typed;
+                if(k.Key==ConsoleKey.Backspace){if(typed.Length>0)typed=typed[..^1];}
+                else if(!char.IsControl(k.KeyChar))typed+=k.KeyChar;
+            }
+        }
+        bool change=args[0]=="password";
+        if(change&&!realm.HasAccount(args[1])){Console.WriteLine("No such account.");Environment.ExitCode=1;return;}
+        string password=Ask("New password (8-16 printable ASCII characters, no spaces): ");
+        if(change)
+        {
+            // Nothing typed is shown, so a slip would lock the owner out.
+            if(Ask("\nType it again: ")!=password){Console.WriteLine("\nThe two passwords differ. Nothing was changed.");Environment.ExitCode=1;return;}
+            string? backup=realm.ChangePassword(args[1],password);
+            Console.WriteLine(backup==null?"\nInvalid password. Nothing was changed.":$"\nPassword changed. Previous file kept as {backup}");
+            Environment.ExitCode=backup==null?1:0;
+            return;
         }
         bool ok=realm.Add(args[1],password);
         Console.WriteLine(ok?"\nCreated":"\nInvalid credentials or duplicate name.");

@@ -144,7 +144,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
     {
         NextThink=GameWorld.Now+500;
         if(Goal is not {Present:true} who||who.InstanceId!=npc.InstanceId){setIntentionActive();return;}
-        if(npc.calculateDistance2D(who)>60+npc.getCollisionRadius())npc.MoveTo(who.X,who.Y,who.Z,60);
+        if(npc.calculateDistance2D(who)>60+npc.getCollisionRadius())npc.MoveTo(who,60);
     }
     void Wander()
     {
@@ -198,7 +198,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
                 int dx=Rnd.get(60,offset*2),dy=Rnd.get(dx,offset*2);
                 dy=(int)Math.Sqrt((double)dy*dy-(double)dx*dx);
                 int x=dx>offset+30?leader.X+dx-offset:leader.X-dx+30,y=dy>offset+30?leader.Y+dy-offset:leader.Y-dy+30;
-                npc.MoveTo(x,y,leader.Z);
+                npc.MoveTo(x,y,npc.Beside(leader));
             }
             else if(Rnd.get(30)==0)Support();
         }
@@ -206,6 +206,12 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         {
             if(Support())return;
             const int drift=300;
+            // Without geodata it walks between points on the ground, or it would sink into every slope.
+            if(home.Measured is {} known&&!npc.T.Flying&&!GeoEngine.getInstance().hasGeo(npc.X,npc.Y))
+            {
+                if(known.Stroll(npc,(int)(drift*1.42)) is {} spot)npc.MoveTo(spot.getX(),spot.getY(),spot.getZ());
+                return;
+            }
             for(int attempt=0;attempt<5;attempt++)
             {
                 bool area=home.HasTerritory;
@@ -316,7 +322,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         // Prey behind a wall must be reached first.
         if(!GeoEngine.getInstance().canSeeTarget(npc,target))
         {
-            if(!npc.isMovementDisabled()&&npc.calculateDistance3D(target)<6000)npc.MoveTo(target.X,target.Y,target.Z);
+            if(!npc.isMovementDisabled()&&npc.calculateDistance3D(target)<6000)npc.MoveTo(target);
             return;
         }
         if(npc.T.AiType!="CORPSE"&&npc.getCurrentHpPercent()<30&&SkillChance()&&TryCast(Scope("SUICIDE"),target))return;
@@ -364,7 +370,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         if(distance>range*(npc.isMoving()?2:1)||Math.Abs(npc.Z-target.Z)>300+npc.getCollisionHeight())
         {
             if(npc.isMovementDisabled()){if(npc.isRooted()||npc.isImmobilized()||!npc.T.CanMove)Goal=Reconsider(false);return;}
-            npc.MoveTo(target.X,target.Y,target.Z,Math.Max(10,range-10));
+            npc.MoveTo(target,Math.Max(10,range-10));
             return;
         }
         if(npc.isMoving())npc.Halt();

@@ -41,6 +41,118 @@ internal static partial class WorldPortChecks
             var old=JsonSerializer.Deserialize<HighFiveQuests.Bag>("{\"57\":1234,\"1835\":10}")!;Same(1234L,old[57],"adena");Same(10L,old[1835],"shots");
             Check(old.Items.All(i=>i.Oid>0)&&old.Items.Select(i=>i.Oid).Distinct().Count()==2,"own object ids");
         });
+        Add("ItemShots","a soulshot glows before the swing or after it, never during it, and a miss keeps it",()=>
+        {
+            foreach(bool field in new[]{false,true})
+            {
+                var t=TestWorld.With();Seat a;int on;
+                if(field){var (s,prey)=Hunter(t,80);a=s;on=prey.ObjectId;prey.Mob.Undying=true;prey.Mob.Hp=prey.Mob.T.Hp;a.Walk(At(prey.X+30,prey.Y,prey.Z));}
+                else{a=new Seat(t,"Anna",80,Field);var foe=Put(t,25750,Field,40);Pass(t,1000,a);on=foe.ObjectId;}
+                var w=Give(a,6364);UseIt(a,w);Give(a,1467,5000);a.SendEx(ExClientPackets.REQUEST_AUTO_SOULSHOT,1467,1);
+                int glow=ItemData.getInstance().getTemplate(1467)!.Skills[0].Id;a.Turn();a.Packets.Clear();
+                a.Send(ClientPackets.ACTION,on,0,0,0,(byte)0);a.Send(ClientPackets.ATTACK,on,0,0,0,(byte)0);
+                var film=Film(t,a,9000);int swing=(int)(500000/a.World.getPAtkSpd());
+                var blows=Of(film,ServerPackets.ATTACK).Where(f=>BitConverter.ToInt32(f.Body,1)==a.World.ObjectId).ToArray();
+                var glows=Of(film,ServerPackets.MAGIC_SKILL_USE).Where(f=>Ints(f.Body,1)[2]==glow).ToArray();
+                Check(blows.Length>4&&glows.Length>2,$"field {field}: {blows.Length} blows, {glows.Length} glows");
+                foreach(var g in glows)
+                {
+                    int at=film.IndexOf(g);var last=film.Take(at).LastOrDefault(f=>blows.Contains(f));
+                    Check(last.Body==null||g.At-last.At>=swing-60,$"field {field}: glow {g.At-last.At} ms into a swing of {swing}");
+                }
+                // One load for every blow that hit with a shot, none for those that missed.
+                int spent=blows.Count(b=>(b.Body[13]&16)!=0);Check(blows.All(b=>(b.Body[13]&16)!=0||(b.Body[13]&0x80)!=0),$"field {field}: every hit is loaded");
+                Check(Math.Abs(glows.Length-spent)<=1,$"field {field}: {glows.Length} loads for {spent} shots");
+            }
+        });
+        Add("ItemShots","a blow hurts when the weapon arrives, as Java times it, and two weapons strike twice",()=>
+        {
+            // One hand, two hands, crossbow with bolts, dual swords.
+            foreach(var (weapon,ammunition,parts) in new[]{(2,0,new[]{.644}),(6370,0,[.735]),(9390,9637,[.95]),(6580,0,[.2726,.6])})/* the parts Java gives; two weapons may be seen later */
+            foreach(bool field in new[]{false,true})
+            {
+                var t=TestWorld.With();Seat a;Npc foe;
+                if(field){var (s,prey)=Hunter(t,80);a=s;foe=prey;prey.Mob.Undying=true;prey.Mob.Hp=prey.Mob.T.Hp;a.Walk(At(prey.X+30,prey.Y,prey.Z));}
+                else{a=new Seat(t,"Anna",80,Field);foe=Put(t,25750,Field,40);Pass(t,1000,a);}
+                var w=Give(a,weapon);a.World.P.Bag.Wear(w);if(ammunition>0)Give(a,ammunition,500);a.Turn();
+                int span=(int)Math.Clamp(500000.0/a.World.getPAtkSpd(),200,5000),pause=Shots.Pause(a.World);a.Packets.Clear();
+                a.Send(ClientPackets.ACTION,foe.ObjectId,0,0,0,(byte)0);a.Send(ClientPackets.ATTACK,foe.ObjectId,0,0,0,(byte)0);
+                bool tried=false;
+                for(int round=0;round<12&&!tried;round++)
+                {
+                    foe.setCurrentHp(foe.getMaxHp());a.World.setCurrentHp(a.World.getMaxHp());a.World.setCurrentMp(a.World.getMaxMp());
+                    var film=Film(t,a,Math.Max(span,pause)*2+200);var blows=Of(film,ServerPackets.ATTACK).Where(f=>BitConverter.ToInt32(f.Body,1)==a.World.ObjectId).ToArray();
+                    if(blows.Length==0)continue;
+                    var b=blows[0];Same(parts.Length-1,(int)BitConverter.ToInt16(b.Body,26),$"{weapon}: further hits");
+                    if(blows.Length>1)Check(Math.Abs(blows[1].At-b.At-Math.Max(span,pause))<=110,$"{weapon}: next after {blows[1].At-b.At} of {Math.Max(span,pause)}");
+                    if((b.Body[13]&0x80)!=0||parts.Length>1&&(b.Body[36]&0x80)!=0)continue;
+                    // Only updates in which life went down: the creature also recovers.
+                    int life=foe.getMaxHp();
+                    var hurt=film.Where(f=>
+                    {
+                        if(f.Body[0]!=(byte)ServerPackets.STATUS_UPDATE||BitConverter.ToInt32(f.Body,1)!=foe.ObjectId)return false;
+                        for(int at=9;at+8<=f.Body.Length;at+=8)if(BitConverter.ToInt32(f.Body,at)==9){int now=BitConverter.ToInt32(f.Body,at+4);bool less=now<life;life=now;return less&&f.At>=b.At;}
+                        return false;
+                    }).Take(parts.Length).ToArray();
+                    if(hurt.Length<parts.Length)continue;
+                    for(int i=0;i<parts.Length;i++){double due=parts.Length>1?Math.Max(span*parts[i],span*(i==0?.42:.55)+120):span*parts[i],came=hurt[i].At-b.At;Check(came>=due-55&&came<=due+110,$"{weapon} field {field}: hurts after {came}, due {due:F0} of {span}; blow at {b.At}, life {string.Join(" ",film.Where(f=>f.Body[0]==(byte)ServerPackets.STATUS_UPDATE&&BitConverter.ToInt32(f.Body,1)==foe.ObjectId).Select(f=>$"{f.At}:{BitConverter.ToInt32(f.Body,13)}"))}");}
+                    tried=true;
+                }
+                Check(tried,$"{weapon} field {field}: a hit was seen");
+            }
+        });
+        Add("ItemShots","however fast the archer, nothing is hurt before the bolt has got there",()=>
+        {
+            foreach(int haste in new[]{0,4})
+            {
+                var t=TestWorld.With();var a=new Seat(t,"Anna",80,Field);var foe=Put(t,25750,Field,700);foe.setImmobilized(true);Pass(t,1000,a);
+                var w=Give(a,9390);a.World.P.Bag.Wear(w);Give(a,9637,500);if(haste>0)SkillData.getInstance().getSkill(7029,haste)!.applyEffects(a.World,a.World);a.Turn();
+                double speed=a.World.getPAtkSpd();Check(haste==0?speed<700:speed>1000,"speed "+speed);
+                // The client: 46 frames at 30, sped up by 1.1 x speed / 300, released at .598 or .63; then the bolt gathers pace from 1500 by 3000.
+                double release=46/30.0/(1.1*speed/300)*.63,flight=0,way=0,pace=1500;while(way<700-foe.getCollisionRadius()){flight+=.001;way+=pace*.001;pace+=3;}
+                double arrives=(release+flight)*1000;int hits=0;
+                a.Send(ClientPackets.ACTION,foe.ObjectId,0,0,0,(byte)0);a.Packets.Clear();a.Send(ClientPackets.ATTACK,foe.ObjectId,0,0,0,(byte)0);
+                for(int round=0;round<20&&hits==0;round++)
+                {
+                    foe.setCurrentHp(foe.getMaxHp());a.World.setCurrentHp(a.World.getMaxHp());a.World.setCurrentMp(a.World.getMaxMp());
+                    // One blow at a time, or its wound could be taken for that of another.
+                    var film=Film(t,a,300);var shot=Of(film,ServerPackets.ATTACK).Where(f=>BitConverter.ToInt32(f.Body,1)==a.World.ObjectId).ToArray();
+                    if(shot.Length==0)continue;a.Send(ClientPackets.REQUEST_TARGET_CANCELD,(short)1);
+                    film.AddRange(Film(t,a,3000).Select(f=>(f.At+300,f.Body)));int life=foe.getMaxHp();
+                    foreach(var f in film.Where(f=>f.Body[0]==(byte)ServerPackets.STATUS_UPDATE&&BitConverter.ToInt32(f.Body,1)==foe.ObjectId))
+                    {
+                        int now=BitConverter.ToInt32(f.Body,13);if(now>=life){life=now;continue;}
+                        double after=f.At-shot[0].At;Check(after>=arrives&&after<=Math.Max(arrives+320,500000/speed+110),$"haste {haste}: hurt after {after}, the bolt arrives after {arrives:F0}");hits++;break;
+                    }
+                    a.Send(ClientPackets.ACTION,foe.ObjectId,0,0,0,(byte)0);a.Packets.Clear();a.Send(ClientPackets.ATTACK,foe.ObjectId,0,0,0,(byte)0);
+                }
+                Check(hits>0,"a bolt hit at haste "+haste);
+            }
+        });
+        Add("ItemWindow","a change tells the client about that item alone, and cells last through a restart",()=>
+        {
+            const int QUEST_THING=1081;var t=TestWorld.With();var s=Two(t,80,0,new Location(20000,140000,-3000));var a=s[0];var pile=Give(a,1835,100);var sword=Give(a,2);var quest=Give(a,QUEST_THING,3);
+            a.World.Changed();Pass(t,500,a);a.Packets.Clear();
+            (int Change,int Oid,int Id,int Place,long Count)[] News()
+            {
+                Pass(t,500,a);Check(!a.Got(ServerPackets.ITEM_LIST),"no full list, it would rearrange the window");
+                var all=a.Packets.Where(p=>p[0]==(byte)ServerPackets.INVENTORY_UPDATE).SelectMany(p=>
+                {
+                    int n=BitConverter.ToInt16(p,1),size=(p.Length-3)/Math.Max(1,n);Same(70,size,"entry length");
+                    return Enumerable.Range(0,n).Select(i=>3+i*size).Select(o=>((int)BitConverter.ToInt16(p,o),BitConverter.ToInt32(p,o+2),BitConverter.ToInt32(p,o+6),BitConverter.ToInt32(p,o+10),BitConverter.ToInt64(p,o+14)));
+                }).ToArray();
+                a.Packets.Clear();return all;
+            }
+            void Drop(ItemStack i,long n)=>a.Send(ClientPackets.REQUEST_DROP_ITEM,i.Oid,n,a.World.X,a.World.Y,a.World.Z);
+            a.SendEx(ExClientPackets.REQUEST_SAVE_INVENTORY_ORDER,2,sword.Oid,7,pile.Oid,12);Same(0,News().Length,"the client knows where it put them");
+            Drop(pile,40);Check(News().SequenceEqual([(2,pile.Oid,1835,12,60L)]),"part of a pile, in its cell");
+            Drop(sword,1);Check(News() is [(3,var gone,2,_,1L)]&&gone==sword.Oid,"whole item");
+            a.World.P.Bag.Take(quest,1);a.World.Changed();Check(News() is [(2,var q,_,_,2L)]&&q==quest.Oid,"quest item");
+            var fresh=Give(a,1);a.World.Changed();Check(News() is [(1,var came,1,0,1L)]&&came==fresh.Oid,"new item");
+            a.World.Changed();Same(0,News().Length,"nothing new");
+            var saved=JsonSerializer.Deserialize<HighFiveQuests.Bag>(JsonSerializer.Serialize(a.World.P.Bag))!;Same(12,saved.Find(pile.Oid)!.Place,"kept");
+            a.Game.ShowItems(a.Hero).Wait();a.Turn();Check(a.Got(ServerPackets.ITEM_LIST),"full list when asked");
+        });
         Add("ItemDrop","drop, pick up, destroy, crystallize and refusal of what is not one's own",()=>
         {
             var t=TestWorld.With();var s=Two(t,80,0,new Location(20000,140000,-3000));var (a,b)=(s[0],s[1]);var pile=Give(a,1835,100);
@@ -61,7 +173,7 @@ internal static partial class WorldPortChecks
             Check(Blow(true)/Blow(false) is >1.9 and <2.1,"twice as strong");
             var wrong=Give(a,1463,5);w.Shots=0;UseIt(a,wrong);Same(5L,Has(a,1463),"wrong grade");
             a.SendEx(ExClientPackets.REQUEST_AUTO_SOULSHOT,1467,1);Check(a.World.Desk.AutoShots.Contains(1467)&&(w.Shots&1)!=0,"automatic");long left=Has(a,1467);
-            foe.setCurrentHp(foe.getMaxHp());a.Send(ClientPackets.ATTACK,foe.ObjectId,0,0,0,(byte)0);Check(a.Packets.Any(p=>p[0]==51&&(p[13]&16)!=0),"blow glows");Check(Has(a,1467)<left,"reloaded");
+            foe.setCurrentHp(foe.getMaxHp());a.Send(ClientPackets.ATTACK,foe.ObjectId,0,0,0,(byte)0);Check(a.Packets.Any(p=>p[0]==51&&(p[13]&(16|Combat.MISSED))!=0),"blow glows unless it misses");Pass(t,3000,a);Check(Has(a,1467)<left,"reloaded");
             for(int i=0;i<200&&Has(a,1467)>0;i++){foe.setCurrentHp(foe.getMaxHp());a.World.setCurrentHp(a.World.getMaxHp());Pass(t,500,a);a.Send(ClientPackets.ATTACK,foe.ObjectId,0,0,0,(byte)0);}
             Same(0L,Has(a,1467),"all used");for(int i=0;i<6;i++)Pass(t,1000,a);Check(!a.World.Desk.AutoShots.Contains(1467),"switched off when empty");
         });
@@ -70,7 +182,7 @@ internal static partial class WorldPortChecks
             var t=TestWorld.With();var a=new Seat(t,"Magda",80,Field,10);var foe=Put(t,20432,Field,100);Pass(t,1000,a);
             var w=Give(a,6366);UseIt(a,w);Check(w.Worn,"staff");var shot=Give(a,3952,20);UseIt(a,shot);Check((w.Shots&Shots.BLESSED)!=0,"loaded");
             var bolt=SkillData.getInstance().getSkill(1177,1)!;double Hit(int k){a.World.Boost=(false,k);double v=Combat.Magical(a.World,foe,bolt,false);a.World.Boost=(false,1);return v;}
-            Check(Math.Abs(Hit(4)/Hit(1)-2)<.01,"square root of four");
+            /* now and then a spell is resisted */double Full(int k)=>Enumerable.Range(0,20).Max(_=>Hit(k));Check(Math.Abs(Full(4)/Full(1)-2)<.01,"square root of four");
             Shots.Empowered(a.World,bolt,()=>Same(4,a.World.Boost.Spirit,"charge at work"));Same(0,w.Shots&Shots.BLESSED,"spent");Same(1,a.World.Boost.Spirit,"over");
         });
         Add("ItemBow","a bow shoots far, uses arrows and mana, and stays silent without them",()=>

@@ -102,7 +102,7 @@ internal static class WorldPackets
     internal static IEnumerable<object> Entry(ItemStack i,long? count=null)
     {
         var t=i.T;
-        return [i.Oid,i.Id,Math.Max(0,i.Slot),count??i.Count,(short)(t?.getType2()??5),(short)0,(short)(i.Worn?1:0),t?.getBodyPart()??0,(short)i.Enchant,(short)(i.Named?1:0),i.Augment,i.Mana,
+        return [i.Oid,i.Id,i.Worn?i.Slot:i.Place,count??i.Count,(short)(t?.getType2()??5),(short)0,(short)(i.Worn?1:0),t?.getBodyPart()??0,(short)i.Enchant,(short)(i.Named?1:0),i.Augment,i.Mana,
             i.Expires==0?-9999:(int)Math.Max(0,(i.Expires-DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())/1000),..Aspects(i)];
     }
     /// <summary>One item as trade and store windows read it.</summary>
@@ -125,6 +125,9 @@ internal static class WorldPackets
         var items=Inventory(h).Where(i=>i.T?.IsQuestItem!=true).ToArray();
         return Packet(17,[(short)(open?1:0),(short)items.Length,..items.SelectMany(i=>Entry(i)),(short)0]);
     }
+    /// <summary>Only what came (1), changed (2) or went (3); the client leaves every other item in its cell.</summary>
+    internal static byte[] ItemChanges(IReadOnlyCollection<(int Change,ItemStack Item,long Count)> all)
+        =>Packet((int)ServerPackets.INVENTORY_UPDATE,[(short)all.Count,..all.SelectMany(r=>(object[])[(short)r.Change,..Entry(r.Item,r.Count)])]);
     public static byte[] QuestItems(Hero h)
     {
         var items=Inventory(h).Where(i=>i.T?.IsQuestItem==true).ToArray();

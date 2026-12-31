@@ -7,9 +7,25 @@ def journal_entries(packet):
     entries=dict(struct.iter_unpack('<ii',packet[3:3+count*8]))
     assert len(entries)==count
     return entries
+bag=None
+def entries(b,at,n,step,skip):
+    for i in range(n):
+        o=at+i*step
+        yield (struct.unpack_from('<H',b,o)[0] if skip else 0),word(b,o+skip),(word(b,o+skip+4),struct.unpack_from('<q',b,o+skip+12)[0])
+def carry(b):
+    """Keeps the bag the way the client does: one full list, then changes only."""
+    global bag
+    if b[0]==17:
+        assert bag is None,'a second full list rearranges the window'
+        bag={oid:i for _,oid,i in entries(b,5,struct.unpack_from('<H',b,3)[0],68,0)}
+    if b[0]==33:
+        for change,oid,item in entries(b,3,struct.unpack_from('<H',b,1)[0],70,2):
+            assert (oid in bag)==(change!=1),(change,oid,item)
+            if change==3:del bag[oid]
+            else:bag[oid]=item
 def until(op,check=lambda b:True):
     for _ in range(3000):
-        b=recv(s)
+        b=recv(s);carry(b)
         if b[0]==12:npcs[word(b,1)]=(word(b,5)-1000000,*struct.unpack_from('<iii',b,13))
         if b[0]==8:npcs.pop(word(b,1),None)
         if b[0]==op and check(b):return b
@@ -39,16 +55,16 @@ def quest(npc,dest,first=False):
     for event in (['',' 30048-03.html',' 30048-05.html',' 30048-06.htm'] if first else ['']):
         assert key+event in page
         send(s,b'\x23'+text(key+event))
-        info=until(50);items=until(17);journal=until(134)
+        info=until(50);journal=until(134)
         page=until(25)[5:].decode('utf-16le')
     print('Quest 1  NPC',npc,'stage',journal_entries(journal).get(1,'complete'),flush=True)
-    return info,items,journal
+    return info,journal
 with tempfile.TemporaryDirectory() as folder,host(folder) as ports,game(ports[1],273) as s:
     npcs={}
     send(s,login(ports));recv(s,9)
     send(s,b'\x0c'+text('Hero0')+ints(0,0,0)+bytes(36))
     recv(s,15);recv(s,9)
-    pos=world(s,0);move(pos)
+    pos=world(s,0);send(s,b'\x14');until(17);move(pos)
     print('Spawned',len(npcs),'NPCs in view',flush=True)
     targets=[(k,m) for k,m in npcs.items() if m[0]==18342]
     assert len(targets)>=3
@@ -64,7 +80,9 @@ with tempfile.TemporaryDirectory() as folder,host(folder) as ports,game(ports[1]
     quest(30006,(-84108,244604,-3728))
     quest(30048,darin)
     quest(30033,(-84729,245001,-3720))
-    info,items,journal=quest(30048,darin)
+    info,journal=quest(30048,darin)
+    known=dict(bag);bag=None;send(s,b'\x14');items=until(17)
+    assert bag==known,(bag,known)
     inventory={word(items,9+i*68):word(items,17+i*68) for i in range(struct.unpack_from('<H',items,3)[0])}
     assert word(info,49)==3*87+5672 and inventory[906]==1 and inventory[57]>=2466 and journal_entries(journal)==({} if os.getenv('HF_DISABLE_TUTORIAL')=='1' else {255:1})
     send(s,b'\x00');until(132)

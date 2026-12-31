@@ -38,6 +38,8 @@ internal sealed class ItemStack
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Enchant {get;set;}
     /// <summary>Paperdoll position, -1 in the bag.</summary>
     public int Slot {get;set;}=-1;
+    /// <summary>The cell of the bag window the player put it in. Worn and newly received items have none, as in Java.</summary>
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Place {get;set;}
     /// <summary>Attack attribute 0-5 (fire, water, wind, earth, holy, dark), -1 for none.</summary>
     public int Element {get;set;}=-1;
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Power {get;set;}
@@ -68,7 +70,7 @@ internal sealed class ItemStack
         return made;
     }
     /// <summary>Part of a pile under its own object id.</summary>
-    internal ItemStack Split(long count){Count-=count;var part=(ItemStack)MemberwiseClone();part.Oid=NextId();part.Count=count;part.Slot=-1;part.Guard=(int[]?)Guard?.Clone();return part;}
+    internal ItemStack Split(long count){Count-=count;var part=(ItemStack)MemberwiseClone();part.Oid=NextId();part.Count=count;part.Slot=-1;part.Place=0;part.Guard=(int[]?)Guard?.Clone();return part;}
     internal static bool Stackable(int id)=>HighFiveWorld.ItemData.getInstance().getTemplate(id)?.isStackable()!=false;
     internal int[] Defence()=>Guard??new int[6];
 }
@@ -131,7 +133,7 @@ internal sealed class Bag:IEnumerable<KeyValuePair<int,long>>
     /// <summary>Puts an existing item in. A pile joins the pile already here.</summary>
     internal ItemStack Put(ItemStack item)
     {
-        Touch();item.Slot=-1;
+        Touch();item.Slot=-1;item.Place=0;
         if(ItemStack.Stackable(item.Id)&&Any(item.Id) is {} pile){pile.Count=checked(pile.Count+item.Count);return pile;}
         items.Add(item);return item;
     }
@@ -156,6 +158,12 @@ internal sealed class Bag:IEnumerable<KeyValuePair<int,long>>
     }
     /// <summary>Hands an amount over to another bag, enchantment and all.</summary>
     internal ItemStack? Move(int oid,long count,Bag to)=>Find(oid) is {} item&&Take(item,count) is {} part?to.Put(part):null;
+    /// <summary>Remembers the cells the player moved the items to.</summary>
+    internal void Settle(IReadOnlyList<(int Oid,int At)> cells)
+    {
+        foreach(var (oid,at) in cells)if(Find(oid) is {Worn:false} item)item.Place=Math.Max(0,at);
+        Arrange(cells.OrderBy(c=>c.At).Select(c=>c.Oid).ToArray());
+    }
     /// <summary>Puts the items in the order the player arranged them.</summary>
     internal void Arrange(IReadOnlyList<int> order)
     {
@@ -166,7 +174,7 @@ internal sealed class Bag:IEnumerable<KeyValuePair<int,long>>
 
     // Paperdoll
     void Off(int slot){if(Worn(slot) is {} old){old.Slot=-1;Touch();}}
-    void On(int slot,ItemStack item){Off(slot);item.Slot=slot;Touch();}
+    void On(int slot,ItemStack item){Off(slot);item.Slot=slot;item.Place=0;Touch();}
     static bool Feeds(ItemStack weapon,ItemStack ammunition)=>(weapon.T?.GearType,ammunition.T?.EtcType) is ("BOW","ARROW") or ("CROSSBOW","BOLT") or ("FISHINGROD","LURE");
     /// <summary>Wears an item and takes off whatever is in its way. False when it cannot be worn at all.</summary>
     internal bool Wear(ItemStack item,int talismans=0)

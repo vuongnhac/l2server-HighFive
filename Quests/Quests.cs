@@ -452,6 +452,8 @@ internal abstract partial class Quest
     protected void setCustom(bool custom)=>Custom=custom;
     public readonly HashSet<int> Starts=[],Talk=[],Kills=[],Items=[];
     public string Name=>GetType().Name;
+    /// <summary>The name for a player's eyes: without the number, in separate words.</summary>
+    internal string Title=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(Name,"^Q[0-9]+_",""),"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"," ").Replace('_',' ');
     public static readonly Quest[] All=QuestMasterHandler.Load();
     protected void clearRadar(Player p)=>p.Pending.Add(Packets.RadarControl(2,2,0,0,0));
     internal static readonly Quest Guide=new GuideQuest();

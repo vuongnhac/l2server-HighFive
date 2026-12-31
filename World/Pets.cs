@@ -622,7 +622,7 @@ internal sealed class SummonAI(Summon s):CreatureAI(s)
     void Approach(WorldObject to,int range,long now)
     {
         if(now<nextStep||s.isMovementDisabled())return;
-        nextStep=now+500;s.setRunning();s.MoveTo(to.X,to.Y,to.Z,Math.Max(10,range-20));
+        nextStep=now+500;s.setRunning();s.MoveTo(to,Math.Max(10,range-20));
     }
     internal override void Arrived(){if(State==Intention.MOVE_TO)State=Intention.IDLE;}
     internal override void Aggression(WorldObject? target,long hate){}
@@ -631,7 +631,7 @@ internal sealed class SummonAI(Summon s):CreatureAI(s)
     {
         if(State is not (Intention.FOLLOW or Intention.IDLE)||s.isMoving()||s.isMovementDisabled()||s.isCastingNow()||s.calculateDistance2D(s.Owner)>=2*KEEP||attacker==s.Owner)return;
         double angle=Rnd.nextDouble()*2*Math.PI;
-        s.MoveTo(s.Owner.X+(int)(KEEP*Math.Cos(angle)),s.Owner.Y+(int)(KEEP*Math.Sin(angle)),s.Owner.Z);
+        s.MoveTo(s.Owner.X+(int)(KEEP*Math.Cos(angle)),s.Owner.Y+(int)(KEEP*Math.Sin(angle)),s.Beside(s.Owner));
         nextStep=GameWorld.Now+1500;
     }
     bool betrayed;
@@ -653,7 +653,7 @@ internal sealed class SummonAI(Summon s):CreatureAI(s)
             case Intention.FOLLOW:
                 if(now<nextStep)return;
                 nextStep=now+500;
-                if(s.Owner.InstanceId==s.InstanceId&&s.calculateDistance2D(s.Owner)>KEEP+s.getCollisionRadius()+s.Owner.getCollisionRadius()&&!s.isMovementDisabled())s.MoveTo(s.Owner.X,s.Owner.Y,s.Owner.Z,KEEP);
+                if(s.Owner.InstanceId==s.InstanceId&&s.calculateDistance2D(s.Owner)>KEEP+s.getCollisionRadius()+s.Owner.getCollisionRadius()&&!s.isMovementDisabled())s.MoveTo(s.Owner,KEEP);
                 break;
         }
     }

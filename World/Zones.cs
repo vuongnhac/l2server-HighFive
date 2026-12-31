@@ -33,6 +33,9 @@ internal sealed class Shape
             if((ys[i]>y)!=(ys[j]>y)&&x<(double)(xs[j]-xs[i])*(y-ys[i])/(ys[j]-ys[i])+xs[i])inside=!inside;
         return inside;
     }
+    (int X,int Y,int Z)[]? ground;
+    /// <summary>Points known to lie on the ground, for spawn areas.</summary>
+    internal (int X,int Y,int Z)[] Known=>ground??=round?[]:Ground.Of(Ground.Key(Low,High,xs.Zip(ys)));
     public bool Contains(int x,int y,int z)=>z>=Low&&z<=High&&Contains(x,y);
     /// <summary>Zero inside, otherwise the way to the nearest corner (or rim of a circle).</summary>
     internal double Distance(int x,int y)
@@ -472,5 +475,8 @@ internal sealed class ZoneManager
     public List<ZoneType> getZones(int x,int y,int z)=>cells.TryGetValue((x>>12,y>>12),out var near)?near.Where(a=>a.isInsideZone(x,y,z)).ToList():[];
     public T? getZone<T>(IPositionable o) where T:ZoneType=>getZones(o).OfType<T>().FirstOrDefault();
     internal bool InWater(int x,int y,int z)=>getZones(x,y,z).Any(a=>a.Marks.Contains(ZoneId.WATER));
+    static readonly Lazy<Shape[]> waters=new(()=>[..source.Value.Where(z=>(string?)z.Row.Attribute("type")=="WaterZone").Select(z=>Shape.Parse(z.Row))]);
+    /// <summary>Water by the data alone, for places read before there is a world.</summary>
+    internal static bool Wet(int x,int y,int z)=>waters.Value.Any(w=>w.Contains(x,y,z));
     internal IEnumerable<ZoneType> All=>all;
 }

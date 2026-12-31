@@ -22,13 +22,22 @@ internal static class Leavings
             :Herb(item)?RatesConfig.RATE_HERB_DROP_CHANCE_MULTIPLIER:k.Raid?RatesConfig.RATE_RAID_DROP_CHANCE_MULTIPLIER:RatesConfig.RATE_DEATH_DROP_CHANCE_MULTIPLIER;
         return rate*Skill(k,"bonusDropRate");
     }
+    static double AmountRate(Kill k,int item)
+    {
+        double rate=RatesConfig.RATE_DROP_AMOUNT_BY_ID.TryGetValue(item,out var own)?own
+            :Herb(item)?RatesConfig.RATE_HERB_DROP_AMOUNT_MULTIPLIER:k.Raid?RatesConfig.RATE_RAID_DROP_AMOUNT_MULTIPLIER:RatesConfig.RATE_DEATH_DROP_AMOUNT_MULTIPLIER;
+        rate*=Skill(k,"bonusDropAmount");
+        return item==ADENA?rate*Skill(k,"bonusDropAdena"):rate;
+    }
+    /// <summary>What the settings and the character's skills make of a chance and an amount, for the page that lists the drops.</summary>
+    internal static (double Chance,double Amount) Rates(Player p,bool raid,int item,bool spoil)
+    {
+        var k=new Kill(raid,0,p,0);
+        return spoil?(RatesConfig.RATE_SPOIL_DROP_CHANCE_MULTIPLIER*Skill(k,"bonusSpoilRate"),RatesConfig.RATE_SPOIL_DROP_AMOUNT_MULTIPLIER):(ChanceRate(k,item),AmountRate(k,item));
+    }
     static (int Id,long Count) Portion(Kill k,global::Loot of)
     {
-        double rate=RatesConfig.RATE_DROP_AMOUNT_BY_ID.TryGetValue(of.Id,out var own)?own
-            :Herb(of.Id)?RatesConfig.RATE_HERB_DROP_AMOUNT_MULTIPLIER:k.Raid?RatesConfig.RATE_RAID_DROP_AMOUNT_MULTIPLIER:RatesConfig.RATE_DEATH_DROP_AMOUNT_MULTIPLIER;
-        rate*=Skill(k,"bonusDropAmount");
-        if(of.Id==ADENA)rate*=Skill(k,"bonusDropAdena");
-        return (of.Id,(long)(Rnd.get((int)of.Min,(int)of.Max)*rate));
+        return (of.Id,(long)(Rnd.get((int)of.Min,(int)of.Max)*AmountRate(k,of.Id)));
     }
     /// <summary>
     /// Counts the drops that were a matter of luck. Once there are as many as allowed, the earliest makes room for the next one,

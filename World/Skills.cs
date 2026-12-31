@@ -857,7 +857,7 @@ internal static class SkillCaster
         if(target!=who&&range>0&&who.calculateDistance2D(target)>range+who.getCollisionRadius()+target.getCollisionRadius()&&who is Npc hunter)
         {
             hunter.setRunning();
-            if(!hunter.isMovementDisabled())hunter.MoveTo(target.X,target.Y,target.Z,Math.Max(10,range-20));
+            if(!hunter.isMovementDisabled())hunter.MoveTo(target,Math.Max(10,range-20));
             if(hunter.isMoving())
             {
                 var later=skill;long give=GameWorld.Now+5000;
@@ -865,7 +865,7 @@ internal static class SkillCaster
                 {
                     if(hunter.isDead()||!hunter.Present||GameWorld.Now>give||hunter.isCastingNow()||hunter.Target!=target)return;
                     if(hunter.calculateDistance2D(target)<=range+hunter.getCollisionRadius()+target.getCollisionRadius())Cast(hunter,later);
-                    else {hunter.MoveTo(target.X,target.Y,target.Z,Math.Max(10,range-20));ThreadPool.schedule(Retry,500);}
+                    else {hunter.MoveTo(target,Math.Max(10,range-20));ThreadPool.schedule(Retry,500);}
                 }
                 ThreadPool.schedule(Retry,500);
             }
@@ -889,6 +889,7 @@ internal static class SkillCaster
         }
         var (launch,hit)=Timing(skill,who.getPAtkSpd(),who.getMAtkSpd());int cool=Duration(who,skill,skill.getCoolTime());
         who.Halt();
+        if(who.ReloadAt!=0)Shots.Ready(who);
         if(target!=who)who.Heading=who.calculateHeadingTo(target);
         who.Casting=skill;who.Launched=false;who.CastEnds=GameWorld.Now+Math.Max(1,hit+cool);
         int rest=Rest(who,skill);if(rest>10)who.disableSkill(skill,rest);

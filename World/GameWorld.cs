@@ -160,6 +160,8 @@ internal sealed class GameWorld
         {
             if(p.Checked==(p.X,p.Y,p.Z))continue;
             Moved(p);
+            // Entering another part of the world shows at once what stands there.
+            if(p.Looked!=Cell(p.X,p.Y))See(p);
         }
         if(now>=nextSight){nextSight=now+500;foreach(var p in players.Values.ToArray())See(p);Events.LookAround();}
         foreach(var p in players.Values.ToArray()){ItemDesk.Upkeep(p);PetRides.Tick(p);if(p.Beast is {} s)Guard(s.Keep);}
@@ -348,13 +350,25 @@ internal sealed class GameWorld
         Objects.Remove(n.ObjectId);getInstanceOf(n)?.RemoveNpc(n);
         foreach(var other in Objects.Values.OfType<Npc>())if(other.Hate.Count>0)other.Hate.Remove(n);
     }
-    static bool Sees(Player p,WorldObject n)=>n!=p&&n is Npc or Door or DroppedItem or HighFiveWorld.Vessel or Player {Leaving:false}&&n!=p&&n.Present&&n.InstanceId==p.InstanceId&&!n.isInvisible()&&(n as Npc)?.isDecayed()!=true&&(n as Npc)?.ShownTo(p)!=false&&p.calculateDistance2D(n)<=SightRange&&Math.Abs(p.Z-n.Z)<=3500;
+    static bool Sees(Player p,WorldObject n)=>n!=p&&n is Npc or Door or DroppedItem or HighFiveWorld.Vessel or Player {Leaving:false}&&n!=p&&n.Present&&n.InstanceId==p.InstanceId&&!n.isInvisible()&&(n as Npc)?.isDecayed()!=true&&(n as Npc)?.ShownTo(p)!=false&&InSight(p,n)&&Math.Abs(p.Z-n.Z)<=3500;
+    /// <summary>Java shows everything in the player's part of the world and the eight around it, up to two parts of 2048 away.</summary>
+    static bool InSight(Player p,WorldObject n)
+    {
+        var (x,y)=Cell(p.X,p.Y);var (i,j)=Cell(n.X,n.Y);
+        return Math.Abs(x-i)<=1&&Math.Abs(y-j)<=1||p.calculateDistance2D(n)<=SightRange;
+    }
     void See(Player p)
     {
         if(!p.Present||p.Leaving)return;
+        p.Looked=Cell(p.X,p.Y);
         foreach(var n in p.Visible.Keys.Where(n=>!Sees(p,n)).ToArray()){p.Visible.Remove(n);p.Post(Packet(8,n.ObjectId,0));}
         foreach(var n in Around(p.X,p.Y,2).ToArray())if(!p.Visible.ContainsKey(n)&&Sees(p,n))Reveal(p,n);
     }
+    /// <summary>
+    /// The client has loaded the place it was sent to (Java onTeleported). What reached it while it was loading may be lost,
+    /// so everything around is shown again.
+    /// </summary>
+    internal void Arrived(Player p){p.Arriving=false;p.Visible.Clear();Place(p);See(p);p.Session.Reappear();}
     static void Reveal(Player p,WorldObject n){p.Visible[n]=1;foreach(var packet in n.Appearance(p))p.Post(packet);}
     internal void Show(WorldObject n)
     {
@@ -378,10 +392,10 @@ internal sealed class GameWorld
             else if(now)Reveal(p,n);
         }
     }
-    internal void Broadcast(WorldObject from,byte[] packet,int radius=SightRange)
+    internal void Broadcast(WorldObject from,byte[] packet,int radius=int.MaxValue)
     {
         foreach(var p in players.Values)
-            if(p!=from&&p.InstanceId==from.InstanceId&&(from is Player||p.Visible.ContainsKey(from))&&p.calculateDistance2D(from)<=Math.Min(radius,SightRange))p.Post(packet);
+            if(p!=from&&p.InstanceId==from.InstanceId&&(p.Visible.ContainsKey(from)||from is Player&&InSight(p,from))&&(radius==int.MaxValue||p.calculateDistance2D(from)<=radius))p.Post(packet);
     }
 }
 internal static class World
