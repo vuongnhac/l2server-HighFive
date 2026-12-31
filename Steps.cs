@@ -20,6 +20,8 @@ internal sealed partial class Adventure
     /// <param name="Near">The distance the client is told to keep.</param>
     sealed record Pursuit(int Id,Func<Location?> Where,double Reach,int Near,Func<Hero,long,Task> Act){internal Location? Seen;internal long Again;}
     Way? way;
+    /// <summary>The client runs to an object. It goes on waiting for that until it is told to stop, even once it has arrived.</summary>
+    bool toPawn;
     (int,int,int) spot;
     long settle;
     Pursuit? pursuit;
@@ -71,11 +73,13 @@ internal sealed partial class Adventure
     {
         get
         {
-            if(avatar?.isInsideZone(W.ZoneId.WATER)==true)return 50;
-            return (avatar?.getMoveSpeed()??Sheet.Total("runSpd"))*(slowUntil!=0?.7:1);
+            double pace=(avatar?.getMoveSpeed()??Sheet.Total("runSpd"))*(slowUntil!=0?.7:1);
+            // The client applies the same haste to the 50 it swims at.
+            if(avatar?.isInsideZone(W.ZoneId.WATER)==true)return 50*(Sheet.BarePace(avatar.Walking?"walkSpd":"runSpd") is >0 and var bare?pace/bare:1);
+            return pace;
         }
     }
-    public void Walk(Hero h,int x,int y,int z,long now){way=new(h.X,h.Y,h.Z,new(x,y,z),now);nextLook=now+250;}
+    public void Walk(Hero h,int x,int y,int z,long now){toPawn=false;way=new(h.X,h.Y,h.Z,new(x,y,z),now);nextLook=now+250;}
     /// <summary>Goes on along the way. The new place, or null if the character has not moved.</summary>
     public Location? Advance(Hero h,long now)
     {
@@ -95,8 +99,12 @@ internal sealed partial class Adventure
     /// <summary>Stands still where it is, in the client as well.</summary>
     void Halt(Hero h)
     {
-        if(way==null)return;
-        way=null;spot=(h.X,h.Y,h.Z);var stand=Packet((int)ServerPackets.STOP_MOVE,h.Id,h.X,h.Y,h.Z,avatar?.Heading??0);
+        if(way==null&&!toPawn)return;
+        StandStill(h);
+    }
+    void StandStill(Hero h)
+    {
+        way=null;toPawn=false;spot=(h.X,h.Y,h.Z);var stand=Packet((int)ServerPackets.STOP_MOVE,h.Id,h.X,h.Y,h.Z,avatar?.Heading??0);
         player.Outbox.Enqueue(stand);if(avatar!=null)shared!.Broadcast(avatar,stand);
     }
     static double Off(Hero h,Location at)=>double.Hypot((double)h.X-at.X,(double)h.Y-at.Y);
@@ -113,12 +121,13 @@ internal sealed partial class Adventure
     }
     void Run(Hero h,Pursuit p,Location at,long now)
     {
+        // The goal may hang above the ground or lie in it. The height the client reports is right, so small differences are left alone.
         double far=Off(h,at),keep=Math.Min(far,Math.Max(0,p.Reach-15));
         p.Seen=at;p.Again=now+500;
         if(avatar!=null)avatar.Heading=W.LocationUtil.calculateHeadingFrom(h.X,h.Y,at.X,at.Y);
         var run=Packet((int)ServerPackets.MOVE_TO_PAWN,h.Id,p.Id,p.Near,h.X,h.Y,h.Z,at.X,at.Y,at.Z);
         player.Outbox.Enqueue(run);if(avatar!=null)shared!.Broadcast(avatar,run);
-        Walk(h,at.X+(int)((h.X-at.X)*keep/Math.Max(1,far)),at.Y+(int)((h.Y-at.Y)*keep/Math.Max(1,far)),at.Z,now);
+        Walk(h,at.X+(int)((h.X-at.X)*keep/Math.Max(1,far)),at.Y+(int)((h.Y-at.Y)*keep/Math.Max(1,far)),Math.Abs(at.Z-h.Z)<=180?h.Z:at.Z,now);toPawn=true;
     }
     /// <summary>Looks whether the goal has come into reach, or has moved on.</summary>
     async Task Chase(Hero h,long now)

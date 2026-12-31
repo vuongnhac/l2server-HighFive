@@ -64,15 +64,15 @@ internal static class WorldPackets
         int V(string stat)=>(int)sheet.Total(stat);
         int hp=V("maxHp"),mp=V("maxMp"),cp=V("maxCp");
         double slowed=slow?.7:1;var clan=seen?.getClan();
-        var (element,power)=sheet.Attack;
+        var (element,power)=sheet.Attack;var haste=sheet.Haste(sheet.Total("runSpd")*slowed,V("pAtkSpd"));
         return Packet(50,h.X,h.Y,h.Z,seen?.Vessel?.ObjectId??0,h.Id,h.Name,t.Race,h.Sex,h.Profession,h.Level,h.Progress.Xp,h.Ratio,new[]{V("STR"),V("DEX"),V("CON"),V("INT"),V("WIT"),V("MEN")},
             hp,currentHp??hp,mp,currentMp??mp,p.Sp,(int)Math.Min(int.MaxValue,p.Bag.Weight),V("weightLimit"),p.Bag.Worn(Doll.RHAND)!=null?40:20,Paper(h,i=>i.Oid),Paper(h),Paper(h,i=>i.Augment),
             GearSheet.Talismans(p),GearSheet.Cloak(p)?1:0,V("pAtk"),V("pAtkSpd"),V("pDef"),V("rEvas"),V("accCombat"),V("critRate"),V("mAtk"),V("mAtkSpd"),V("pAtkSpd"),V("mDef"),seen?.Flagged==true?1:0,0,
-            (int)(V("runSpd")*slowed),V("walkSpd"),50,50,0,0,0,0,
-            1d,1d,(double)shape.Element("radius")!,(double)shape.Element("height")!,
+            (int)sheet.BarePace("runSpd"),(int)sheet.BarePace("walkSpd"),50,50,0,0,0,0,
+            haste.Move,haste.Attack,(double)shape.Element("radius")!,(double)shape.Element("height")!,
             h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,HighFiveWorld.Access.Staff(p.AccessLevel)?1:0,seen is {} s&&s.isGM()&&s.isInvisible()?"[Invisible]":p.Title,p.ClanId,clan?.CrestId??0,clan?.AllyId??0,clan?.AllyCrestId??0,seen==null?0:(seen.isClanLeader()?0x40:0)|seen.getSiegeState()switch{1=>0x180,2=>0x80,_=>0},(byte)(seen?.getMountType()??0),(byte)(seen?.Stall?.Type??0),p.Learned.ContainsKey(248),p.PkKills,0,Cubes(seen),
             false,seen==null?0:seen.isInvisible()?seen.Effects.VisualMask|HighFiveWorld.AbnormalVisualEffect.STEALTH:seen.Effects.VisualMask,(byte)(seen?.isInsideZone(HighFiveWorld.ZoneId.WATER)==true?1:seen?.isFlyingMounted()==true?2:0),clan?.PowersOf(h.Id,p)??0,(short)p.EsteemLeft,(short)p.Esteem,seen?.getMountNpcId() is >0 and var ride?ride+1000000:0,(short)Places(h),h.Profession,0,cp,(int)(seen?.getCurrentCp()??cp),seen?.isMounted()==true||seen?.Vessel is HighFiveWorld.ClanAirShip craft&&craft.IsCaptain(seen)?(byte)0:Glow(h),team,clan?.CrestLargeId??0,
-            h.Progress.Noble,h.Progress.HeroStatus,false,0,0,0,p.NameColor,true,seen==null?0:HighFiveWorld.PledgeSkills.ClassOf(seen.Q),p.AcademyMember?-1:p.ClanUnitId,p.TitleColor,0,seen?.getTransformationId()??0,(short)(element<0?-2:element),(short)power,Resists(sheet),seen?.Agathion??0,p.Fame,1,p.Vitality,seen?.Effects.SpecialMask??0);
+            h.Progress.Noble,h.Progress.HeroStatus,false,0,0,0,p.NameColor,seen?.Walking!=true,seen==null?0:HighFiveWorld.PledgeSkills.ClassOf(seen.Q),p.AcademyMember?-1:p.ClanUnitId,p.TitleColor,0,seen?.getTransformationId()??0,(short)(element<0?-2:element),(short)power,Resists(sheet),seen?.Agathion??0,p.Fame,1,p.Vitality,seen?.Effects.SpecialMask??0);
     }
     /// <summary>How many cubics fly around a character, and which.</summary>
     static short[] Cubes(HighFiveWorld.Player? p){var ids=p?.getCubicList().Select(c=>(short)c.Id).ToArray()??[];return [(short)ids.Length,..ids];}
@@ -88,10 +88,10 @@ internal static class WorldPackets
         var t=Realm.Jobs[h.Job];
         var shape=t.Static.Element(h.Sex==0?"collisionMale":"collisionFemale")!;
         var paper=Paper(h);var glint=Paper(h,i=>i.Augment);
-        int run=(int)p.BaseStat("runSpd"),walk=(int)p.BaseStat("walkSpd"),speed=(int)p.getRunSpeed();
+        var sheet=new GearSheet(h.Progress,t);var haste=sheet.Haste(p.getRunSpeed(),p.getPAtkSpd());
         var clan=p.getClan();
         return Packet((int)ServerPackets.CHAR_INFO,p.Deck?.getX()??p.X,p.Deck?.getY()??p.Y,p.Deck?.getZ()??p.Z,p.Vessel?.ObjectId??0,h.Id,h.Name,t.Race,h.Sex,p.getBaseClass(),visibleSlots.Select(i=>paper[i]).ToArray(),visibleSlots.Select(i=>glint[i]).ToArray(),
-            GearSheet.Talismans(h.Progress),GearSheet.Cloak(h.Progress)?1:0,p.Flagged?1:0,p.getKarma(),p.getMAtkSpd(),p.getPAtkSpd(),0,run,walk,50,50,0,0,0,0,run>0?(double)speed/run:1d,1d,(double)shape.Element("radius")!,(double)shape.Element("height")!,
+            GearSheet.Talismans(h.Progress),GearSheet.Cloak(h.Progress)?1:0,p.Flagged?1:0,p.getKarma(),p.getMAtkSpd(),p.getPAtkSpd(),0,(int)sheet.BarePace("runSpd"),(int)sheet.BarePace("walkSpd"),50,50,0,0,0,0,haste.Move,haste.Attack,(double)shape.Element("radius")!,(double)shape.Element("height")!,
             h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,h.Progress.Title,clan?.Id??0,clan?.CrestId??0,clan?.AllyId??0,clan?.AllyCrestId??0,
             !p.Sitting,!p.Walking,fighting,dead||p.Feigning,p.isInvisible(),(byte)p.getMountType(),(byte)(p.Stall?.Type??0),Cubes(p),false,p.Effects.VisualMask,
             (byte)(p.isInsideZone(HighFiveWorld.ZoneId.WATER)?1:p.isFlyingMounted()?2:0),(short)h.Progress.Esteem,p.getMountNpcId()+1000000,h.Profession,0,p.isMounted()?(byte)0:Glow(h),(byte)p.getTeam(),clan?.CrestLargeId??0,

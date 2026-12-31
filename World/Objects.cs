@@ -177,7 +177,8 @@ internal abstract class Creature:WorldObject
     public int getPAtkSpd()=>Math.Max(1,(int)Stat("pAtkSpd"));
     public int getMAtkSpd()=>Math.Max(1,(int)Stat("mAtkSpd"));
     public double getRunSpeed()=>Stat("runSpd");
-    public double getWalkSpeed()=>Stat("walkSpd");
+    /// <summary>Whatever changes the speed changes it for running and walking alike (Java MOVE_SPEED).</summary>
+    public double getWalkSpeed()=>Effects.Modify("runSpd",BaseStat("walkSpd"));
     public virtual double getMoveSpeed()=>Running?getRunSpeed():getWalkSpeed();
     public virtual double getCurrentHp()=>hp;
     public virtual double getCurrentMp()=>mp;

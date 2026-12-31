@@ -259,7 +259,9 @@ internal static class Combat
         var player=from as Player;
         if(player!=null&&!Shots.Draw(player)){player.Session.Halt();return;}
         int interval=(int)Math.Clamp(500000.0/from.getPAtkSpd(),200,5000);
-        from.AttackEnds=GameWorld.Now+interval+(player==null?0:Shots.Pause(player));
+        // Counted from when it was due, or every blow of a fast fighter would lose the rest of a beat.
+        long begin=player!=null&&GameWorld.Now-from.AttackEnds<=60?from.AttackEnds:GameWorld.Now;
+        from.AttackEnds=begin+interval+(player==null?0:Shots.Pause(player));
         from.Heading=from.calculateHeadingTo(to);
         from.Effects.OnAction();
         var summon=from as Summon;

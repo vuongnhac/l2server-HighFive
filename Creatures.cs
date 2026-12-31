@@ -245,6 +245,6 @@ internal sealed class Mob(Spawn home)
     public double Distance(Hero h)=>double.Hypot((double)X-h.X,(double)Y-h.Y);
     public string Title="";
     public byte[] Info()=>Packet(12,Id,T.Display+1000000,T.Hostile||EscortTarget?1:0,X,Y,Z,Home.Heading,0,333,T.Speed,T.Run,T.Walk,
-        new int[6],1d,1d,T.Radius,T.Height,RightHand,0,0,true,Running||Aggro,Aggro,Hp<=0,ShowSummon,-1,"",-1,Title,new int[8],
+        new int[6],1d,T.AttackHaste(T.Speed),T.Radius,T.Height,RightHand,0,0,true,Running||Aggro,Aggro,Hp<=0,ShowSummon,-1,"",-1,Title,new int[8],
         false,false,T.Radius,T.Height,new int[4],true,true,0,0);
 }

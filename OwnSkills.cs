@@ -38,9 +38,10 @@ internal sealed partial class Adventure
         Halt(h);
         var aim=id==SelfHealId?null:target;
         var (launch,hit)=W.SkillCaster.Timing(W.SkillData.getInstance().getSkill(id,1)!,Sheet.Total("pAtkSpd"),Sheet.Total("mAtkSpd"));
-        int reuse=id is PowerStrikeId or SpoilId?3000:1500;
+        // Haste shortens the time until the next use as well.
+        int reuse=(int)((id is PowerStrikeId or SpoilId?3000:1500)*(avatar?.Effects.Modify(id is PowerStrikeId or SpoilId?"pReuse":"mReuse",1)??1));
         mp-=id switch{PowerStrikeId=>9,SpoilId=>10,_=>5};
-        cast=now+Math.Max(reuse,hit);if(id==PowerStrikeId)swing=now+Math.Max(1800,hit);
+        cast=now+Math.Max(reuse,hit);if(id==PowerStrikeId)swing=now+Math.Max((int)(1800*Math.Min(1,300/Math.Max(1,Sheet.Total("pAtkSpd")))),hit);
         ownCast=new(id,aim,now+launch,now+hit);
         if(avatar!=null)avatar.CastEnds=W.GameWorld.Now+hit;
         await send(Packet(24,h.Id,1,11,mp));

@@ -147,9 +147,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
             case "sDef":return FromAll(stat)+Enchanted(stat);
             case "rShld":return FromAll(stat);
             case "pAtkRange":return FromWeapon(stat,40);
-            case "runSpd" or "walkSpd" when p.Mounted is {} ride:return stat=="runSpd"?ride.Run:ride.Walk;
-            case "runSpd":return (double)body.Static.Element("baseMoveSpd")!.Element("run")!*Bonus("DEX");
-            case "walkSpd":return (double)body.Static.Element("baseMoveSpd")!.Element("walk")!*Bonus("DEX");
+            case "runSpd" or "walkSpd":return BarePace(stat)*(p.Mounted==null?Bonus("DEX"):1);
             case "weightLimit":return 69000*Bonus("CON");
         }
         int at=Array.IndexOf(Resist,stat);
@@ -157,6 +155,15 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
         return 0;
     }
     internal double MaxHpFlat()=>Bag.Wearing.Where(i=>i.T?.isArmor()==true&&i.T.getBodyPart() is Part.CHEST or Part.FEET or Part.GLOVES or Part.HEAD or Part.LEGS or Part.BACK or Part.FULL_ARMOR or Part.UNDERWEAR or Part.L_HAND or Part.BELT).Sum(GearData.EnchantHp);
+    /// <summary>Speed on foot or in the saddle as the template has it, before attributes, skills and buffs.</summary>
+    internal double BarePace(string stat)
+        =>p.Mounted is {} ride?stat=="runSpd"?ride.Run:ride.Walk:(double)body.Static.Element("baseMoveSpd")!.Element(stat=="runSpd"?"run":"walk")!;
+    /// <summary>
+    /// How many times faster than its template the character moves and strikes. The client takes the bare speeds and these
+    /// two (Java getMovementSpeedMultiplier and getAttackSpeedMultiplier), and plays its animations faster by them.
+    /// </summary>
+    internal (double Move,double Attack) Haste(double pace,double attackSpeed)
+        =>(BarePace("runSpd") is >0 and var bare?pace/bare:1,1.1*attackSpeed/Math.Max(1,body.Stat("PAtkSpd")));
     /// <summary>The stat a player sees and fights with.</summary>
     internal double Total(string stat)
     {

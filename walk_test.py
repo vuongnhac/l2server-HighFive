@@ -11,7 +11,7 @@ class Client:
         self.s=s;self.log=[];self.cv=threading.Condition()
         send(s,b'\x12'+ints(0)+bytes(14));recv(s,115);recv(s,11);send(s,b'\x11'+bytes(104));info=recv(s,50)
         self.me=word(info,17);self.at=struct.unpack_from('<iii',info,1);s.settimeout(None)
-        self.pace=word(info,info.index(ints(50,50,0,0,0,0))-8)
+        swim=info.index(ints(50,50,0,0,0,0));self.pace=word(info,swim-8)*struct.unpack_from('<d',info,swim+24)[0]
         threading.Thread(target=self.pump,daemon=True).start()
     def pump(self):
         try:

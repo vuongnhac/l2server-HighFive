@@ -57,12 +57,12 @@ internal static class StaffView
     {
         var h=p.Session.Self;var clan=p.getClan();var sheet=new GearSheet(p.P,Realm.Jobs[h.Job],p.Effects.Modify);
         int V(string stat)=>(int)sheet.Total(stat);
-        int run=V("runSpd"),walk=V("walkSpd");var (element,power)=sheet.Attack;
+        int run=(int)sheet.BarePace("runSpd"),walk=(int)sheet.BarePace("walkSpd");var haste=sheet.Haste(p.getRunSpeed(),p.getPAtkSpd());var (element,power)=sheet.Attack;
         return Packet((int)ServerPackets.GM_VIEW_CHARACTER_INFO,[p.X,p.Y,p.Z,p.Heading,p.ObjectId,p.getName(),Realm.Jobs[h.Job].Race,h.Sex,p.getClassId(),p.getLevel(),p.getExp(),h.Ratio,
             V("STR"),V("DEX"),V("CON"),V("INT"),V("WIT"),V("MEN"),p.getMaxHp(),(int)p.getCurrentHp(),p.getMaxMp(),(int)p.getCurrentMp(),p.getSp(),(int)Math.Min(int.MaxValue,p.P.Bag.Weight),p.getMaxLoad(),p.getPkKills(),
             ..WorldPackets.Worn(h).Cast<object>(),GearSheet.Talismans(p.P),GearSheet.Cloak(p.P)?1:0,
             p.getPAtk(),p.getPAtkSpd(),p.getPDef(),V("rEvas"),V("accCombat"),V("critRate"),p.getMAtk(),p.getMAtkSpd(),p.getPAtkSpd(),p.getMDef(),0,p.getKarma(),
-            run,walk,50,50,run,walk,run,walk,1d,1d,p.getCollisionRadius(),p.getCollisionHeight(),h.Hair,h.Color,h.Face,p.isGM()?1:0,p.P.Title,clan?.Id??0,clan?.CrestId??0,clan?.AllyId??0,
+            run,walk,50,50,run,walk,run,walk,haste.Move,haste.Attack,p.getCollisionRadius(),p.getCollisionHeight(),h.Hair,h.Color,h.Face,p.isGM()?1:0,p.P.Title,clan?.Id??0,clan?.CrestId??0,clan?.AllyId??0,
             (byte)p.getMountType(),(byte)(p.Stall?.Type??0),p.P.Learned.ContainsKey(248),p.getPkKills(),0,(short)p.P.EsteemLeft,(short)p.P.Esteem,p.getClassId(),0,p.getMaxCp(),p.getMaxCp(),!p.Walking,(byte)(321&255),PledgeSkills.ClassOf(p.Q),
             p.isNoble(),p.isHero(),p.P.NameColor,p.P.TitleColor,(short)(element<0?-2:element),(short)power,WorldPackets.Resists(sheet),p.getFame(),20000]);
     }

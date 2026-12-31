@@ -4,6 +4,8 @@ internal sealed partial class Species
 {
     public double MagicPower,HpRegen,MpRegen,Critical;
     double BareHp;
+    /// <summary>Attack speed against the one the template has before attributes (Java getAttackSpeedMultiplier).</summary>
+    internal double AttackHaste(double speed)=>1.1*speed*HighFiveQuests.GearData.Bonus("DEX",Dex)/Math.Max(1,Speed);
     public int CastSpeed,CorpseTime,MinSkillChance,MaxSkillChance;
     public string AiType="BALANCED",Title="",Race="";
     public bool Attackable,Targetable,CanMove,CanBeSown,Undying,Talkable,RandomWalk,ShowName,Flying;

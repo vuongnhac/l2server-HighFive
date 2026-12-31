@@ -308,7 +308,8 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                         world.Face(x-hero.X,y-hero.Y);
                         var origin=hero;
                         await Send(Packet(47,hero.Id,x,y,z,hero.X,hero.Y,hero.Z));
-                        if(!Adventure.Instant){await Dispatch(w=>{w.Walk(hero,x,y,z,Environment.TickCount64);w.Stepped(origin,x,y,z);return Task.CompletedTask;});break;}
+                        // The click is on the ground, the place of a character is its middle.
+                        if(!Adventure.Instant){await Dispatch(w=>{w.Walk(hero,x,y,z+(int)(w.Avatar?.getCollisionHeight()??0),Environment.TickCount64);w.Stepped(origin,x,y,z);return Task.CompletedTask;});break;}
                         hero=hero with {X=x,Y=y,Z=z};await Dispatch(w=>{w.Stepped(origin,x,y,z);return w.Refresh(hero);});break;
                     case ClientPackets.VALIDATE_POSITION when world!=null&&hero!=null:Sync(bytes,1);break;
                     case ClientPackets.VALIDATE_POSITION:

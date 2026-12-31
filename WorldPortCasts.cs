@@ -54,6 +54,35 @@ internal static partial class WorldPortChecks
             var film=Film(t,a,4000);var hit=Of(film,ServerPackets.ATTACK).First(f=>Ints(f.Body,1)[0]==a.World.ObjectId);var hurt=Of(film,ServerPackets.STATUS_UPDATE).First(f=>film.IndexOf(f)>film.IndexOf(hit)&&Ints(f.Body,1)[0]==prey.ObjectId);
             Check(hurt.At-hit.At>=150,$"struck at {hit.At}, hurts at {hurt.At}");
         });
+        Add("FieldFights","the client is told to stop before an item is taken, however short the way, and is free again",()=>
+        {
+            var t=TestWorld.With();var a=new Seat(t,"Mina",40,Meadow);a.Turn();var p=a.World;
+            foreach(var (away,up) in new[]{(5,0),(5,107),(38,107),(300,107)})
+            {
+                int from=p.X,z=p.Z;var coins=new DroppedItem(p,1,At(p.X+away,p.Y,p.Z+up),57,10);a.Turn();a.Packets.Clear();
+                a.Send(ClientPackets.ACTION,coins.ObjectId,0,0,0,(byte)0);var film=Film(t,a,5000).Select(f=>f.Body).ToList();
+                int stop=film.FindIndex(b=>b[0]==(byte)ServerPackets.STOP_MOVE),got=film.FindIndex(b=>b[0]==(byte)ServerPackets.GET_ITEM),free=film.FindLastIndex(b=>b[0]==(byte)ServerPackets.ACTION_FAIL);
+                Check(stop>=0&&stop<got&&got<free,$"{away} away: stop {stop}, item {got}, free {free}");Check(film.FindIndex(b=>b[0]==(byte)ServerPackets.MOVE_TO_PAWN)<stop,"the run comes first");
+                Same(z,Ints(film[stop],1)[3],"stays on the ground");Check(!coins.Present,"taken");
+            }
+        });
+        Add("FieldFights","haste reaches the client as Java tells it, and makes blows, steps and reuse faster",()=>
+        {
+            var t=TestWorld.With();var (first,prey)=Hunter(t,40);first.Quit();prey.Mob.Undying=true;var a=new Seat(t,"Mina",40,At(prey.X+40,prey.Y,prey.Z));a.Turn();
+            // Bare running and walking speed, and how many times faster the client moves and strikes.
+            (int Run,int Walk,double Move,double Attack) Told()
+            {
+                var b=WorldPackets.Info(a.Hero,seen:a.World);var mark=new byte[24];mark[0]=mark[4]=50;int at=b.AsSpan().IndexOf(mark);
+                return (BitConverter.ToInt32(b,at-8),BitConverter.ToInt32(b,at-4),BitConverter.ToDouble(b,at+24),BitConverter.ToDouble(b,at+32));
+            }
+            int Blows(){a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);(((IWorldSession)a.Game).Prey() as FieldPrey)!.Mob.Undying=true;a.Send(ClientPackets.ATTACK,prey.ObjectId,0,0,0,(byte)0);int n=Of(Film(t,a,6000),ServerPackets.ATTACK).Count(f=>Ints(f.Body,1)[0]==a.World.ObjectId);a.Game.Stop();Film(t,a,3000);return n;}
+            var before=Told();double run=a.World.getRunSpeed(),walk=a.World.getWalkSpeed();int speed=a.World.getPAtkSpd(),slow=Blows();
+            Check(Math.Abs(before.Run*before.Move-run)<.01,"the client runs as fast as the server");Check(Math.Abs(before.Attack-1.1*speed/300)<.01,$"swings at {before.Attack}");
+            SkillData.getInstance().getSkill(7029,4)!.applyEffects(a.World,a.World);var after=Told();
+            Same((before.Run,before.Walk),(after.Run,after.Walk),"bare speeds stay");Check(Math.Abs(after.Move/before.Move-5)<.01&&Math.Abs(after.Attack/before.Attack-5)<.03,$"five times as fast: {after}");
+            Check(Math.Abs(after.Run*after.Move-a.World.getRunSpeed())<.01&&Math.Abs(a.World.getWalkSpeed()-5*walk)<.01,"walking too");
+            int quick=Blows(),due=6000*a.World.getPAtkSpd()/500000;Check(quick>=due-2&&quick<=due+1&&quick>=slow*4,$"{quick} blows instead of {slow}, {due} due");
+        });
         Add("FieldFights","a skill out of reach is cast after running to the target",()=>
         {
             foreach(int id in new[]{1177,1184})

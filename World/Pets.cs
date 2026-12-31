@@ -681,7 +681,7 @@ internal static class PetPackets
     }
     static object[] Speeds(Summon s)
     {
-        int run=(int)s.getRunSpeed(),walk=(int)s.getWalkSpeed(),fr=s.T.Flying?run:0,fw=s.T.Flying?walk:0;
+        int run=s.T.Run,walk=s.T.Walk,fr=s.T.Flying?run:0,fw=s.T.Flying?walk:0;
         return [run,walk,run,walk,fr,fw,fr,fw];
     }
     static short Ridable(Summon s)=>(short)(s.Mountable?1:0);
@@ -691,13 +691,13 @@ internal static class PetPackets
     internal static byte[] Info(Summon s,bool appears)
     {
         var (now,low,next)=s.Experience;
-        return Wired.Plain(ServerPackets.PET_INFO,[s.Type,s.ObjectId,s.T.Display+1000000,0,s.X,s.Y,s.Z,s.Heading,0,s.getMAtkSpd(),s.getPAtkSpd(),..Speeds(s),1d,1d,s.getCollisionRadius(),s.getCollisionHeight(),
+        return Wired.Plain(ServerPackets.PET_INFO,[s.Type,s.ObjectId,s.T.Display+1000000,0,s.X,s.Y,s.Z,s.Heading,0,s.getMAtkSpd(),s.getPAtkSpd(),..Speeds(s),s.MoveHaste,s.AttackHaste,s.getCollisionRadius(),s.getCollisionHeight(),
             s.Weapon,s.Armor,0,true,s.Running,s.isInCombat(),s.isDead(),(byte)(appears?2:1),-1,s.Called,-1,Title(s),1,0,s.Owner.getKarma(),
             s is Servitor v?Math.Max(0,v.Left):s.Fed,s is Servitor w?w.Life:s.MaxFed,(int)s.getCurrentHp(),s.getMaxHp(),(int)s.getCurrentMp(),s.getMaxMp(),(int)Math.Min(int.MaxValue,s.Sp),s.getLevel(),now,low,next,
             s.Burden,s.MaxBurden,s.getPAtk(),s.getPDef(),s.getMAtk(),s.getMDef(),s.Aim,s.Aim,(int)Math.Min(500,s.Stat("critRate"))/10,(int)s.getMoveSpeed(),s.getPAtkSpd(),s.getMAtkSpd(),
             s.Effects.VisualMask,Ridable(s),(byte)(s.T.Flying?2:0),(short)0,(byte)s.Owner.getTeam(),s.Soulshots,s.Spiritshots,Form(s),0]);
     }
-    internal static byte[] Stranger(Summon s,Player viewer)=>Wired.Plain(ServerPackets.NPC_INFO,[s.ObjectId,s.T.Display+1000000,s.isAutoAttackable(viewer)?1:0,s.X,s.Y,s.Z,s.Heading,0,s.getMAtkSpd(),s.getPAtkSpd(),..Speeds(s),1d,1d,s.getCollisionRadius(),s.getCollisionHeight(),
+    internal static byte[] Stranger(Summon s,Player viewer)=>Wired.Plain(ServerPackets.NPC_INFO,[s.ObjectId,s.T.Display+1000000,s.isAutoAttackable(viewer)?1:0,s.X,s.Y,s.Z,s.Heading,0,s.getMAtkSpd(),s.getPAtkSpd(),..Speeds(s),s.MoveHaste,s.AttackHaste,s.getCollisionRadius(),s.getCollisionHeight(),
         s.Weapon,s.Armor,0,true,true,s.isInCombat(),s.isDead(),(byte)1,-1,s.Called,-1,Title(s),1,0,s.Owner.getKarma(),
         s.Effects.VisualMask,new int[4],(byte)(s.T.Flying?2:0),(byte)s.Owner.getTeam(),s.getCollisionRadius(),s.getCollisionHeight(),0,s.T.Flying?1:0,0,Form(s),true,true,0]);
     internal static byte[] Status(Summon s)

@@ -328,7 +328,8 @@ internal sealed partial class Adventure:W.IWorldSession
     void Collect(Hero h,W.DroppedItem loot)
     {
         long gold=h.Progress.Bag.GetValueOrDefault(57);
-        loot.PickUp(avatar!);
+        // As in Java the client is told to stop before the item goes. Otherwise it waits for ever to reach what is no longer there.
+        StandStill(h);loot.PickUp(avatar!);player.Post([31]);
         if(h.Level<6&&h.Progress.Bag.GetValueOrDefault(57)>gold)tutorial.Notify(player,2097152);
     }
     void Swing()
@@ -377,7 +378,7 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(thing is W.Summon own&&own==avatar.Beast&&avatar.Target==own){avatar.Post(Packet((int)ServerPackets.PET_STATUS_SHOW,own.Type));return Refuse();}
                 if(thing is W.DroppedItem loot)
                 {
-                    if(avatar.calculateDistance3D(loot)<=PickUpRange){Collect(h,loot);return Refuse();}
+                    if(avatar.calculateDistance2D(loot)<=PickUpRange&&Math.Abs(avatar.Z-loot.Z)<=180){Collect(h,loot);return true;}
                     return Pursue(h,new(id,Place(loot),PickUpRange-6,10,(at,_)=>{Collect(at,loot);return Task.CompletedTask;}),now)||Refuse();
                 }
                 if(thing is not W.Creature on||on is W.Npc {T.Targetable:false})return Refuse();

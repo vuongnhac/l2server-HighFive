@@ -302,7 +302,8 @@ internal sealed partial class Adventure
             if(avatar!=null&&(avatar.Sitting||avatar.Stall!=null)){Stop();await send(Packet(38,h.Id));}
             else if(t.Distance(h)<=Range+t.T.Radius)
             {
-                swing=now+Math.Clamp((int)(500000/Math.Max(1,Sheet.Total("pAtkSpd"))),350,2000)+(avatar==null?0:W.Shots.Pause(avatar));
+                // Counted from when it was due, or every blow of a fast fighter would lose the rest of a beat.
+                swing=(now-swing<=60?swing:now)+Math.Clamp((int)(500000/Math.Max(1,Sheet.Total("pAtkSpd"))),200,5000)+(avatar==null?0:W.Shots.Pause(avatar));
                 if(avatar==null||W.Shots.Draw(avatar))await Strike(h,t,now,wait:(swing-now)/2);else {Stop();await send(Packet(38,h.Id));}
             }
             else {Stop();await send(Packet(38,h.Id));}

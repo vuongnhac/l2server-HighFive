@@ -375,10 +375,13 @@ internal class Npc:Creature
     public ClanHall? getConquerableHall()=>ClanHallTable.getInstance().Contested(X,Y,10000);
     public bool isMyLord(Player p)=>p.isClanLeader()&&(p.getClan()!.getCastleId()>0&&p.getClan()!.getCastleId()==getCastle().getResidenceId()||p.getClan()!.getFortId()>0&&p.getClan()!.getFortId()==getFort().getResidenceId());
     public bool canInteract(Player p)=>!p.isDead()&&isInsideRadius3D(p,250)&&p.InstanceId==InstanceId;
+    /// <summary>How many times faster than its template it moves and strikes; the client speeds its animations up by them.</summary>
+    internal double MoveHaste=>T.Run>0?getRunSpeed()/T.Run:1;
+    internal double AttackHaste=>T.AttackHaste(getPAtkSpd());
     internal override IEnumerable<byte[]> Appearance(Player viewer)
     {
-        yield return Packet(12,ObjectId,T.Display+1000000,isAutoAttackable(viewer)?1:0,X,Y,Z,Heading,0,T.CastSpeed,getPAtkSpd(),(int)getRunSpeed(),(int)getWalkSpeed(),
-            new int[6],1d,1d,getCollisionRadius(),getCollisionHeight(),rightHand,0,leftHand,true,Running,isInCombat(),isDead(),(byte)(Summoned?2:0),-1,ShownName,-1,title??T.Title,new int[3],
+        yield return Packet(12,ObjectId,T.Display+1000000,isAutoAttackable(viewer)?1:0,X,Y,Z,Heading,0,T.CastSpeed,getPAtkSpd(),T.Run,T.Walk,
+            new int[6],MoveHaste,AttackHaste,getCollisionRadius(),getCollisionHeight(),rightHand,0,leftHand,true,Running,isInCombat(),isDead(),(byte)(Summoned?2:0),-1,ShownName,-1,title??T.Title,new int[3],
             isInvisible()?Effects.VisualMask|AbnormalVisualEffect.STEALTH:Effects.VisualMask,new int[4],(byte)(T.Flying?2:0),(byte)0,getCollisionRadius(),getCollisionHeight(),0,T.Flying?1:0,0,color,T.Targetable,T.ShowName,0,displayEffect);
         if(Destination is {} go)yield return Packets.MoveToLocation(ObjectId,go.getX(),go.getY(),go.getZ(),X,Y,Z);
     }
