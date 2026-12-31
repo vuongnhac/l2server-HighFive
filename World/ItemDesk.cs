@@ -335,7 +335,7 @@ internal static class ItemDesk
     }
     internal static bool Sell(Player p,int list,(int Oid,int Id,long Count)[] rows)
     {
-        if(rows.Length==0||rows.Any(r=>r.Oid<1||r.Id<1||r.Count<1)||!Trading(p,list))return false;
+        if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_SHOP&&p.getKarma()>0||rows.Length==0||rows.Any(r=>r.Oid<1||r.Id<1||r.Count<1)||!Trading(p,list))return false;
         long total=0;var goods=new List<(ItemStack Item,long Count)>();
         foreach(var (oid,_,count) in rows)
         {
@@ -419,7 +419,7 @@ internal static class ItemDesk
     }
 
     // Try-on
-    const long WEAR_PRICE=10;
+    static long WEAR_PRICE=>GeneralConfig.WEAR_PRICE;
     const int WEAR_SECONDS=5;
     internal static void TryOnWindow(Player p,Npc npc,int list)
     {
@@ -503,7 +503,7 @@ internal static class Shots
         }
     }
     /// <summary>Whether a weapon blow is critical; the rate is in thousandths and never above one half.</summary>
-    internal static bool Critical(double rate)=>Rnd.get(1000)<Math.Min(500,rate);
+    internal static bool Critical(double rate)=>Rnd.get(1000)<Math.Min(PlayerConfig.MAX_PCRIT_RATE,rate);
     /// <summary>Lets the caster's charges work on everything one skill does, then uses them up and refills them.</summary>
     internal static void Empowered(Creature who,Skill skill,Action apply)
     {

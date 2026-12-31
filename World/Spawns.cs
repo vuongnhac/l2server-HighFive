@@ -76,10 +76,10 @@ internal sealed class SpawnPoint:IPositionable
         else if(x==0&&y==0){Java.LOGGER.warning("Spawn "+type.Id+" has no location");return null;}
         npc.Params=Entry?.Merge(type)??new(type.getParameters());
         npc.Prepare(this,heading==-1?Rnd.get(61794):heading);
-        npc.setRandomWalking(randomWalk);
+        npc.setRandomWalking(randomWalk&&!npc.Params.getBoolean("disableRandomWalk",false));
         spawned.Add(npc);current++;
         npc.Appear();
-        if(npc.isMonster()&&!npc.Removed)
+        if(npc.isMonster()&&npc.Escorted&&!npc.Removed)
         {
             npc.getMinionList().spawnMinions(npc.getParameters().getMinionList("Privates"));
             if(Entry!=null)npc.getMinionList().spawnMinions(Entry.getMinions());
@@ -171,7 +171,14 @@ internal sealed class NpcSpawnTemplate
         Location point=ground.RandomPoint();
         for(int i=0;i<100&&banned.Any(b=>b.Contains(point.getX(),point.getY()));i++)point=ground.RandomPoint();
         // Without geodata the ground height is unknown, so units stand at the bottom of their territory.
-        point.setZ(ground.Low+Math.Min(20,Math.Max(0,ground.High-ground.Low)/2));
+        var geo=GeoEngine.getInstance();
+        if(!geo.hasGeo(point.getX(),point.getY()))point.setZ(ground.Low+Math.Min(20,Math.Max(0,ground.High-ground.Low)/2));
+        else
+        {
+            // Another floor of the same building is not part of the territory.
+            for(int i=0;i<100&&geo.getHeight(point) is var h&&(h<ground.Low||h>ground.High||banned.Any(b=>b.Contains(point.getX(),point.getY())));i++)point=ground.RandomPoint();
+            point.setZ(Math.Clamp(geo.getHeight(point),ground.Low,ground.High));
+        }
         point.setHeading(-1);return point;
     }
     public void spawn(WorldInstance? instance){for(int i=0;i<count;i++)spawnOne(instance);}
@@ -232,6 +239,8 @@ internal sealed class SpawnGroup
         foreach(var row in rows)if(Zone.Types.ContainsKey((int)row.Attribute("id")!))entries.Add(new(area,this,row));
     }
     public string? getName()=>source.Name=="group"?(string?)source.Attribute("name"):null;
+    /// <summary>True for those that only come out at night, false for those of the day.</summary>
+    internal bool? Phase=>DayNightSpawns.Phase(getName());
     public bool isSpawningByDefault()=>source.Name!="group"||(bool?)source.Attribute("spawnByDefault")!=false;
     public SpawnSelection getSelection()=>selection;
     public int getMaximumNpc()=>maximum;
@@ -303,6 +312,28 @@ internal sealed class SpawnTemplate
     public void spawnAllIncludingNotDefault(WorldInstance? instance){foreach(var g in groups)g.spawnAll(instance);}
     public void despawnAll(){foreach(var g in groups)g.despawnAll();}
 }
+/// <summary>The night, and the units that come or go with it (DayNightSpawns).</summary>
+internal sealed class DayAndNight
+{
+    bool night;
+    internal void Open()
+    {
+        night=GameTimeTaskManager.getInstance().isNight();
+        foreach(var g in Groups(night))g.spawnAll();
+        if(night)Tell();
+        ThreadPool.scheduleAtFixedRate(Watch,1000,1000);
+    }
+    static List<SpawnGroup> Groups(bool phase)=>SpawnData.getInstance().getSpawns().SelectMany(t=>t.getGroups()).Where(g=>g.Phase==phase).ToList();
+    void Tell()=>GameWorld.Current.Global.Raise(EventType.ON_DAY_NIGHT_CHANGE,null,new OnDayNightChange(night));
+    void Watch()
+    {
+        if(GameTimeTaskManager.getInstance().isNight()==night)return;
+        night=!night;
+        foreach(var g in Groups(!night)){g.setActive(false);g.despawnAll();}
+        foreach(var g in Groups(night)){g.setActive(true);g.spawnAll();}
+        Tell();
+    }
+}
 /// <summary>World spawns whose species belong to a shared script. All other field units stay per session.</summary>
 internal sealed class SpawnData
 {
@@ -312,8 +343,6 @@ internal sealed class SpawnData
         .SelectMany(f=>XElement.Load(f).Elements("spawn")).Where(e=>(string?)e.Attribute("name")!="FakePlayers").ToArray());
     readonly Dictionary<string,SpawnGroup> named=new(StringComparer.OrdinalIgnoreCase);
     readonly List<SpawnTemplate> areas=[];
-    /// <summary>Entries another part of the server already spawns: day and night groups.</summary>
-    static bool Cyclic(XElement group)=>DayNightSpawns.Phase((string?)group.Attribute("name"))!=null;
     /// <summary>Units the shared world owns for this set of script registrations.</summary>
     internal void Populate()
     {
@@ -321,7 +350,6 @@ internal sealed class SpawnData
         foreach(var area in source.Value)
         {
             var copy=new XElement(area);
-            foreach(var g in copy.Elements("group").Where(Cyclic).ToArray())g.Remove();
             foreach(var row in copy.Descendants("npc").Where(n=>n.Parent!.Name.LocalName is "spawn" or "group"&&!ids.Contains((int)n.Attribute("id")!)).ToArray())
             {
                 // Rolls and territories of a group stay together with its claimed members.
@@ -338,7 +366,7 @@ internal sealed class SpawnData
         foreach(var t in areas)
         {
             if(!t.isSpawningByDefault())continue;
-            foreach(var g in t.getGroups())if(g.isSpawningByDefault()&&g.getAliveOrReserved()==0&&g.getSpawns().All(e=>e.getSpawnedNpcs().Count==0))g.spawnAll(null);
+            foreach(var g in t.getGroups())if(g.Phase==null&&g.isSpawningByDefault()&&g.getAliveOrReserved()==0&&g.getSpawns().All(e=>e.getSpawnedNpcs().Count==0))g.spawnAll(null);
         }
         Populated=true;
     }
@@ -359,8 +387,8 @@ internal sealed class SpawnData
     internal static bool Owns(IReadOnlySet<int> ids,XElement row)
     {
         int id=(int)row.Attribute("id")!;
-        if(ids.Contains(id))return !(row.Parent?.Name=="group"&&Cyclic(row.Parent));
-        return row.Parent?.Name=="group"&&!Cyclic(row.Parent)&&row.Parent.Elements("npc").Any(n=>ids.Contains((int)n.Attribute("id")!));
+        if(ids.Contains(id))return true;
+        return row.Parent?.Name=="group"&&row.Parent.Elements("npc").Any(n=>ids.Contains((int)n.Attribute("id")!));
     }
 }
 internal sealed class SpawnTable
@@ -460,9 +488,9 @@ internal sealed class MinionList(Npc master)
     static Npc Place(Npc master,Npc m)
     {
         m.Effects.stopAllEffects();m.setLeader(master);m.InstanceId=master.InstanceId;
-        var (x,y)=Around(master);
+        var (x,y)=Around(master);var at=master.T.Flying?new Location(x,y,master.Z):GeoEngine.getInstance().getValidLocation(master.X,master.Y,master.Z,x,y,master.Z,master.InstanceId);
         m.ResetState();
-        m.X=x;m.Y=y;m.Z=master.Z;m.Heading=master.Heading;
+        m.X=at.getX();m.Y=at.getY();m.Z=at.getZ();m.Heading=master.Heading;
         m.setRandomWalking(false);m.setIsRaidMinion(master.isRaid());
         master.getMinionList().onMinionSpawn(m);
         m.Appear();

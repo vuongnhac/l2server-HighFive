@@ -41,6 +41,15 @@ internal static partial class Admin
         {
             p.P.PkKills=v;p.broadcastUserInfo();p.sendMessage("A GM changed your PK count to "+v);c.GM.sendMessage(p.getName()+"'s PK count changed to "+v);
         }));
+        bool Karma(Call c,int v)
+        {
+            if(c.Target is not {} p)return false;
+            if(v<0){c.GM.sendMessage("You must enter a value for karma greater than or equal to 0.");return true;}
+            int old=p.getKarma();p.setKarma(v);p.sendPacket(new SystemMessage(M.YOUR_KARMA_HAS_BEEN_CHANGED_TO_S1).addInt(v));
+            c.GM.sendMessage($"Successfully Changed karma for {p.getName()} from ({old}) to ({v}).");return true;
+        }
+        On("nokarma",null,c=>Karma(c,0));
+        On("setkarma","Usage: //setkarma <new_karma_value>",c=>c.Int(1) is {} v&&Karma(c,v));
         On("setfame","Usage: //setfame <new_fame_value>",c=>Alter(c,(p,v)=>
         {
             p.setFame(v);p.broadcastUserInfo();p.sendMessage("A GM changed your Reputation points to "+v);c.GM.sendMessage(p.getName()+"'s Fame changed to "+v);
@@ -80,7 +89,7 @@ internal static partial class Admin
             string name=c.Arg(2)!;
             var progress=World.getPlayer(name)?.P??GameWorld.Current.Realm?.Everyone.FirstOrDefault(h=>h.Name.equalsIgnoreCase(name))?.Progress;
             if(progress==null){c.GM.sendPacket(new SystemMessage(M.S1_DOES_NOT_EXIST).addString(name));return true;}
-            progress.NoClanUntil=0;GameWorld.Current.SaveRequested=true;return c.Say("Clan penalty successfully removed to character: "+name);
+            progress.NoClanUntil=progress.NoNewClanUntil=0;GameWorld.Current.SaveRequested=true;return c.Say("Clan penalty successfully removed to character: "+name);
         });
 
         // Animals and servitors
@@ -310,8 +319,8 @@ internal static partial class Admin
         var realm=GameWorld.Current.Realm;var level=Access.Of(p);int load=GearLoad(p),most=p.getMaxLoad();
         return Show(gm,page,("name",p.getName()),("level",p.getLevel()),("clan",p.getClan() is {} c?$"{LINK}clan_info {p.ObjectId}\">{c.Name}</a>":"null"),("xp",p.getExp()),("sp",p.getSp()),("class",p.getClassName()),
             ("ordinal",p.getClassId()),("classid",p.getPlayerClass()),("baseclass",PlayerClasses.NameOf(p.getBaseClass())),("x",p.X),("y",p.Y),("z",p.Z),("heading",p.Heading),
-            ("currenthp",(int)p.getCurrentHp()),("maxhp",p.getMaxHp()),("karma",p.getKarma()),("currentmp",(int)p.getCurrentMp()),("maxmp",p.getMaxMp()),("pvpflag",0),("currentcp",p.getMaxCp()),("maxcp",p.getMaxCp()),
-            ("pvpkills",0),("pkkills",p.getPkKills()),("currentload",load),("maxload",most),("percent",(most>0?100d*load/most:0).ToString("0.00",CultureInfo.InvariantCulture)),
+            ("currenthp",(int)p.getCurrentHp()),("maxhp",p.getMaxHp()),("karma",p.getKarma()),("currentmp",(int)p.getCurrentMp()),("maxmp",p.getMaxMp()),("pvpflag",p.getPvpFlag()),("currentcp",p.getMaxCp()),("maxcp",p.getMaxCp()),
+            ("pvpkills",p.getPvpKills()),("pkkills",p.getPkKills()),("currentload",load),("maxload",most),("percent",(most>0?100d*load/most:0).ToString("0.00",CultureInfo.InvariantCulture)),
             ("patk",p.getPAtk()),("matk",p.getMAtk()),("pdef",p.getPDef()),("mdef",p.getMDef()),("accuracy",(int)p.Stat("accCombat")),("evasion",(int)p.Stat("rEvas")),("critical",(int)p.Stat("critRate")),
             ("runspeed",(int)p.getRunSpeed()),("patkspd",p.getPAtkSpd()),("matkspd",p.getMAtkSpd()),("access",$"{level.Id} ({level.Name})"),("account",realm?.NameOfAccount(p.ObjectId)??""),
             ("ip","N/A"),("protocol","N/A"),("hwid","Unknown"),("ai",p.isAttackingNow()?"ATTACK":p.isCastingNow()?"CAST":p.isMoving()?"MOVE_TO":p.Sitting?"REST":"ACTIVE"),("autoplay",""),
@@ -408,9 +417,9 @@ internal static partial class Admin
         {
             case "create":
                 if(what==null)return c.Say("Please, enter clan name.");
-                long until=p.P.NoClanUntil;p.P.NoClanUntil=0;
+                long until=p.P.NoNewClanUntil;p.P.NoNewClanUntil=0;
                 if(Clans.Create(p.Q,what)){p.Changed();GameWorld.Current.SaveRequested=true;c.Say($"Clan {what} created. Leader: {p.getName()}");return false;}
-                p.P.NoClanUntil=until;return c.Say("There was a problem while creating the clan.");
+                p.P.NoNewClanUntil=until;return c.Say("There was a problem while creating the clan.");
             case "dismiss":
                 var gone=p.getClan()!;
                 if(gone.Castle!=0||gone.Fort!=0||gone.Hideout!=0||gone.AllyId!=0)return c.Say("There was a problem while destroying the clan.");

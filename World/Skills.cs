@@ -396,7 +396,7 @@ internal sealed class EffectList(Creature owner)
         else if(active.Find(b=>b.getSkill().getId()==skill.getId()) is {} repeat)Drop(repeat);
         info.Flags=SkillEffects.FlagsOf(info.Effects);
         foreach(var e in info.Effects)if(SkillEffects.IsPeriodic(e.Name))info.Ticks[e]=GameWorld.Now+SkillEffects.Period(e);
-        active.Add(info);
+        active.Add(info);GameWorld.Current?.Affected(owner);
         if((info.Flags&(EffectFlag.STUNNED|EffectFlag.PARALYZED|EffectFlag.SLEEP|EffectFlag.ROOTED))!=0)owner.Halt();
         if((info.Flags&(EffectFlag.STUNNED|EffectFlag.PARALYZED|EffectFlag.SLEEP|EffectFlag.MUTED|EffectFlag.FEAR))!=0)owner.abortCast();
         MoreEffects.Began(info);
@@ -538,11 +538,12 @@ internal static class SkillEffects
     {
         double angle=Math.Atan2(on.Y-from.Y,on.X-from.X);
         int x=on.X+(int)(500*Math.Cos(angle)),y=on.Y+(int)(500*Math.Sin(angle));
-        if(on is Npc){on.setRunning();on.MoveTo(x,y,on.Z);}
+        var end=Route.End(on,x,y,on.Z);(x,y)=(end.getX(),end.getY());int z=end.getZ();
+        if(on is Npc){on.setRunning();on.MoveTo(x,y,z);}
         else if(on is Player p)
         {
-            p.broadcastPacket(new RawPacket(Packets.MoveToLocation(p.ObjectId,x,y,p.Z,p.X,p.Y,p.Z)));
-            p.Session.Shift(new(x,y,p.Z,p.Heading));
+            p.broadcastPacket(new RawPacket(Packets.MoveToLocation(p.ObjectId,x,y,z,p.X,p.Y,p.Z)));
+            p.Session.Shift(new(x,y,z,p.Heading));
         }
     }
     internal static void Ended(BuffInfo b)
@@ -649,7 +650,7 @@ internal static class SkillEffects
                 from.setCurrentHp(from.getCurrentHp()+Math.Min(before,taken)*power);break;
             case "MagicalDamageMp":to.setCurrentMp(to.getCurrentMp()-Math.Sqrt(from.getMAtk()*from.Boost.Spirit)*skill.getPower()*(to.getMaxMp()/97.0)/to.getMDef());break;
             case "Lethal":
-                if(to is Npc n&&!n.isRaid()&&!n.isRaidMinion()&&!n.isInvul())
+                if(to is Npc n&&!n.isRaid()&&!n.isRaidMinion()&&!n.isInvul()&&n.Lethalable)
                 {
                     if(Rnd.get(100)<e.Number("fullLethal"))to.setCurrentHp(1);
                     else if(Rnd.get(100)<e.Number("halfLethal"))to.setCurrentHp(to.getCurrentHp()*.5);
@@ -695,8 +696,9 @@ internal static class SkillEffects
             case "ThrowUp":
                 double angle=Math.Atan2(to.Y-from.Y,to.X-from.X);
                 int x=to.X+(int)(300*Math.Cos(angle)),y=to.Y+(int)(300*Math.Sin(angle));
-                to.broadcastPacket(new FlyToLocation(to,x,y,to.Z,0));
-                if(to is Player flown)flown.Session.Shift(new(x,y,to.Z,to.Heading));else to.setXYZ(x,y,to.Z);
+                var landing=Route.End(to,x,y,to.Z);(x,y)=(landing.getX(),landing.getY());int height=landing.getZ();
+                to.broadcastPacket(new FlyToLocation(to,x,y,height,0));
+                if(to is Player flown)flown.Session.Shift(new(x,y,height,to.Heading));else to.setXYZ(x,y,height);
                 break;
             case "Teleport":to.teleToLocation(e.Int("x"),e.Int("y"),e.Int("z"));break;
             case "Escape":to.teleToLocation(TeleportWhereType.TOWN);break;
@@ -801,8 +803,9 @@ internal static class SkillCaster
             case "DOOR_TREASURE":return on is Door or Npc{T.Kind:"Chest"};
         }
         if(!skill.isBad())return on is not Npc n||!n.IsEnemy||force||skill.Target=="ONE";
-        if(on==who||who.isInsideZone(ZoneId.PEACE)&&on is Player)return false;
-        return on switch{Npc n=>n.isAutoAttackable(who)||force&&n.T.Attackable,Player p=>p.isAutoAttackable(who),Door d=>d.isEnemy(),_=>false};
+        if(on==who)return false;
+        if(on.isPlayable())return Outlaws.MayCurse(who,on,force);
+        return on switch{Npc n=>n.isAutoAttackable(who)||force&&n.T.Attackable,Door d=>d.isEnemy(),_=>false};
     }
     /// <summary>What a skill acts on: the caster, its companion, its master or whatever it has picked.</summary>
     internal static Creature? Resolve(Creature who,Skill skill)=>skill.Target switch
@@ -819,6 +822,7 @@ internal static class SkillCaster
         var hits=Targets(who,on,skill);
         foreach(var t in hits)SkillEffects.Apply(skill,who,t,0);
         SkillEffects.ApplySelf(skill,who);
+        if(skill.isBad())Outlaws.Cast(who,hits,skill);
         GameWorld.Current.Events.SkillSeen(who,skill,[..hits]);
     }
     /// <summary>
@@ -843,6 +847,7 @@ internal static class SkillCaster
     internal static bool Cast(Creature who,Skill? skill)
     {
         if(skill==null||Obstacle(who,skill) is not null)return No(who,Obstacle(who,skill)!);
+        if(who.asPlayer()?.getKarma()>0&&!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_TELEPORT&&skill.Has("Escape","Teleport","TeleportToTarget"))return No(who,"karma");
         if(!Vessels.Permits(who,skill)||who.asPlayer() is {} noble&&!OlympiadRules.Allows(noble,skill))return No(who,"not allowed on a vessel or in the Olympiad");
         var target=Resolve(who,skill);
         if(target==null)return No(who,"no target");
@@ -865,6 +870,14 @@ internal static class SkillCaster
                 ThreadPool.schedule(Retry,500);
             }
             return true;
+        }
+        if(range>0&&!(skill.Target=="GROUND"&&who is Player{Spot:{} spot}?GeoEngine.getInstance().canSeeTarget(who,spot):target==who||GeoEngine.getInstance().canSeeTarget(who,target)))
+        {
+            (who as Player)?.sendPacket(SystemMessageId.CANNOT_SEE_TARGET);return No(who,"cannot see the target");
+        }
+        if(skill.Has("EnemyCharge")&&target!=who&&!GeoEngine.getInstance().canMoveToTarget(who,target))
+        {
+            (who as Player)?.sendPacket(SystemMessageId.THE_TARGET_IS_LOCATED_WHERE_YOU_CANNOT_CHARGE);return No(who,"cannot charge there");
         }
         if(who is Player leader&&(!Siege.Allows(leader,skill,target)||!PetCalls.Allowed(leader,skill)))return No(who,"siege or pet rule");
         if(who is Player&&SkillConditions.Fails(who,skill,target) is {} unmet)return No(who,"condition "+unmet);
@@ -954,7 +967,7 @@ internal static class SkillCaster
         }
         SkillEffects.ApplySelf(skill,who);});
         (who as Player)?.Paid();
-        who.Effects.OnCast(skill,target);
+        Outlaws.Cast(who,hits,skill);who.Effects.OnCast(skill,target);
         (who as Player)?.Session.Used(skill,target);
         if(who is Player shooter&&target!=who&&hits.Contains(target))Shots.Spelled(shooter,target,skill);
         GameWorld.Current.Events.SkillSeen(who,skill,[..hits]);
@@ -980,13 +993,11 @@ internal static class SkillCaster
     {
         // A trap spares whomever its owner would spare; of all others only the outlaws are fair game.
         if(a is TrapNpc{Owner:not null} trap)return !trap.Preys(b);
-        if(a==b)return true;
-        if(a.isPlayable()&&b.isPlayable())return a.asPlayer()==b.asPlayer()||a.asPlayer()!.Q.Group is {} g&&g==b.asPlayer()!.Q.Group;
-        return !a.isPlayable()&&!b.isPlayable()&&(a is not Npc n||b is not Npc m||n.isMonster()==m.isMonster());
+        return Outlaws.Friend(a,b);
     }
     static bool Admits(Skill s,Creature from,Creature to)=>s.AffectObject switch
     {
-        "NOT_FRIEND"=>!Friend(from,to)&&!(to is Npc n&&!n.IsEnemy&&!n.isAttackable()),
+        "NOT_FRIEND"=>(from is TrapNpc{Owner:not null}?!Friend(from,to):Outlaws.Foe(from,to))&&!(to is Npc n&&!n.IsEnemy&&!n.isAttackable()),
         "FRIEND" or "FRIEND_PC"=>Friend(from,to),"CLAN"=>from is Npc a&&to is Npc b&&(a==b||a.isInMyClan(b)),
         "UNDEAD_REAL_ENEMY"=>!Friend(from,to)&&to is Npc {T.Race:"UNDEAD"},"HIDDEN_PLACE"=>to is Door{Stealthy:true},_=>true
     };
@@ -997,8 +1008,11 @@ internal static class SkillCaster
         int range=s.getAffectRange();
         int limit=int.MaxValue;
         if(s.AffectLimit.Split('-') is [var low,var extra,..]&&int.TryParse(low,out int l)&&int.TryParse(extra,out int x)&&l+x>0)limit=l+(x>0?Rnd.get(x):0);
-        var centre=s.Scope is "POINT_BLANK" or "FAN" or "SQUARE_PB" or "PARTY" or "PLEDGE"?from:target;
         IEnumerable<Creature> all;
+        // Walls and closed doors shelter from what works on an area.
+        var geo=GeoEngine.getInstance();IPositionable eye=s.Scope is "RANGE" or "RANGE_SORT_BY_HP" or "RING_RANGE"?s.Target=="GROUND"&&(from as Player)?.Spot is {} ground?ground:target:from;
+        bool sheltered=s.Scope is not ("PARTY" or "PARTY_PLEDGE" or "PLEDGE" or "PARTY_PLEDGE_ALLY" or "SUMMON_EXCEPT_MASTER");
+        bool Open(Creature c)=>!sheltered||c==eye||c==target&&eye==target||geo.canSeeTarget(eye.getX(),eye.getY(),eye.getZ(),c.X,c.Y,c.Z,from.InstanceId);
         switch(s.Scope)
         {
             case "POINT_BLANK":
@@ -1031,6 +1045,6 @@ internal static class SkillCaster
             default:return [target];
         }
         bool fallen=s.Has("Sweeper","ConsumeBody")||s.AffectObject=="OBJECT_DEAD_NPC_BODY";
-        return all.Where(c=>(fallen?c is Npc&&c.isDead():!c.isDead())&&c.InstanceId==from.InstanceId&&(centre==from||c==target||true)&&Admits(s,from,c)).Distinct().Take(limit).ToList();
+        return all.Where(c=>(fallen?c is Npc&&c.isDead():!c.isDead())&&c.InstanceId==from.InstanceId&&Admits(s,from,c)&&Open(c)).Distinct().Take(limit).ToList();
     }
 }

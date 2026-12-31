@@ -6,9 +6,9 @@ namespace HighFiveWorld;
 /// <summary>What the clan window asks for: members, ranks, crests, titles, wars and alliances.</summary>
 internal static class Pledges
 {
-    const int WAR_LEVEL=3,WAR_MEMBERS=15,MOST_WARS=30,CREST=256,CREST_LARGE=2176,CREST_ALLY=192,TITLE=16,ALLIES=3,LOWEST_RANK=9,NEAR=30000;
+    const int WAR_LEVEL=3,MOST_WARS=30,CREST=256,CREST_LARGE=2176,CREST_ALLY=192,TITLE=16,LOWEST_RANK=9,NEAR=30000;
     static long Seconds=>GameWorld.Millis/1000;
-    static long Tomorrow=>Seconds+86400;
+    static long After(int days)=>Seconds+days*86400L;
     static ClanRegistry Clans(Player p)=>p.Q.Clans!;
     static bool No(Player p,M id){p.sendPacket(id);return false;}
     static bool Yes(Player p,M id){p.sendPacket(id);return true;}
@@ -144,7 +144,7 @@ internal static class Pledges
         if(Member(p,name) is not {} m||m.Id==c.Founder)return false;
         var there=People.Playing(m.Id);
         if(there?.isInCombat()==true)return No(p,M.A_CLAN_MEMBER_MAY_NOT_BE_DISMISSED_DURING_COMBAT);
-        Clans(p).Remove(c,m.Id,Tomorrow);c.NoMembersUntil=Tomorrow;
+        Clans(p).Remove(c,m.Id,After(PlayerConfig.ALT_CLAN_JOIN_DAYS));c.NoMembersUntil=After(PlayerConfig.ALT_CLAN_JOIN_DAYS);
         Tell(c,new SystemMessage(M.CLAN_MEMBER_S1_HAS_BEEN_EXPELLED).addString(m.Name));
         foreach(var o in Online(c))o.Post(Packet((int)ServerPackets.PLEDGE_SHOW_MEMBER_LIST_DELETE,m.Name));
         p.sendPacket(M.YOU_HAVE_SUCCEEDED_IN_EXPELLING_THE_CLAN_MEMBER);p.sendPacket(M.AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER);
@@ -187,7 +187,7 @@ internal static class Pledges
     {
         if(p.getClan() is not {} c)return false;
         const M weak=M.A_CLAN_WAR_CAN_ONLY_BE_DECLARED_IF_THE_CLAN_IS_LEVEL_3_OR_ABOVE_AND_THE_NUMBER_OF_CLAN_MEMBERS_IS_FIFTEEN_OR_GREATER;
-        bool Strong(Clan x)=>x.Level>=WAR_LEVEL&&Clans(p).CountMembers(x.Id)>=WAR_MEMBERS;
+        bool Strong(Clan x)=>x.Level>=WAR_LEVEL&&Clans(p).CountMembers(x.Id)>=PlayerConfig.ALT_CLAN_MEMBERS_FOR_WAR;
         if(!Strong(c))return No(p,weak);
         if(!p.hasAccess(ClanAccess.WAR_DECLARATION))return No(p,M.YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT);
         if(Clans(p).Named(name) is not {} foe)return No(p,M.A_CLAN_WAR_CANNOT_BE_DECLARED_AGAINST_A_CLAN_THAT_DOES_NOT_EXIST);
@@ -244,7 +244,7 @@ internal static class Pledges
         if(other.AllianceCooldown>Seconds&&other.AllianceBan==AllyBan.Was_Dismissed)return No(p,M.A_CLAN_THAT_HAS_WITHDRAWN_OR_BEEN_EXPELLED_CANNOT_ENTER_INTO_AN_ALLIANCE_WITHIN_ONE_DAY_OF_WITHDRAWAL_OR_EXPULSION);
         if(p.isInsideZone(ZoneId.SIEGE)&&target.isInsideZone(ZoneId.SIEGE))return No(p,M.THE_OPPOSING_CLAN_IS_PARTICIPATING_IN_A_SIEGE_BATTLE);
         if(c.Wars.Contains(other.Id)||other.Wars.Contains(c.Id))return No(p,M.YOU_MAY_NOT_ALLY_WITH_A_CLAN_YOU_ARE_CURRENTLY_AT_WAR_WITH_THAT_WOULD_BE_DIABOLICAL_AND_TREACHEROUS);
-        return Allies(p,c.Id).Length<ALLIES||No(p,M.YOU_HAVE_EXCEEDED_THE_LIMIT);
+        return Allies(p,c.Id).Length<PlayerConfig.ALT_MAX_NUM_OF_CLANS_IN_ALLY||No(p,M.YOU_HAVE_EXCEEDED_THE_LIMIT);
     }
     static bool Invite(Player p,int id)
     {
@@ -266,7 +266,7 @@ internal static class Pledges
         from.sendPacket(M.THAT_PERSON_HAS_BEEN_SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST);p.sendPacket(M.YOU_HAVE_ACCEPTED_THE_ALLIANCE);
         Refresh(c);p.store();return true;
     }
-    static void Part(Clan c,AllyBan why){c.AllyId=0;c.AllianceName=null;c.AllyCrestId=0;c.AllianceCooldown=why==AllyBan.None?0:Tomorrow;c.AllianceBan=why;Refresh(c);}
+    static void Part(Clan c,AllyBan why){c.AllyId=0;c.AllianceName=null;c.AllyCrestId=0;c.AllianceCooldown=why==AllyBan.None?0:After(why==AllyBan.Was_Dismissed?PlayerConfig.ALT_ALLY_JOIN_DAYS_WHEN_DISMISSED:PlayerConfig.ALT_ALLY_JOIN_DAYS_WHEN_LEAVED);c.AllianceBan=why;Refresh(c);}
     static bool Withdraw(Player p)
     {
         if(p.getClan() is not {} c)return No(p,M.YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION);
@@ -284,7 +284,7 @@ internal static class Pledges
         if(other==c)return No(p,M.ALLIANCE_LEADERS_CANNOT_WITHDRAW);
         if(other.AllyId!=c.AllyId)return No(p,M.DIFFERENT_ALLIANCE);
         if(Fighting(p,other))return No(p,M.YOU_CANNOT_BANISH_A_CLAN_FROM_AN_ALLIANCE_WHILE_THE_CLAN_IS_PARTICIPATING_IN_A_SIEGE);
-        c.AllianceCooldown=Tomorrow;c.AllianceBan=AllyBan.Dismissed_Someone;Part(other,AllyBan.Was_Dismissed);p.store();
+        c.AllianceCooldown=After(PlayerConfig.ALT_ALLY_JOIN_DAYS_WHEN_DISMISSED);c.AllianceBan=AllyBan.Dismissed_Someone;Part(other,AllyBan.Was_Dismissed);p.store();
         return Yes(p,M.YOU_HAVE_SUCCEEDED_IN_EXPELLING_THE_CLAN);
     }
     static bool Dissolve(Player p)

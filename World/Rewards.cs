@@ -5,20 +5,64 @@ namespace HighFiveWorld;
 internal static class Rewards
 {
     /// <summary>A pet and the penance of a chaotic character take their part of experience won in battle.</summary>
-    static void Earn(Player p,double xp,double sp){var (left,skill)=Divide(p,xp,sp);p.addExpAndSp(left,skill);}
-    internal static (long Xp,long Sp) Divide(Player p,double xp,double sp)
+    static void Earn(Player p,double xp,double sp,bool bonuses){var (left,skill)=Divide(p,xp,sp,bonuses);p.addExpAndSp(left,skill);}
+    internal static (long Xp,long Sp) Divide(Player p,double xp,double sp,bool bonuses=true)
     {
-        double luck=Esteem.Rate(p);xp*=luck;sp*=luck;
-        if(p.Beast is not {} s)return (DragonPet.Award(p.Q,Penitent.Award(p.Q,(long)Math.Round(xp))),(long)Math.Round(sp));
-        if(s is Servitor servitor)return ((long)Math.Round(xp*servitor.XpRate),(long)Math.Round(sp));
-        if(s is not Pet pet||pet.isDead()||pet.InstanceId!=p.InstanceId||pet.calculateDistance2D(p)>PlayerConfig.ALT_PARTY_RANGE)return ((long)Math.Round(xp),(long)Math.Round(sp));
-        long hisXp=(long)Math.Round(xp*pet.Share),hisSp=(long)Math.Round(sp*pet.Share);
-        pet.Earn(hisXp,hisSp);
-        return ((long)Math.Round(xp)-hisXp,(long)Math.Round(sp)-hisSp);
+        if(bonuses){xp*=p.ExpBonus;sp*=p.SpBonus;}
+        if(p.Beast is not Pet pet||pet.InstanceId!=p.InstanceId||pet.calculateDistance3D(p)>=PlayerConfig.ALT_PARTY_RANGE)
+            return (DragonPet.Award(p.Q,Penitent.Award(p.Q,(long)Math.Round(xp))),(long)Math.Round(sp));
+        if(!pet.isDead())pet.Earn((long)Math.Round(xp*pet.Share),(long)Math.Round(sp*pet.Share));
+        double own=1-Math.Min(1,Math.Max(0,pet.Share));
+        return ((long)Math.Round(xp*own),(long)Math.Round(sp*own));
     }
-    static readonly double[] PartyBonus=[1.0,1.10,1.20,1.30,1.40,1.50,2.0,2.10,2.20];
-    /// <summary>Party members further below the strongest member get nothing.</summary>
-    const int PARTY_LEVEL_GAP=20;
+    /// <summary>What a servitor leaves its owner of the experience.</summary>
+    static double Toll(Player p)=>p.Beast is Servitor s?s.XpRate:1;
+    static readonly double[] PartyBonus=[1.0,1.30,1.39,1.50,1.54,1.58,1.63,1.67];
+    internal static double Together(int members)=>members<2?1:PartyBonus[Math.Min(members,PartyBonus.Length)-1];
+    /// <summary>Who of a group gets a part, by the rule of the configuration.</summary>
+    static List<Player> Valid(List<Player> members,int top)
+    {
+        double sum=members.Sum(m=>(double)m.getLevel()*m.getLevel());
+        double Square(Player m)=>(double)m.getLevel()*m.getLevel();
+        return PlayerConfig.PARTY_XP_CUTOFF_METHOD switch
+        {
+            "LEVEL"=>members.FindAll(m=>top-m.getLevel()<=PlayerConfig.PARTY_XP_CUTOFF_LEVEL),
+            "PERCENTAGE"=>members.FindAll(m=>Square(m)*100>=sum*PlayerConfig.PARTY_XP_CUTOFF_PERCENT),
+            "AUTO"=>members.Count<2?members:members.FindAll(m=>Square(m)>=Math.Floor(sum/(members.Count*members.Count))),
+            _=>members
+        };
+    }
+    static double Cutoff(int behind)
+    {
+        if(PlayerConfig.PARTY_XP_CUTOFF_METHOD!="HIGHFIVE")return 1;
+        var gaps=PlayerConfig.PARTY_XP_CUTOFF_GAPS;
+        for(int i=0;2*i+1<gaps.Length&&i<PlayerConfig.PARTY_XP_CUTOFF_GAP_PERCENTS.Length;i++)
+            if(behind>=gaps[2*i]&&behind<=gaps[2*i+1])return PlayerConfig.PARTY_XP_CUTOFF_GAP_PERCENTS[i]/100.0;
+        return 0;
+    }
+    /// <summary>Experience and skill points of a kill by a character or group of a level that did a part of the damage.</summary>
+    internal static (double Xp,double Sp) Worth(Species of,int level,double part)
+    {
+        int diff=level-of.Level;
+        if(Math.Abs(diff)>=RatesConfig.MONSTER_EXP_MAX_LEVEL_DIFFERENCE)return (0,0);
+        double scale=LevelScale(level,of.Level)*part;
+        return (Math.Max(0,(long)(of.Xp*RatesConfig.RATE_XP))*scale,Math.Max(0,(int)(of.Sp*RatesConfig.RATE_SP))*scale);
+    }
+    /// <summary>Points of vitality a kill costs, as a negative number.</summary>
+    internal static double Effort(Species of,double damage,double life)
+    {
+        double xp=(long)(of.Xp*RatesConfig.RATE_XP);
+        return damage<=0||xp<=0||of.Level<=0||of.Hp<=0?0:-Math.Min(damage,life)*100*xp/(of.Hp*9.0*of.Level*of.Level);
+    }
+    static bool Tiring(Species of)=>of.Kind!="RaidBoss"||PlayerConfig.RAIDBOSS_USE_VITALITY;
+    /// <summary>A creature that only its own character could fight.</summary>
+    internal static long Alone(Player p,Species of)
+    {
+        var (xp,sp)=Worth(of,p.getLevel(),1);bool tiring=Tiring(of);
+        var (left,skill)=Divide(p,xp*Toll(p),sp,tiring);p.Learn(left,skill);
+        if(xp>0&&tiring)p.updateVitalityPoints(Effort(of,of.Hp,of.Hp),true,false);
+        return left;
+    }
     internal static void Distribute(Npc npc,Creature killer)
     {
         var damage=new Dictionary<Player,long>();
@@ -41,31 +85,36 @@ internal static class Rewards
             if(leader!=null&&Near(npc,leader))winner=leader;
         }
         double extra=npc.Overhit>0&&npc.getMostDamager()==best?Math.Min(25,npc.Overhit*100/npc.getMaxHp())/100:0;
+        bool tiring=Tiring(npc.T);
         foreach(var side in sides)
         {
-            long dealt=side.Sum(d=>d.Value);
+            long dealt=side.Sum(d=>d.Value);double part=(double)dealt/total;
             if(side.Key is Player solo)
             {
                 if(solo.isDead())continue;
-                double share=(double)dealt/total,scale=LevelScale(solo.getLevel(),npc.getLevel());
-                double xp=npc.T.Xp*share*scale,sp=npc.T.Sp*share*scale;
-                if(solo==best)xp*=1+extra;
-                if(xp>0||sp>0)Earn(solo,xp,sp);
+                var (xp,sp)=Worth(npc.T,solo.getLevel(),part);
+                xp*=Toll(solo);if(solo==best)xp*=1+extra;
+                if(xp>0||sp>0)Earn(solo,xp,sp,tiring);
+                if(xp>0&&tiring)solo.updateVitalityPoints(Effort(npc.T,dealt,npc.getMaxHp()),true,false);
                 continue;
             }
             var members=(side.Key is CommandChannel channel?channel.getMembers():((Party)side.Key).getMembers()).Where(m=>!m.isDead()&&Near(npc,m)).ToList();
             if(members.Count==0)continue;
             int top=members.Max(m=>m.getLevel());
-            var level=LevelScale(top,npc.getLevel());
-            double partyShare=(double)dealt/total;
-            double partyXp=npc.T.Xp*partyShare*level,partySp=npc.T.Sp*partyShare*level;
+            var (partyXp,partySp)=Worth(npc.T,top,part);
+            // The server takes the part of the damage twice when others helped.
+            partyXp*=part;partySp*=part;
             if(side.Any(d=>d.Key==best))partyXp*=1+extra;
-            var valid=members.Where(m=>top-m.getLevel()<=PARTY_LEVEL_GAP).ToList();
-            double bonus=PartyBonus[Math.Min(valid.Count,PartyBonus.Length)-1],weight=valid.Sum(m=>(double)m.getLevel()*m.getLevel());
+            var valid=Valid(members,top);
+            if(valid.Count==0)continue;
+            bool several=valid.Count>1;double bonus=Together(valid.Count),weight=valid.Sum(m=>(double)m.getLevel()*m.getLevel());
+            double tired=Effort(npc.T,dealt,npc.getMaxHp())*RatesConfig.RATE_PARTY_XP/valid.Count;
             foreach(var m in valid)
             {
-                double part=(double)m.getLevel()*m.getLevel()/weight*bonus;
-                Earn(m,partyXp*part,partySp*part);
+                double share=(double)m.getLevel()*m.getLevel()/weight*bonus*Toll(m)*Cutoff(top-m.getLevel());
+                double xp=partyXp*share*(several?RatesConfig.RATE_PARTY_XP:1),sp=partySp*share*(several?RatesConfig.RATE_PARTY_SP:1);
+                if(xp>0||sp>0)Earn(m,xp,sp,tiring);
+                if(xp>0)m.updateVitalityPoints(tired,true,false);
             }
         }
         Roll(npc,winner);
@@ -95,12 +144,6 @@ internal static class Rewards
         };
         return Zone.Types.GetValueOrDefault(other)??chest;
     }
-    /// <summary>What a spoiled monster leaves for the one who searches it, null when there is nothing.</summary>
-    internal static (int Id,long Count)[]? Spoil(Species of)
-    {
-        var all=of.Spoils.Where(l=>Rnd.nextDouble()*100<l.Probability).Select(l=>(l.Id,(long)Rnd.get(l.Min,l.Max))).Where(l=>l.Item2>0).ToArray();
-        return all.Length>0?all:null;
-    }
     /// <summary>Whether a player may search a corpse: who spoiled it may, and the party.</summary>
     internal static bool Spoiled(Player p,Npc corpse,bool tell)
     {
@@ -116,23 +159,25 @@ internal static class Rewards
         if(why is {} said&&tell)p.sendPacket(said);
         return why==null;
     }
-    internal static void Hand(Player p,int id,long count,WorldObject from){if(!PartyLoot.Share(p,id,count,null,from))p.addItem(ItemProcessType.LOOT,id,count,from,true);}
+    /// <summary>Whether the settings bring loot straight to the bag. What flying creatures leave always goes there, nobody could reach it.</summary>
+    internal static bool Fetched(Npc npc,int item)
+    {
+        bool herb=ItemData.getInstance().getTemplate(item)?.hasExImmediateEffect()==true;
+        return PlayerConfig.AUTO_LOOT_ITEM_IDS.Contains(item)||npc.T.Flying||(herb?PlayerConfig.AUTO_LOOT_HERBS:npc.isRaid()?PlayerConfig.AUTO_LOOT_RAIDS:PlayerConfig.AUTO_LOOT);
+    }
+    internal static void Hand(Player p,int id,long count,WorldObject from)
+    {
+        if(ItemData.getInstance().getTemplate(id) is {} t&&t.hasExImmediateEffect()){foreach(var holder in t.Skills)holder.getSkill().applyEffects(p,p);return;}
+        if(!PartyLoot.Share(p,id,count,null,from))p.addItem(ItemProcessType.LOOT,id,count,from,true);
+    }
+    internal static Leavings.Kill Of(Npc npc,Player? to)=>new(npc.isRaid(),npc.getLevel(),to,to?.getLevel()??npc.getLevel(),npc.Sown&&npc.Seed?.isAlternative()==false);
     internal static void Roll(Npc npc,Species table,Player? to)
     {
         if(to==null)return;
-        foreach(var group in table.Drops)
+        foreach(var (item,count) in Leavings.Drops(table,Of(npc,to)))
         {
-            if(Rnd.nextDouble()*100>=group.Chance)continue;
-            double at=Rnd.nextDouble()*100;
-            foreach(var option in group.Options)
-            {
-                if(at>=option.Probability){at-=option.Probability;continue;}
-                long count=Rnd.get((int)option.Min,(int)option.Max);
-                Drop(npc,to,option.Id,count);
-                if(npc.isRaid())
-                    npc.broadcastPacket(new SystemMessage(SystemMessageId.C1_DIED_AND_DROPPED_S3_S2).addNpcName(npc).addItemName(option.Id).addLong(count));
-                break;
-            }
+            if(Fetched(npc,item))Hand(to,item,count,npc);else Drop(npc,to,item,count);
+            if(npc.isRaid())npc.broadcastPacket(new SystemMessage(SystemMessageId.C1_DIED_AND_DROPPED_S3_S2).addNpcName(npc).addItemName(item).addLong(count));
         }
     }
 }

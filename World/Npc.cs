@@ -18,7 +18,7 @@ internal class Npc:Creature
     internal readonly Dictionary<Creature,AggroInfo> Hate=[];
     internal readonly HashSet<Creature> Seen=[];
     internal long LastDamaged,SpawnTime;
-    internal int KillDelay=5000;
+    internal int KillDelay=2500;
     internal int Spoiler;
     /// <summary>What the spoiled corpse still holds.</summary>
     internal virtual (int Id,long Count)[]? Sweep {get;set;}
@@ -48,6 +48,10 @@ internal class Npc:Creature
     readonly NpcVariables variables=new();
     ScheduledFuture? despawnTask;
     internal ScheduledFuture? DecayTask;
+    /// <summary>Whether a killing blow may take all its health at once, and whether its followers come with it.</summary>
+    internal bool Lethalable=true,Escorted=true;
+    public void setLethalable(bool v)=>Lethalable=v;
+    public void enableMinions(bool v)=>Escorted=v;
 
     public Npc(Species species)
     {
@@ -110,11 +114,14 @@ internal class Npc:Creature
     public void setLHandId(int id){leftHand=id;if(Present)broadcastInfo();}
     public void setRHandId(int id){rightHand=id;if(Present)broadcastInfo();}
     public int getRightHandItem()=>rightHand;
+    // The level is the creature's own: a pet outgrows its species.
+    double Accuracy=>Math.Sqrt(T.Dex)*6+getLevel()+(getLevel()>77?getLevel()-76:0)+Math.Max(0,getLevel()-69);
+    double Evasion=>Math.Sqrt(T.Dex)*6+getLevel()+(getLevel()>69?getLevel()-67:0);
     public override double BaseStat(string stat)=>stat switch
     {
         "maxHp"=>T.Hp,"maxMp"=>T.MaxMp,"pAtk"=>T.Power,"mAtk"=>T.MagicPower,"pDef"=>T.Defense,"mDef"=>T.MagicDefense,
         "pAtkSpd"=>T.Speed,"mAtkSpd"=>T.CastSpeed,"runSpd"=>T.Run,"walkSpd"=>T.Walk,"regHp"=>T.HpRegen,"regMp"=>T.MpRegen,
-        "accCombat"=>Math.Sqrt(T.Dex)*6+T.Level+Math.Max(0,T.Level-77)+Math.Max(0,T.Level-69),"rEvas"=>Math.Sqrt(T.Dex)*6+T.Level+(T.Level>=70?(T.Level-69)*(T.Level>=78?1.2:1):0),
+        "accCombat"=>Accuracy,"rEvas"=>Evasion,
         "critRate"=>T.Critical*10*GearData.Bonus("DEX",T.Dex),"mCritRate"=>10*GearData.Bonus("WIT",T.Wit),_=>0
     };
     public override bool isNpc()=>true;
@@ -133,7 +140,7 @@ internal class Npc:Creature
     internal Func<Player,bool>? Prey;
     internal Action? Fallen,Wounded;
     internal int Toughness=1;
-    public virtual bool isAutoAttackable(Creature? by)=>Prey!=null?by?.asPlayer() is {} foe&&Prey(foe):T.Kind=="Block"?by is not Player p||p.getBlockCheckerArena()>-1:IsEnemy&&autoAttackable;
+    public virtual bool isAutoAttackable(Creature? by)=>Prey!=null?by?.asPlayer() is {} foe&&Prey(foe):T.Kind=="Block"?by is not Player p||p.getBlockCheckerArena()>-1:T.Kind=="FriendlyNpc"?autoAttackable&&by?.isPlayable()!=true&&by is not Npc{T.Kind:"FriendlyNpc"}:IsEnemy&&autoAttackable;
     public bool isAggressive()=>T.Aggro>0&&isAttackable();
     public int getAggroRange()=>T.AggroRange;
     public string getAiType()=>T.AiType;
@@ -142,6 +149,7 @@ internal class Npc:Creature
 
     public SpawnPoint? getSpawn()=>Point;
     public void setSpawn(SpawnPoint? p)=>Point=p;
+     
     public bool isDecayed()=>decayed;
     public void setDecayed(bool v)=>decayed=v;
     public NpcVariables getVariables()=>variables;
@@ -188,6 +196,8 @@ internal class Npc:Creature
     public override bool isInCombat()=>Hate.Count>0&&(getAI().getIntention() is Intention.ATTACK or Intention.CAST||GameWorld.Now-LastDamaged<15000);
     public virtual void addDamageHate(Creature? who,long damage,long threat)
     {
+        // Allies of the players never turn on them or on each other.
+        if(T.Kind=="FriendlyNpc"&&(who?.isPlayable()==true||who is Npc{T.Kind:"FriendlyNpc"}))return;
         if(who==null||who==this)return;
         if(!Hate.TryGetValue(who,out var info))Hate[who]=info=new(who);
         info.Damage+=damage;info.Hate+=threat;
@@ -248,7 +258,7 @@ internal class Npc:Creature
     {
         if(isDead()||T.Kind=="Block")return false;
         var player=killer?.asPlayer();
-        if(Spoiler!=0)Sweep=Rewards.Spoil(T);
+        if(Spoiler!=0)Sweep=Leavings.Spoil(T,Rewards.Of(this,player));
         base.doDie(killer);
         getAI().Dead();Fallen?.Invoke();
         cancelDespawn();
@@ -257,6 +267,8 @@ internal class Npc:Creature
         if(player!=null&&isAttackable())
         {
             bool summon=killer!.isSummon();
+            // Quests hear of it at the next beat, so that their items fall with the rest of the loot. Java lets them wait as long as the scripts.
+            ThreadPool.schedule(()=>GameWorld.Current.Events.Credited(this,player,summon),1);
             if(KillDelay<=0)GameWorld.Current.Events.Killed(this,player,summon);
             else ThreadPool.schedule(()=>GameWorld.Current.Events.Killed(this,player,summon),KillDelay);
         }
@@ -311,7 +323,7 @@ internal class Npc:Creature
         if(getAI() is NpcAI mind)mind.GlobalAggro=-10;SpawnTime=GameWorld.Now;
         getAI().setIntentionActive();
         if(Summoned)ThreadPool.schedule(()=>Summoned=false,2000);
-        SpawnRules.Apply(this);
+        Escorted=Lethalable=true;SpawnRules.Apply(this);
         GameWorld.Current.Events.Spawned(this);
         if(Present)WalkingManager.getInstance().onSpawn(this);
     }
@@ -319,7 +331,7 @@ internal class Npc:Creature
     /// <summary>Everything a unit forgets when it comes back.</summary>
     internal void ResetState()
     {
-        Effects.stopAllEffects();Hate.Clear();Seen.Clear();Overhit=0;Spoiler=0;Sweep=null;Unlocked=false;Seed=null;Seeder=0;Sown=false;Crop=null;KillDelay=5000;Target=null;
+        Effects.stopAllEffects();Hate.Clear();Seen.Clear();Overhit=0;Spoiler=0;Sweep=null;Unlocked=false;Seed=null;Seeder=0;Sown=false;Crop=null;KillDelay=2500;Target=null;
         variables.Clear();QuestVars.Clear();QuestHelpers.Clear();coreDisabled=false;canReturn=true;seesSilent=false;setInvul(false);setInvisible(false);base.setImmobilized(false);
         randomWalk=T.RandomWalk&&T.CanMove;setUndying(T.Undying);scriptValue=0;displayEffect=0;radius=height=null;Running=false;
         enableAllSkills();ParalyzedUntil=0;summoner=null;summoned.Clear();
@@ -328,6 +340,8 @@ internal class Npc:Creature
     {
         ResetState();Point=at;
         X=at.getX();Y=at.getY();Z=at.getZ();Heading=heading;InstanceId=at.getInstanceId();
+        // Monsters stand on the ground, unless it lies far from where they were put.
+        if(isMonster()&&!T.Flying&&GeoEngine.getInstance().hasGeo(X,Y)&&!ZoneManager.getInstance().InWater(X,Y,Z)&&GeoEngine.getInstance().getHeight(X,Y,Z) is var ground&&Math.Abs(ground-Z)<300)Z=ground;
     }
     public void returnHome()
     {
@@ -360,7 +374,8 @@ internal class Npc:Creature
         if(receiver is Npc other)GameWorld.Current.Events.Received(name,this,other,reference);
     }
     public void showChatWindow(Player p)=>showChatWindow(p,0);
-    public void showChatWindow(Player p,int value)=>showChatWindow(p,value==0?OlympiadManager.Greeting(p,this,NpcDialogs.PathFor(this,0)):NpcDialogs.PathFor(this,value));
+    public void showChatWindow(Player p,int value){if(value!=0||!Stewards.Greet(p,this))ShowPage(p,value);}
+    void ShowPage(Player p,int value)=>showChatWindow(p,NpcDialogs.Outcast(p,this)??(value==0?OlympiadManager.Greeting(p,this,NpcDialogs.PathFor(this,0)):NpcDialogs.PathFor(this,value)));
     public void showChatWindow(Player p,string file)
     {
         var html=new NpcHtmlMessage(ObjectId);html.setFile(p,file);html.replace("%objectId%",ObjectId);p.sendPacket(html);p.sendPacket(ActionFailed.STATIC_PACKET);

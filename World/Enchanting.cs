@@ -137,7 +137,8 @@ internal static class Attributes
 {
     static readonly string[] names=["FIRE","WATER","WIND","EARTH","HOLY","DARK"];
     static readonly string[] kinds=["STONE","ROUGH_ORE","CRYSTAL","JEWEL","ENERGY"];
-    static readonly int[] levels=[3,3,6,9,12],chance=[50,50,30,20,10];
+    static readonly int[] levels=[3,3,6,9,12];
+    static readonly double[] chance=[PlayerConfig.ENCHANT_CHANCE_ELEMENT_STONE,PlayerConfig.ENCHANT_CHANCE_ELEMENT_STONE,PlayerConfig.ENCHANT_CHANCE_ELEMENT_CRYSTAL,PlayerConfig.ENCHANT_CHANCE_ELEMENT_JEWEL,PlayerConfig.ENCHANT_CHANCE_ELEMENT_ENERGY];
     static readonly int[] weapon=[0,25,75,150,175,225,300,325,375,450,475,525,600],armor=[0,12,30,60,72,90,120,132,150,180,192,210,240];
     const int FIRST=20,NEXT=5,LAYER=6,MOST=3;
     static readonly Lazy<Dictionary<int,(int Element,int Kind)>> stones=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","ElementalAttributeData.xml")).Elements("item")

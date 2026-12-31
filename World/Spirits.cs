@@ -27,10 +27,13 @@ internal sealed partial class Player
         if(isDead())return;
         var body=Realm.Jobs[Q.InitialJob];int level=getLevel();double grown=(level+89)/100.0;
         double pace=Sitting?1.5:!Session.Moving?1.1:Running?.7:1;
-        double Rate(string row,string stat,string by)=>Effects.Modify(stat,Math.Max(1,body.Rate(row,level)*grown*GearData.Bonus(by,(int)Stat(by))))*pace;
-        if(getCurrentHp()<getMaxHp()){spareHp+=Rate("hpRegen","regHp","CON")+extraHp;int whole=(int)spareHp;spareHp-=whole;if(whole!=0)setCurrentHp(getCurrentHp()+whole);}else spareHp=0;
-        if(getCurrentMp()<getMaxMp()){spareMp+=Rate("mpRegen","regMp","MEN")+extraMp;int whole=(int)spareMp;spareMp-=whole;if(whole!=0)setCurrentMp(getCurrentMp()+whole);}else spareMp=0;
-        if(getCurrentCp()<getMaxCp())setCurrentCp(getCurrentCp()+Rate("cpRegen","regCp","CON"));
+        // Near the own camp a besieger recovers half as fast again.
+        double camp=Siege.At(this) is {} siege&&siege.checkIsAttacker(getClan())&&siege.CampOf(getClan()) is {} tent&&calculateDistance3D(tent)<=200?1.5:1;
+        var tree=ZoneManager.getInstance().getZone<MotherTreeZone>(this);
+        double Rate(string row,string stat,string by,double more)=>Effects.Modify(stat,Math.Max(1,body.Rate(row,level)*grown*GearData.Bonus(by,(int)Stat(by))))*pace*more;
+        if(getCurrentHp()<getMaxHp()){spareHp+=Rate("hpRegen","regHp","CON",PlayerConfig.HP_REGEN_MULTIPLIER*camp*Stewards.Comfort(this,ClanHall.FUNC_RESTORE_HP,Castle.FUNC_RESTORE_HP))+(tree?.Hp??0)+extraHp;int whole=(int)spareHp;spareHp-=whole;if(whole!=0)setCurrentHp(getCurrentHp()+whole);}else spareHp=0;
+        if(getCurrentMp()<getMaxMp()){spareMp+=Rate("mpRegen","regMp","MEN",PlayerConfig.MP_REGEN_MULTIPLIER*camp*Stewards.Comfort(this,ClanHall.FUNC_RESTORE_MP,Castle.FUNC_RESTORE_MP))+(tree?.Mp??0)+extraMp;int whole=(int)spareMp;spareMp-=whole;if(whole!=0)setCurrentMp(getCurrentMp()+whole);}else spareMp=0;
+        if(getCurrentCp()<getMaxCp())setCurrentCp(getCurrentCp()+Rate("cpRegen","regCp","CON",PlayerConfig.CP_REGEN_MULTIPLIER));
     }
 
     // Force and souls fade when ten minutes pass without a change.
@@ -86,8 +89,6 @@ internal sealed partial class Player
     /// <summary>The spirit in the bracelet, the npc id of its looks, 0 without one.</summary>
     internal int Agathion {get;private set;}
     internal void Call(int agathion){Agathion=agathion;Changed();}
-    /// <summary>A skill made this character fair game for everyone.</summary>
-    internal bool Flagged=>Effects.Running("Flag");
     /// <summary>Lying on the ground and pretending.</summary>
     internal bool Feigning {get;private set;}
     internal void Feign()

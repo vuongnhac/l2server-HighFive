@@ -33,6 +33,8 @@ internal sealed class WorldSave
     public Dictionary<int,long> RaidRespawn {get;set;}=[];
     public Dictionary<int,CastleRecord> Castles {get;set;}=[];
     public Dictionary<int,FortRecord> Forts {get;set;}=[];
+    public Dictionary<int,HallRecord> Halls {get;set;}=[];
+    public List<HallAuction> HallAuctions {get;set;}=[];
     public ManorRecord? Manor {get;set;}
     public Dictionary<int,int> SwordTreasury {get;set;}=[];
 
@@ -115,18 +117,23 @@ internal sealed class GameWorld
         // Shops, warehouses, trainers and gatekeepers answer to everyone, so they stand in the shared world too.
         if(only==null)
         {
-            foreach(var type in Zone.Types.Values.Where(t=>t.Kind is "Merchant" or "Warehouse" or "Fisherman" or "PetManager" or "Teleporter" or "Trainer" or "Artefact" or "OlympiadManager" or "BroadcastingTower"))Events.Claim(type.Id);
+            foreach(var type in Zone.Types.Values.Where(t=>Stewards.Kinds.Contains(t.Kind)||t.Kind is "Merchant" or "Warehouse" or "Fisherman" or "PetManager" or "Teleporter" or "Trainer" or "Artefact" or "OlympiadManager" or "BroadcastingTower"))Events.Claim(type.Id);
             foreach(int id in Henna.Artists)Events.Claim(id);
             foreach(int id in ItemAuctions.Own.Brokers)Events.Claim(id);Service<Daily>();
         }
+        // Everything that can be fought stands there for all to see, with the treasures and the guards.
+        if(only==null)foreach(var type in Zone.Types.Values.Where(t=>t.Kind is "Monster" or "RaidBoss" or "GrandBoss" or "Chest" or "FriendlyMob" or "Guard"))Events.Claim(type.Id);
         // Escorts are spawned by their leader, so a script for the escort needs the leader here too.
         foreach(var type in Zone.Types.Values)if(!Events.Claimed.Contains(type.Id)&&type.Packs.Values.Any(p=>p.Any(m=>Events.Claimed.Contains(m.Id))))Events.Claim(type.Id);
         SpawnData.getInstance().Populate();
+        Service<DayAndNight>().Open();
         Service<IslandPopulation>().Open();
         if(only==null)foreach(var fort in FortManager.getInstance().getForts())fort.Populate();
         if(only==null)Service<Vessels>().OpenFerries();
         if(only==null)foreach(var castle in CastleManager.getInstance().getCastles())castle.getSiege().Plan();
-        if(only==null)Service<Olympiad>().Open();
+        if(only==null)DoorData.getInstance().OpenAll();
+        if(only==null){ClanHallTable.getInstance().Open();HallAuctions.Own.Open();}
+        if(only==null&&OlympiadConfig.OLYMPIAD_ENABLED)Service<Olympiad>().Open();
         foreach(var one in Save.Placed)Guard(()=>Placing.Raise(one));
         Bulletins.Start();
         return this;
@@ -138,7 +145,7 @@ internal sealed class GameWorld
     /// <summary>Static spawns sessions must leave to this world.</summary>
     internal IReadOnlySet<int> StaticSpawns=>statics??=Zone.Shared(Events.Claimed);
     /// <summary>Puts bosses and lairs into the save before the realm goes down.</summary>
-    internal void Close(){Current=this;Service<Vessels>().Store();GrandBossManager.getInstance().storeMe();}
+    internal void Close(){Current=this;foreach(var s in Scripts.Values.ToArray())Guard(s.onSave);Service<Vessels>().Store();GrandBossManager.getInstance().storeMe();}
     internal int NextId()=>nextId++;
     internal ScheduledFuture Schedule(Action run,long delay,long every)
     {
@@ -173,8 +180,8 @@ internal sealed class GameWorld
             foreach(var n in active)
             {
                 if(n.isDead()||!n.Present||n.RegenStopped)continue;
-                if(n.getCurrentHp()<n.getMaxHp()&&n.Stat("regHp")>0)n.setCurrentHp(n.getCurrentHp()+n.Stat("regHp"));
-                if(n.getCurrentMp()<n.getMaxMp())n.setCurrentMp(n.getCurrentMp()+n.Stat("regMp"));
+                if(n.getCurrentHp()<n.getMaxHp()&&n.Stat("regHp")>0)n.setCurrentHp(n.getCurrentHp()+n.Stat("regHp")*(n.isRaid()?NpcConfig.RAID_HP_REGEN_MULTIPLIER:PlayerConfig.HP_REGEN_MULTIPLIER));
+                if(n.getCurrentMp()<n.getMaxMp())n.setCurrentMp(n.getCurrentMp()+n.Stat("regMp")*(n.isRaid()?NpcConfig.RAID_MP_REGEN_MULTIPLIER:PlayerConfig.MP_REGEN_MULTIPLIER));
             }
         }
         if(SaveRequested){SaveRequested=false;Realm?.SaveWorld();}
@@ -212,7 +219,16 @@ internal sealed class GameWorld
         return [..set];
     }
     internal void Wake(Npc n)=>restless.Add(n);
-    IEnumerable<Creature> Fighters()=>Objects.Values.OfType<Creature>().Where(c=>!c.Effects.isEmpty()).Concat(players.Values.Where(p=>!p.Effects.isEmpty())).ToArray();
+    /// <summary>Everyone something works on. Those it no longer works on drop out with the next look.</summary>
+    readonly HashSet<Creature> affected=[];
+    internal void Affected(Creature c)=>affected.Add(c);
+    IEnumerable<Creature> Fighters()
+    {
+        affected.RemoveWhere(c=>c.Effects.isEmpty());
+        return affected.Where(c=>Objects.GetValueOrDefault(c.ObjectId)==c||c is Player p&&players.GetValueOrDefault(p.Q)==p).ToArray();
+    }
+    /// <summary>Units whose scripts want to know who comes into their sight.</summary>
+    internal readonly HashSet<Npc> Lookouts=[];
     internal bool TakePetName(int collar,string name){bool free=Save.PetNames.Add(collar+"/"+name.ToLowerInvariant());SaveRequested|=free;return free;}
     internal static void Guard(Action run)
     {
@@ -236,7 +252,7 @@ internal sealed class GameWorld
         InstanceManager.getInstance().Returned(p);ZoneManager.getInstance().Revalidate(p);
         Players.Raise(EventType.ON_PLAYER_LOGIN,p,new OnPlayerLogin(p));
         See(p);Show(p);Friends.Presence(p,true);Mail.Entered(p);if(p.P.Macros.Count>0)Macros.Send(p);
-        PetCalls.Return(p);Audience.Entered(p);Boards.Entered(p);Access.Entered(p);Bulletins.Entered(p);Esteem.Entered(p);
+        PetCalls.Return(p);Audience.Entered(p);Boards.Entered(p);Access.Entered(p);Bulletins.Entered(p);Esteem.Entered(p);ClanHallTable.Entered(p);p.Recover();
         if(p.P.Dimensional.Count>0)p.Post(Packets.ExNotifyPremiumItem());
         if(p.getClan() is {} clan)p.Post(PledgeSkills.List(clan));
         return p;
@@ -246,7 +262,7 @@ internal sealed class GameWorld
         Current=this;
         if(!p.Present)return;
         Barter.Cancel(p);p.Stall=null;Friends.Presence(p,false);PartyRooms.Gone(p);OlympiadManager.Gone(p);PetCalls.Part(p);p.Vessel?.Oust(p);
-        p.Leaving=true;p.getCubicList().stopAll();p.getTrap()?.deleteMe();Esteem.Left(p);
+        p.Leaving=true;p.getCubicList().stopAll();p.getTrap()?.deleteMe();Esteem.Left(p);p.P.LeftAt=Millis;
         p.getWorldInstance()?.onPlayerLogout(p);
         AerialCleftManager.getInstance().onLogout(p);if(p.getBlockCheckerArena()!=-1)HandysBlockCheckerManager.getInstance().onDisconnect(p);
         foreach(var script in Scripts.Values)script.CancelTimersOf(p);
@@ -274,6 +290,14 @@ internal sealed class GameWorld
         set.Add(o);
     }
     void Unplace(WorldObject o){if(placed.Remove(o,out var key))cells[key].Remove(o);}
+    /// <summary>The parts of the world somebody is in or next to. Nothing looks round anywhere else.</summary>
+    internal HashSet<(int,int)> Lively()
+    {
+        var all=new HashSet<(int,int)>();
+        foreach(var p in players.Values){var (x,y)=Cell(p.X,p.Y);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)all.Add((x+i,y+j));}
+        return all;
+    }
+    internal bool In(HashSet<(int,int)> parts,WorldObject o)=>parts.Contains(Cell(o.X,o.Y));
     internal IEnumerable<WorldObject> Around(int x,int y,int reach=1)
     {
         var (cx,cy)=Cell(x,y);
@@ -305,6 +329,7 @@ internal sealed class GameWorld
         if(o.Present)return;
         o.Present=true;Objects[o.ObjectId]=o;Place(o);
         if(o is Creature c)ZoneManager.getInstance().Revalidate(c);
+        if(o is Npc looker&&Events.Any(Hook.CREATURE_SEE,looker.getId()))Lookouts.Add(looker);
         if(o is Npc n and not Summon)getInstanceOf(o)?.AddNpc(n);
         Show(o);
     }
@@ -314,7 +339,7 @@ internal sealed class GameWorld
         if(!o.Present)return;
         Hide(o);o.Present=false;
         if(o is Creature c){c.Halt();ZoneManager.getInstance().Clear(c);}
-        Unplace(o);Objects.Remove(o.ObjectId);
+        Unplace(o);Objects.Remove(o.ObjectId);if(o is Npc looker)Lookouts.Remove(looker);
         foreach(var p in players.Values)if(p.Target==o)p.Target=null;
     }
     /// <summary>Drops the last references once a unit will never return.</summary>
@@ -372,6 +397,7 @@ internal static class World
     public static T? getFirstVisibleObjectInRange<T>(WorldObject from,int range) where T:WorldObject=>getVisibleObjectsInRange<T>(from,range).FirstOrDefault();
     public static T? getFirstVisibleObjectInRange<T>(WorldObject from,int range,Func<T,bool> test) where T:WorldObject=>getVisibleObjectsInRange<T>(from,range).FirstOrDefault(test);
     public static T? getFirstVisibleObjectInRange<T>(WorldObject from,Kind kind,int range,Func<T,bool> test) where T:WorldObject=>getVisibleObjectsInRange<T>(from,kind,range).FirstOrDefault(test);
+    public static T? getNearestVisibleObjectInRange<T>(WorldObject from,int range,Func<T,bool> test) where T:WorldObject=>getVisibleObjectsInRange<T>(from,range).Where(test).MinBy(o=>from.calculateDistance3D(o));
     public static bool forFirstVisibleObjectInRange<T>(WorldObject from,int range,Func<T,bool> test,Action<T> visit) where T:WorldObject
     {
         if(getFirstVisibleObjectInRange(from,range,test) is not {} hit)return false;

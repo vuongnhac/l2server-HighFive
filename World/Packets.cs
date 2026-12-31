@@ -10,7 +10,7 @@ internal static class Wired
     internal static byte[] Plain(ServerPackets op,params object[] fields)=>Packet((int)op,fields);
     internal static int Flag(bool v)=>v?1:0;
 }
-internal sealed class RelationChanged(WorldObject shown,Player who,int relation,bool attackable):RawPacket(Wired.Plain(ServerPackets.RELATION_CHANGED,1,shown.ObjectId,relation,Wired.Flag(attackable),who.getKarma(),0))
+internal sealed class RelationChanged(WorldObject shown,Player who,int relation,bool attackable):RawPacket(Wired.Plain(ServerPackets.RELATION_CHANGED,1,shown.ObjectId,relation,Wired.Flag(attackable),who.getKarma(),who.getPvpFlag()))
 {
     public RelationChanged(Player who,int relation,bool attackable):this(who,who,relation,attackable){}
     public const int RELATION_HAS_PARTY=0x20,RELATION_CLAN_MEMBER=0x40,RELATION_LEADER=0x80,RELATION_CLAN_MATE=0x100,RELATION_INSIEGE=0x200,RELATION_ATTACKER=0x400,
@@ -38,7 +38,13 @@ internal sealed class MagicSkillCanceled(int id):RawPacket(Packets.MagicSkillCan
 internal enum FlyType {THROW_UP,THROW_HORIZONTAL,DUMMY,CHARGE}
 internal sealed class FlyToLocation(Creature who,int x,int y,int z,FlyType type)
     :RawPacket(Wired.Plain(ServerPackets.FLY_TO_LOCATION,who.ObjectId,x,y,z,who.X,who.Y,who.Z,(int)type));
-internal sealed class SocialAction(int id,int action):RawPacket(Packets.SocialAction(id,action));
+internal sealed class ValidateLocation(Creature who):RawPacket(Wired.Plain(ServerPackets.VALIDATE_LOCATION,who.ObjectId,who.X,who.Y,who.Z,who.Heading));
+/// <summary>Changes the scenery: the battlefield of Freya breaks apart.</summary>
+internal sealed class ExChangeClientEffectInfo(int type,int key,int value):RawPacket(Extended(ServerPackets.EX_CHANGE_CLIENT_EFFECT_INFO,type,key,value))
+{
+    public static readonly ExChangeClientEffectInfo STATIC_FREYA_DEFAULT=new(0,0,1),STATIC_FREYA_DESTROYED=new(0,0,2);
+}
+internal sealed class SocialAction(int id,int action):RawPacket(Packets.SocialAction(id,action)){internal const int LEVEL_UP=2122;}
 internal sealed class Earthquake(int x,int y,int z,int intensity,int duration):RawPacket(Packets.Earthquake(x,y,z,intensity,duration));
 internal sealed class PlaySound(int kind,string file,int a,int b,int c,int d,int e):RawPacket(Packets.PlaySound(kind,file,a,b,c,d,e,0))
 {

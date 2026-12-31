@@ -41,7 +41,7 @@ internal sealed class StatSet
     public bool contains(string key)=>values.ContainsKey(key);
     public Dictionary<string,object> getSet()=>values;
     /// <summary>A bare object is a collection whose type got lost in translation: nothing could ever read it back.</summary>
-    public StatSet set(string key,object value){if(value.GetType()==typeof(object))throw new ArgumentException(key+" has no type");values[key]=value;return this;}
+    public StatSet set(string key,object value){if(value.GetType()==typeof(object)||value is JKeySet)throw new ArgumentException(key+" has no type");values[key]=value;return this;}
     public void remove(string key)=>values.Remove(key);
     public void merge(StatSet other){foreach(var (k,v) in other.values)values[k]=v;}
     object Need(string key)=>values.TryGetValue(key,out var v)?v:throw new ArgumentException("Missing parameter "+key);

@@ -190,7 +190,8 @@ internal sealed class FeedbackRecord
 /// <summary>Calls for help to the staff (PetitionManager). They live as long as the server runs, as in Java.</summary>
 internal sealed class Petitions
 {
-    const int PER_PLAYER=5,PENDING=25,LONGEST=255,TO_STAFF=6,TO_PLAYER=7,HERO_VOICE=17,LONGEST_FEEDBACK=1000,FEEDBACKS=1000;
+    static int PER_PLAYER=>PlayerConfig.MAX_PETITIONS_PER_PLAYER;static int PENDING=>PlayerConfig.MAX_PETITIONS_PENDING;
+    const int LONGEST=255,TO_STAFF=6,TO_PLAYER=7,HERO_VOICE=17,LONGEST_FEEDBACK=1000,FEEDBACKS=1000;
     readonly SortedDictionary<int,Petition> open=[];
     readonly List<Petition> done=[];
     int last;

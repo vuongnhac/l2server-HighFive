@@ -18,7 +18,7 @@ internal sealed class InstanceTemplate
     readonly string enterType,buffs;
     readonly Location[] enter,exit;
     readonly int[] keep;
-    readonly (long Minutes,DayOfWeek? Day,int Hour,int Minute)[] resets;
+    readonly (long Wait,DayOfWeek? Day,int Hour,int Minute)[] resets;
     internal InstanceTemplate(XElement e,string? fallback)
     {
         id=(int)e.Attribute("id")!;name=(string?)e.Attribute("name")??fallback??"UnknownInstance";MaxWorlds=(int?)e.Attribute("maxWorlds")??-1;
@@ -74,9 +74,9 @@ internal sealed class InstanceTemplate
     {
         long best=-1;
         var now=DateTimeOffset.FromUnixTimeMilliseconds(GameWorld.Millis).LocalDateTime;
-        foreach(var (minutes,day,hour,minute) in resets)
+        foreach(var (wait,day,hour,minute) in resets)
         {
-            if(minutes>0)return GameWorld.Millis+minutes*60000;
+            if(wait>0)return GameWorld.Millis+wait;
             var at=now.Date.AddHours(hour).AddMinutes(minute);
             if(at<=now)at=at.AddDays(1);
             if(day is {} d)while(at.DayOfWeek!=d)at=at.AddDays(1);
@@ -306,7 +306,7 @@ internal sealed class InstanceManager
         if(time!=0)deleteInstanceTime(p,template);
         return -1;
     }
-    public Dictionary<int,long> getAllInstanceTimes(Player p)=>Times.GetValueOrDefault(p.ObjectId)?.Where(t=>t.Value>GameWorld.Millis).ToDictionary(t=>t.Key,t=>t.Value)??[];
+    public Map<int,long> getAllInstanceTimes(Player p)=>new(Times.GetValueOrDefault(p.ObjectId)?.Where(t=>t.Value>GameWorld.Millis).ToDictionary(t=>t.Key,t=>t.Value)??[]);
     public void deleteInstanceTime(Player p,int template){if(Times.GetValueOrDefault(p.ObjectId)?.Remove(template)==true)GameWorld.Current.SaveRequested=true;}
     /// <summary>A returning character goes back to its instance, or to the exit if that instance is gone.</summary>
     internal void Returned(Player p)

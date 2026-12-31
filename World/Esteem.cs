@@ -97,8 +97,9 @@ internal static class Esteem
 /// <summary>Points for slain raid bosses and the monthly ranking (RaidBossPointsManager).</summary>
 internal static class RaidFame
 {
-    static readonly int[] prizes=[1250,900,700,600,450,350,300,200,150,100];
-    const int UPTO50=25,UPTO100=12;
+    static readonly int[] prizes=[FeatureConfig.RAID_RANKING_1ST,FeatureConfig.RAID_RANKING_2ND,FeatureConfig.RAID_RANKING_3RD,FeatureConfig.RAID_RANKING_4TH,FeatureConfig.RAID_RANKING_5TH,
+        FeatureConfig.RAID_RANKING_6TH,FeatureConfig.RAID_RANKING_7TH,FeatureConfig.RAID_RANKING_8TH,FeatureConfig.RAID_RANKING_9TH,FeatureConfig.RAID_RANKING_10TH];
+    static int UPTO50=>FeatureConfig.RAID_RANKING_UP_TO_50TH;static int UPTO100=>FeatureConfig.RAID_RANKING_UP_TO_100TH;
     static Dictionary<int,Dictionary<int,int>> Book=>GameWorld.Current.Save.RaidPoints;
     internal static void Won(Player killer,Npc boss)
     {

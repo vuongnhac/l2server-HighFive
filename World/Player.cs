@@ -237,17 +237,19 @@ internal sealed partial class Player:Creature
         if(by.isMonster())return true;
         if(DuelId!=0&&DuelState==DuelState.FIGHTING&&by.asPlayer()?.DuelId==DuelId)return true;
         if(by.asPlayer() is {} rival&&(InOlympiad||rival.InOlympiad||Watching!=null||rival.Watching!=null))return Watching==null&&rival.Watching==null&&OlympiadOn&&OlympiadManager.Rivals(this,rival)&&OlympiadSide!=rival.OlympiadSide;
-        if(by.asPlayer() is not {} other||other.Q.Group!=null&&other.Q.Group==Q.Group)return false;
+        if(by.asPlayer() is not {} other)return by is Npc{T.Kind:"Guard"}&&getKarma()>0;
+        if(other.Q.Group!=null&&other.Q.Group==Q.Group)return false;
         if(isOnEvent())return team!=other.team;
-        if(isInsideZone(ZoneId.PEACE))return false;
-        if(Flagged)return true;
+        if(Outlaws.Peaceful(this,by))return false;
+        if(Summon.Allied(this,other)&&!TerritoryWarManager.getInstance().isTWInProgress())return false;
         if(getSiegeState() is >0 and var state&&isInSiege()&&other.isInSiege()&&(state!=other.getSiegeState()||state==1&&TerritoryWarManager.getInstance().isTWInProgress()))return true;
+        if(Outlaws.Arena(this,by))return true;
         if(getClan() is {} clan&&other.getClan() is {} theirs)
         {
+            if(AtWar(this,other)&&clan!=theirs)return true;
             if(clan==theirs||clan.AllyId!=0&&clan.AllyId==theirs.AllyId)return false;
-            if(!P.AcademyMember&&clan.Wars.Contains(theirs.Id)&&theirs.Wars.Contains(clan.Id))return true;
         }
-        return isInsideZone(ZoneId.PVP)&&other.isInsideZone(ZoneId.PVP);
+        return isInsideZone(ZoneId.PVP)&&other.isInsideZone(ZoneId.PVP)||getKarma()>0||Flagged;
     }
     public override string getName()=>Q.Name;
     public override int getId()=>0;
@@ -291,7 +293,6 @@ internal sealed partial class Player:Creature
     public bool isNoble()=>Q.isNoble();
     public void setNoble(bool v){Q.setNoble(v);Changed();}
     public void setHero(bool v){P.HeroStatus=v;Changed();}
-    public int getKarma()=>0;
     public int getPkKills()=>Q.getPkKills();
     public int getFame()=>Q.getFame();
     public void setFame(int v){Q.setFame(v);Changed();}
@@ -302,7 +303,24 @@ internal sealed partial class Player:Creature
     public PlayerVariables getVariables()=>variables;
     public PlayerInventory getInventory()=>inventory;
     public PlayerWarehouse getWarehouse()=>new(this);
-    public int getInventoryLimit()=>(getRace()==Race.DWARF?100:80)+(int)Stat("inventoryLimit");
+    bool Dwarf=>getRace()==Race.DWARF;
+    public int getInventoryLimit()=>(isGM()?PlayerConfig.INVENTORY_MAXIMUM_GM:Dwarf?PlayerConfig.INVENTORY_MAXIMUM_DWARF:PlayerConfig.INVENTORY_MAXIMUM_NO_DWARF)+(int)Stat("inventoryLimit");
+    public int getWareHouseLimit()=>(Dwarf?PlayerConfig.WAREHOUSE_SLOTS_DWARF:PlayerConfig.WAREHOUSE_SLOTS_NO_DWARF)+(int)Stat("whLimit");
+    public int getFreightLimit()=>PlayerConfig.ALT_FREIGHT_SLOTS+(int)Stat("freightLimit");
+    public int getPrivateSellStoreLimit()=>(Dwarf?PlayerConfig.MAX_PVTSTORESELL_SLOTS_DWARF:PlayerConfig.MAX_PVTSTORESELL_SLOTS_OTHER)+(int)Stat("privateSellLimit");
+    public int getPrivateBuyStoreLimit()=>(Dwarf?PlayerConfig.MAX_PVTSTOREBUY_SLOTS_DWARF:PlayerConfig.MAX_PVTSTOREBUY_SLOTS_OTHER)+(int)Stat("privateBuyLimit");
+    public int getRecipeLimit(bool dwarven)=>(dwarven?PlayerConfig.DWARF_RECIPE_LIMIT:PlayerConfig.COMMON_RECIPE_LIMIT)+(int)Stat(dwarven?"dwarfRecipeLimit":"commonRecipeLimit");
+    /// <summary>Until when monsters leave a character alone that has just come into the world.</summary>
+    long guardedUntil;
+    public bool isSpawnProtected()=>guardedUntil>GameWorld.Now;
+    public void setSpawnProtection(bool on)=>guardedUntil=on?GameWorld.Now+PlayerConfig.PLAYER_SPAWN_PROTECTION*1000L:0;
+    /// <summary>The first thing a character does of its own accord ends that protection.</summary>
+    public void onActionRequest()
+    {
+        if(!isSpawnProtected())return;
+        setSpawnProtection(false);
+        if(!isInsideZone(ZoneId.PEACE))sendPacket(SystemMessageId.YOU_ARE_NO_LONGER_PROTECTED_FROM_AGGRESSIVE_MONSTERS);
+    }
     public int getWeightPenalty()=>GearSheet.Burden(P);
     public bool isInventoryUnder90(bool quest)=>isUnder(.9);
     public bool isInventoryUnder80(bool quest)=>isUnder(.8);
@@ -341,7 +359,7 @@ internal sealed partial class Player:Creature
         Changed();return true;
     }
     public bool destroyItem(ItemProcessType process,Item item,WorldObject? source,bool message)=>destroyItem(process,item,item.getCount(),source,message);
-    public void addExpAndSp(double xp,double sp){P.Xp+=(long)xp;P.Sp+=(int)sp;Savour(xp,(Aim() as Npc)?.ObjectId??0);Changed();}
+    public void addExpAndSp(double xp,double sp){Learn((long)xp,(long)sp);Savour(xp,(Aim() as Npc)?.ObjectId??0);Changed();}
     public Item? getActiveWeaponInstance()=>P.Bag.Worn(Doll.RHAND) is {} held?new(held):Q.getActiveWeaponInstance() is {} w?new(w.Id,1L):null;
     public bool isInParty()=>Q.Group!=null;
     public Party? getParty()=>Q.Group is {} g?new(g):null;
@@ -421,7 +439,9 @@ internal sealed partial class Player:Creature
     internal bool DuelPending;
     public bool isInDuel()=>DuelId!=0;
     public bool isFlying()=>getMountType()==MountType.WYVERN||Q.isFlying();
+    public List<TamedBeast> getTrainedBeasts()=>GameWorld.Current.Objects.Values.OfType<TamedBeast>().Where(b=>b.getOwner()==this).ToList();
     public bool isFlyingMounted()=>Q.isFlying();
+    internal bool Flies=>isFlying();
     internal int MountId;
     public MountType getMountType()=>PetRides.TypeOf(MountId);
     public int getMountNpcId()=>MountId;
@@ -461,7 +481,7 @@ internal sealed partial class Player:Creature
     public void playMovie(Movie movie){Film=(int)movie;sendPacket(new ExStartScenePlayer(movie));}
     public void addSkill(Skill s,bool store){base.addSkill(s);if(store){P.Learned[s.getId()]=s.Rank;if(s.getId()==3)P.PowerStrike=true;}Changed();}
     public override void addSkill(Skill s)=>addSkill(s,false);
-    public Skill? removeSkill(int id)
+    public override Skill? removeSkill(int id)
     {
         Skills.Remove(id,out var old);P.Learned.Remove(id);Effects.Passives=null;Effects.stopSkillEffects(id);Changed();return old;
     }
@@ -498,7 +518,7 @@ internal sealed partial class Player:Creature
     public bool addSubClass(int classId,int index)
     {
         if(P.SubClasses.Count>=PlayerConfig.MAX_SUBCLASS||index is <1 or >3||P.SubClasses.Any(s=>s.Index==index))return false;
-        P.SubClasses.Add(new(){Index=index,ClassId=classId,Xp=Realm.Data.ExpForLevel(40)});return true;
+        P.SubClasses.Add(new(){Index=index,ClassId=classId,Xp=Realm.Data.ExpForLevel(PlayerConfig.BASE_SUBCLASS_LEVEL)});return true;
     }
     public bool modifySubClass(int index,int classId)
     {
@@ -557,14 +577,21 @@ internal sealed partial class Player:Creature
         DiedAt=GameWorld.Now;Feigning=false;Effects.OnDeath();Target=null;setCurrentCp(0);
         Session.Defeated(killer);
         GameWorld.Current.Creatures.Raise(EventType.ON_CREATURE_DEATH,this,new OnCreatureDeath(killer,this));
+        killer?.asPlayer()?.onKillUpdatePvPKarma(this);
+        PayForDeath(killer);Agathion=0;
         getWorldInstance()?.onDeath(this);
     }
-    /// <summary>The share of lost experience a resurrection returns does not apply: the session takes none in events.</summary>
-    public void doRevive(double power)=>doRevive();
-    public override void doRevive(){if(isDead()&&Session.Revive())getWorldInstance()?.doRevive(this);}
+    /// <summary>Raised by a spell or a scroll, which returns part of the experience the death took.</summary>
+    public void doRevive(double power){if(isDead())restoreExp(power);doRevive();}
+    public override void doRevive()
+    {
+        if(!isDead()||!Session.Revive())return;
+        if(PlayerConfig.RESPAWN_RESTORE_CP>0&&getCurrentCp()<getMaxCp()*PlayerConfig.RESPAWN_RESTORE_CP)setCurrentCp(getMaxCp()*PlayerConfig.RESPAWN_RESTORE_CP);
+        getWorldInstance()?.doRevive(this);
+    }
     public override void teleToLocation(int x,int y,int z,int heading,int offset)
     {
-        if(offset>0){x+=Rnd.get(-offset,offset);y+=Rnd.get(-offset,offset);}
+        (x,y,z)=Landing(x,y,z,offset);
         if(Vessel is {Jumping:false} left)left.Drop(this);
         Target=null;Heading=heading;Barter.Cancel(this);Stores.Close(this);Sitting=false;
         GameWorld.Current.HideFrom(this);

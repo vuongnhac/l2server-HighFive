@@ -53,6 +53,30 @@ internal sealed class Shape
         return new(xs[0],ys[0],(Low+High)/2);
     }
 }
+/// <summary>Ground given by its corners, for scripts that place or watch units there.</summary>
+internal sealed class Polygon(int[] xs,int[] ys,int count)
+{
+    readonly Shape shape=new("NPoly",[..Enumerable.Range(0,count).Select(i=>(xs[i],ys[i]))],-99999,99999,0);
+    public bool contains(double x,double y)=>shape.Contains((int)x,(int)y);
+}
+internal sealed class PolygonTerritory(int id)
+{
+    readonly List<(int X,int Y)> corners=[];
+    int low=int.MaxValue,high=int.MinValue;
+    Shape? shape;
+    public int getId()=>id;
+    public void add(int x,int y,int minZ,int maxZ,int chance){corners.Add((x,y));low=Math.Min(low,minZ);high=Math.Max(high,maxZ);shape=null;}
+    Shape Shape=>shape??=new("NPoly",[..corners],low,high,0);
+    public bool isInside(int x,int y)=>Shape.Contains(x,y);
+    /// <summary>Somewhere inside, on the ground where it is known.</summary>
+    public Location getRandomPoint(){var at=Shape.RandomPoint();at.setZ(GeoEngine.getInstance().getHeight(at));return at;}
+    internal static PolygonTerritory Parse(XElement e)
+    {
+        var made=new PolygonTerritory(0);
+        foreach(var p in e.Elements("point"))made.add((int)p.Attribute("x")!,(int)p.Attribute("y")!,(int)e.Attribute("minZ")!,(int)e.Attribute("maxZ")!,0);
+        return made;
+    }
+}
 internal class ZoneType(int id,string name,Shape shape)
 {
     internal readonly HashSet<Creature> Inside=[];
@@ -127,6 +151,23 @@ internal class ZoneType(int id,string name,Shape shape)
     public Location getRandomPoint()=>Shape.RandomPoint();
 }
 internal class MarkZone(int id,string name,Shape shape,ZoneId[] marks):ZoneType(id,name,shape){internal override ZoneId[] Marks=>marks;}
+/// <summary>Ground around the tree of the elves, where wounds close faster.</summary>
+internal sealed class MotherTreeZone(int id,string name,Shape shape):MarkZone(id,name,shape,[ZoneId.MOTHER_TREE])
+{
+    int greeting,farewell;
+    internal int Hp,Mp;
+    public override void setParameter(string key,string value)
+    {
+        switch(key)
+        {
+            case "enterMsgId":greeting=int.Parse(value);break;case "leaveMsgId":farewell=int.Parse(value);break;
+            case "HpRegenBonus":Hp=int.Parse(value);break;case "MpRegenBonus":Mp=int.Parse(value);break;default:base.setParameter(key,value);break;
+        }
+    }
+    static void Tell(Creature c,int message){if(message!=0&&c is Player p)p.sendPacket(new SystemMessage((SystemMessageId)message));}
+    protected override void Entered(Creature c)=>Tell(c,greeting);
+    protected override void Left(Creature c)=>Tell(c,farewell);
+}
 /// <summary>The floor of an arena. Nobody is let in from the open world.</summary>
 internal sealed class StadiumZone(int id,string name,Shape shape):ZoneType(id,name,shape)
 {
@@ -159,6 +200,10 @@ internal sealed class ResidenceZone(int id,string name,Shape shape,ZoneId mark):
     internal override ZoneId[] Marks=>mark!=ZoneId.SIEGE?[mark]:active?[ZoneId.SIEGE,ZoneId.PVP,ZoneId.NO_SUMMON_FRIEND]:[];
     public bool isActive()=>active;
     internal void setActive(bool v)=>active=v;
+    protected override void Entered(Creature c)
+    {
+        if(mark==ZoneId.CLAN_HALL&&c is Player p&&ClanHallTable.getInstance().Get(Residence) is {Contested:false} hall)p.Post(hall.Furniture());
+    }
     public void banishForeigners(int owner)
     {
         foreach(var p in getPlayersInside())if(owner<=0||p.getClanId()!=owner)p.teleToLocation(TeleportWhereType.TOWN);
@@ -360,12 +405,12 @@ internal sealed class ZoneManager
                 "DamageZone"=>new DamageZone(id,name,shape),"SwampZone"=>new SwampZone(id,name,shape),"ScriptZone"=>new ScriptZone(id,name,shape),
                 "PeaceZone"=>new MarkZone(id,name,shape,[ZoneId.PEACE]),"ArenaZone"=>new MarkZone(id,name,shape,[ZoneId.PVP]),"NoPvPZone"=>new MarkZone(id,name,shape,[ZoneId.NO_PVP]),
                 "CastleZone"=>new ResidenceZone(id,name,shape,ZoneId.CASTLE),"FortZone"=>new ResidenceZone(id,name,shape,ZoneId.FORT),"SiegeZone"=>new ResidenceZone(id,name,shape,ZoneId.SIEGE),
-                "ResidenceTeleportZone"=>new ResidenceZone(id,name,shape,ZoneId.NO_SUMMON_FRIEND),"ClanHallZone"=>new ResidenceZone(id,name,shape,ZoneId.CLAN_HALL),
+                "ResidenceTeleportZone"=>new ResidenceZone(id,name,shape,ZoneId.NO_SUMMON_FRIEND),"ClanHallZone" or "SiegableHallZone"=>new ResidenceZone(id,name,shape,ZoneId.CLAN_HALL),
                 "HqZone"=>new MarkZone(id,name,shape,[ZoneId.HQ]),"TownZone"=>new TownZone(id,name,shape),"WaterZone"=>new MarkZone(id,name,shape,[ZoneId.WATER]),
                 "NoLandingZone"=>new MarkZone(id,name,shape,[ZoneId.NO_LANDING]),"LandingZone"=>new MarkZone(id,name,shape,[ZoneId.LANDING]),"JailZone"=>new MarkZone(id,name,shape,[ZoneId.JAIL]),
                 "NoSummonFriendZone"=>new MarkZone(id,name,shape,[ZoneId.NO_SUMMON_FRIEND]),"NoStoreZone"=>new MarkZone(id,name,shape,[ZoneId.NO_STORE]),
                 "ConditionZone"=>new MarkZone(id,name,shape,[..Conditions(z)]),
-                "DerbyTrackZone"=>new MarkZone(id,name,shape,[ZoneId.PEACE,ZoneId.MONSTER_TRACK]),"MotherTreeZone"=>new MarkZone(id,name,shape,[ZoneId.MOTHER_TREE]),
+                "DerbyTrackZone"=>new MarkZone(id,name,shape,[ZoneId.PEACE,ZoneId.MONSTER_TRACK]),"MotherTreeZone"=>new MotherTreeZone(id,name,shape),
                 "OlympiadStadiumZone"=>new StadiumZone(id,name,shape),"CleftZone"=>new CleftZone(id,name,shape),"RespawnZone"=>new RespawnZone(id,name,shape),_=>new ZoneType(id,name,shape)
             };
             foreach(var s in z.Elements("stat"))zone.setParameter((string)s.Attribute("name")!,(string)s.Attribute("val")!);
@@ -392,6 +437,7 @@ internal sealed class ZoneManager
             }
         var now=cells.TryGetValue((c.X>>12,c.Y>>12),out var final)?final.Where(z=>z.Inside.Contains(c)).ToList():[];
         if(now.Count>0)inside[c]=now;else inside.Remove(c);
+        (c as Player)?.Compass();
     }
     /// <summary>The zones a character stands in.</summary>
     internal IReadOnlyList<ZoneType> Around(Creature c)=>inside.TryGetValue(c,out var held)?held:[];
@@ -425,5 +471,6 @@ internal sealed class ZoneManager
     public List<ZoneType> getZones(IPositionable o)=>getZones(o.getX(),o.getY(),o.getZ());
     public List<ZoneType> getZones(int x,int y,int z)=>cells.TryGetValue((x>>12,y>>12),out var near)?near.Where(a=>a.isInsideZone(x,y,z)).ToList():[];
     public T? getZone<T>(IPositionable o) where T:ZoneType=>getZones(o).OfType<T>().FirstOrDefault();
+    internal bool InWater(int x,int y,int z)=>getZones(x,y,z).Any(a=>a.Marks.Contains(ZoneId.WATER));
     internal IEnumerable<ZoneType> All=>all;
 }

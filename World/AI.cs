@@ -27,6 +27,7 @@ internal class CreatureAI(Creature actor)
         if(who==null)return;
         State=Intention.FOLLOW;Goal=who;FollowAt=0;
     }
+    public void startFollow(Creature who)=>setIntentionFollow(who);
     public virtual void setIntentionCast(Skill? skill,WorldObject? target)
     {
         if(skill==null||Actor.isDead())return;
@@ -152,8 +153,8 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
     }
     bool Hostile(Creature c)
     {
-        if(c.isDead()||c.isInvul()&&c is Npc||c.isInvisible()||c==npc||c is Player{Feigning:true}||npc.Effects.Has(EffectFlag.PASSIVE))return false;
-        if(Math.Abs(npc.Z-c.Z)>400)return false;
+        if(c.isDead()||c.isInvul()&&c is Npc||c.isInvisible()||c==npc||c.asPlayer()?.isSpawnProtected()==true||c is Player{Feigning:true}||npc.Effects.Has(EffectFlag.PASSIVE))return false;
+        if(Math.Abs(npc.Z-c.Z)>400||!GeoEngine.getInstance().canSeeTarget(npc,c))return false;
         if(c is Player p)
         {
             if(!npc.isSeeThroughSilentMove()&&!npc.isRaid()&&(p.isAffectedBySkill(221)||p.Effects.Has(EffectFlag.SILENT_MOVE)))return false;
@@ -214,7 +215,9 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
                 dy=(int)Math.Sqrt((double)dy*dy-(double)dx*dx);
                 int x=bx+dx-drift,y=by+dy-drift;
                 if(!home.Allows(x,y))continue;
-                npc.MoveTo(x,y,npc.Z);break;
+                var at=npc.T.Flying?new Location(x,y,npc.Z):Route.End(npc,x,y,npc.Z);
+                if(area?home.Allows(at.getX(),at.getY()):double.Hypot((double)at.getX()-home.getX(),(double)at.getY()-home.getY())<=drift)npc.MoveTo(at.getX(),at.getY(),at.getZ());
+                break;
             }
         }
     }
@@ -310,6 +313,12 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         if(target==null){setIntentionActive();return;}
         if(Goal!=target){Goal=target;npc.setTarget(target);}
         if(now>attackDeadline){GiveUp();return;}
+        // Prey behind a wall must be reached first.
+        if(!GeoEngine.getInstance().canSeeTarget(npc,target))
+        {
+            if(!npc.isMovementDisabled()&&npc.calculateDistance3D(target)<6000)npc.MoveTo(target.X,target.Y,target.Z);
+            return;
+        }
         if(npc.T.AiType!="CORPSE"&&npc.getCurrentHpPercent()<30&&SkillChance()&&TryCast(Scope("SUICIDE"),target))return;
         if(npc.isRaid()||npc.isRaidMinion())
         {

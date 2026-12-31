@@ -130,6 +130,11 @@ internal static class SetOf
 internal static class JConcurrent {public static JKeySet newKeySet()=>new();}
 /// <summary>Untyped result of ConcurrentHashMap.newKeySet(); the declaration supplies the element type.</summary>
 internal sealed class JKeySet;
+internal static class NpcStrings
+{
+    /// <summary>How many names or numbers the client puts into this line.</summary>
+    public static int getParamCount(this NpcStringId id)=>id.ToString().Split('_').Where(p=>p.Length==2&&p[0]=='S'&&char.IsAsciiDigit(p[1])).Distinct().Count();
+}
 internal static class Collections
 {
     public static List<T> emptyList<T>()=>[];
@@ -262,6 +267,12 @@ internal sealed class Calendar
         HOUR or HOUR_OF_DAY=>at.AddHours(amount),MINUTE=>at.AddMinutes(amount),SECOND=>at.AddSeconds(amount),
         MILLISECOND=>at.AddMilliseconds(amount),_=>throw new ArgumentOutOfRangeException(nameof(field))
     };
+    /// <summary>Changes one field and leaves the larger ones alone.</summary>
+    public void roll(int field,bool up)
+    {
+        if(field!=DATE)throw new ArgumentOutOfRangeException(nameof(field));
+        int days=DateTime.DaysInMonth(at.Year,at.Month);at=at.AddDays((at.Day-1+(up?1:days-1))%days-(at.Day-1));
+    }
     public bool after(Calendar other)=>at>other.at;
     public bool before(Calendar other)=>at<other.at;
 }

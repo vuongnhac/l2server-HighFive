@@ -81,6 +81,7 @@ internal abstract class WorldObject:IPositionable
     public virtual void setLocation(Location l){setXYZ(l.getX(),l.getY(),l.getZ());Heading=l.getHeading();}
     public virtual void setXYZ(int x,int y,int z){X=x;Y=y;Z=z;GameWorld.Current.Moved(this);}
     public int getInstanceId()=>InstanceId;
+    public bool isInInstance()=>InstanceId>0;
     public virtual void setInstanceId(int id)=>InstanceId=id;
     public void setInstanceById(int id)=>setInstanceId(id);
     public WorldInstance? getWorldInstance()=>InstanceManager.getInstance().getInstance(InstanceId);
@@ -174,11 +175,11 @@ internal abstract class Creature:WorldObject
     public int getMAtk()=>(int)Stat("mAtk");
     public int getPDef()=>Math.Max(1,(int)Stat("pDef"));
     public int getMDef()=>Math.Max(1,(int)Stat("mDef"));
-    public int getPAtkSpd()=>Math.Max(1,(int)Stat("pAtkSpd"));
-    public int getMAtkSpd()=>Math.Max(1,(int)Stat("mAtkSpd"));
-    public double getRunSpeed()=>Stat("runSpd");
+    public int getPAtkSpd()=>Math.Max(1,(int)StatCaps.Of("pAtkSpd",Stat("pAtkSpd"),isPlayer(),isGM()));
+    public int getMAtkSpd()=>Math.Max(1,(int)StatCaps.Of("mAtkSpd",Stat("mAtkSpd"),isPlayer(),isGM()));
+    public double getRunSpeed()=>StatCaps.Of("runSpd",Stat("runSpd"),isPlayer(),isGM());
     /// <summary>Whatever changes the speed changes it for running and walking alike (Java MOVE_SPEED).</summary>
-    public double getWalkSpeed()=>Effects.Modify("runSpd",BaseStat("walkSpd"));
+    public double getWalkSpeed()=>StatCaps.Of("runSpd",Effects.Modify("runSpd",BaseStat("walkSpd")),isPlayer(),isGM());
     public virtual double getMoveSpeed()=>Running?getRunSpeed():getWalkSpeed();
     public virtual double getCurrentHp()=>hp;
     public virtual double getCurrentMp()=>mp;
@@ -194,7 +195,7 @@ internal abstract class Creature:WorldObject
     public virtual bool isDead()=>dead;
     public void setDead(bool v)=>dead=v;
     public override bool isCreature()=>true;
-    public bool isInvul()=>invulnerable||Effects.Has(EffectFlag.INVUL);
+    public virtual bool isInvul()=>invulnerable||Effects.Has(EffectFlag.INVUL);
     public void setInvul(bool v)=>invulnerable=v;
     public bool isUndying()=>undying;
     public void setUndying(bool v)=>undying=v;
@@ -247,6 +248,7 @@ internal abstract class Creature:WorldObject
     public Skill? getKnownSkill(int id)=>Skills.GetValueOrDefault(id);
     public int getSkillLevel(int id)=>Skills.GetValueOrDefault(id)?.getLevel()??0;
     public virtual ICollection<Skill> getAllSkills()=>Skills.Values;
+    public virtual Skill? removeSkill(int id){Skills.Remove(id,out var old);Effects.Passives=null;return old;}
     public virtual void addSkill(Skill s){Skills[s.getId()]=s;Effects.Passives=null;}
     public bool isAllSkillsDisabled()=>allDisabled||isControlBlocked();
     public void disableAllSkills()=>allDisabled=true;
@@ -320,9 +322,12 @@ internal abstract class Creature:WorldObject
     public virtual int getClanId()=>0;
 
     // Movement. Without geodata the server follows straight lines, as Java does when geodata is absent.
+    /// <summary>The points still to go through on the way round something, and the goal that way leads to.</summary>
+    readonly Queue<Location> trail=[];
+    (int X,int Y) trailEnd;
     internal void MoveTo(int x,int y,int z,int offset=0)
     {
-        if(isMovementDisabled()){Destination=null;return;}
+        if(isMovementDisabled()){trail.Clear();Destination=null;return;}
         double dx=(double)x-X,dy=(double)y-Y,distance=double.Hypot(dx,dy);
         if(offset>0)
         {
@@ -330,14 +335,32 @@ internal abstract class Creature:WorldObject
             double keep=(distance-offset)/distance;
             x=X+(int)(dx*keep);y=Y+(int)(dy*keep);distance-=offset;
         }
-        if(distance<1&&Math.Abs(z-Z)<2){Destination=null;setXYZ(x,y,z);getAI().Arrived();return;}
-        Heading=LocationUtil.calculateHeadingFrom(dx,dy);
+        if(distance<1&&Math.Abs(z-Z)<2){trail.Clear();Destination=null;setXYZ(x,y,z);getAI().Arrived();return;}
+        if(GeoEngine.getInstance().Finding&&distance>=1&&this is not (Npc{T.Flying:true} or Vessel)&&!isInsideZone(ZoneId.WATER))
+        {
+            var goal=(GeoEngine.GeoX(x),GeoEngine.GeoY(y));
+            if(Destination!=null&&trail.Count>0&&goal==trailEnd)return;
+            trail.Clear();
+            bool ledge=isMonster()&&Math.Abs(z-Z)>100&&GeoEngine.getInstance().canSeeTarget(this,Target);
+            if(Route.Plan(X,Y,Z,x,y,z,InstanceId,isPlayer(),isPlayable(),ledge) is not {} path)
+            {
+                // Nowhere to go: it has arrived where it stands, with the next step of the world.
+                Destination=new(X,Y,Z,Heading);StepX=X;StepY=Y;MovedAt=GameWorld.Now;return;
+            }
+            foreach(var point in path.Skip(1))trail.Enqueue(point);
+            trailEnd=goal;(x,y,z)=(path[0].getX(),path[0].getY(),path[0].getZ());dx=(double)x-X;dy=(double)y-Y;
+        }
+        Start(x,y,z);
+    }
+    void Start(int x,int y,int z)
+    {
+        Heading=LocationUtil.calculateHeadingFrom((double)x-X,(double)y-Y);
         Destination=new(x,y,z,Heading);StepX=X;StepY=Y;MovedAt=GameWorld.Now;if(this is Npc walker)GameWorld.Current.Wake(walker);
         broadcastPacket(new RawPacket(Packets.MoveToLocation(ObjectId,x,y,z,X,Y,Z)));
     }
     internal void Halt()
     {
-        if(Destination==null)return;
+        trail.Clear();if(Destination==null)return;
         Destination=null;broadcastPacket(new RawPacket(Packets.StopMove(ObjectId,X,Y,Z,Heading)));
     }
     public void stopMove(Location? at){Halt();if(at!=null){setXYZ(at.getX(),at.getY(),at.getZ());Heading=at.getHeading();}}
@@ -353,7 +376,9 @@ internal abstract class Creature:WorldObject
         MovedAt=now;
         if(left<=step+.5)
         {
-            Destination=null;setXYZ(goal.getX(),goal.getY(),goal.getZ());getAI().Arrived();return;
+            Destination=null;setXYZ(goal.getX(),goal.getY(),goal.getZ());
+            if(trail.TryDequeue(out var turn))Start(turn.getX(),turn.getY(),turn.getZ());else getAI().Arrived();
+            return;
         }
         StepX+=dx*step/left;StepY+=dy*step/left;
         int z=Z+(int)((goal.getZ()-Z)*step/left);
@@ -364,13 +389,24 @@ internal abstract class Creature:WorldObject
     public void teleToLocation(int x,int y,int z,int heading)=>teleToLocation(x,y,z,heading,0);
     public virtual void teleToLocation(int x,int y,int z,int heading,int offset)
     {
-        if(offset>0){x+=Rnd.get(-offset,offset);y+=Rnd.get(-offset,offset);}
+        (x,y,z)=Landing(x,y,z,offset);
         Halt();abortCast();Target=null;
         bool shown=Present;
         if(shown)GameWorld.Current.Hide(this);
         X=x;Y=y;Z=z;if(heading!=0)Heading=heading;
         if(shown)GameWorld.Current.Show(this);
         getAI().Teleported();
+    }
+    /// <summary>Where somebody sent to a place comes out: on the ground there, or a little beside it but on the same side of the walls.</summary>
+    protected (int X,int Y,int Z) Landing(int x,int y,int z,int offset)
+    {
+        var geo=GeoEngine.getInstance();bool flies=this is Npc{T.Flying:true} or Player{Flies:true};
+        if(!flies)z=geo.getHeight(x,y,z);
+        if(offset<=0)return (x,y,z);
+        static int Aside(int at,int offset)=>(int)Math.Clamp((long)at+Rnd.get(-offset,offset),int.MinValue,int.MaxValue);
+        int tx=Aside(x,offset),ty=Aside(y,offset);
+        if(flies)return (tx,ty,z);
+        var at=geo.getValidLocation(x,y,z,tx,ty,z,InstanceId);return (at.getX(),at.getY(),at.getZ());
     }
     public void teleToLocation(IPositionable at,int offset)=>teleToLocation(at.getX(),at.getY(),at.getZ(),at.getHeading(),offset);
     public void teleToLocation(IPositionable at,bool randomOffset)=>teleToLocation(at,randomOffset?PlayerConfig.MAX_OFFSET_ON_TELEPORT:0);

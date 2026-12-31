@@ -71,7 +71,7 @@ internal static class Combat
         if(angle<360&&Math.Abs(Math.IEEERemainder(p.calculateDirectionTo(from)-LocationUtil.convertHeadingToDegree(p.Heading),360))>angle/2)return 0;
         if(Traits.Arm(from)=="BOW")rate*=1.3;
         if(critical)rate*=3;
-        const int perfect=10;
+        int perfect=PlayerConfig.ALT_PERFECT_SHLD_BLOCK;
         int result=100-perfect<Rnd.get(100)?2:rate>Rnd.get(100)?1:0;
         if(result>0)p.sendPacket(result==1?M.YOUR_SHIELD_DEFENSE_HAS_SUCCEEDED:M.YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS);
         return result;
@@ -129,12 +129,12 @@ internal static class Combat
     internal static bool Critical(Creature from,Creature to,Skill? skill)
     {
         double rate=skill!=null?skill.CritRate*10*GearData.Bonus("STR",Strength(from)):from.Stat("critRate")*Placed(from,from.Facing(to),"CriticalRatePositionBonus");
-        if(skill==null)rate=Math.Min(500,rate);
+        if(skill==null)rate=Math.Min(PlayerConfig.MAX_PCRIT_RATE,rate);
         rate=to.Effects.Modify("defCritRate",rate)+to.Effects.Modify("defCritRateAdd",0);
         return rate>Rnd.get(1000);
     }
     /// <summary>Whether a spell or a heal is a critical one; never more than one in five.</summary>
-    internal static bool MagicCritical(Creature from)=>Math.Min(200,(int)from.Effects.Modify("mCritRate",from.BaseStat("mCritRate")/10)*10)>Rnd.get(1000);
+    internal static bool MagicCritical(Creature from)=>Math.Min(PlayerConfig.MAX_MCRIT_RATE,(int)from.Effects.Modify("mCritRate",from.BaseStat("mCritRate")/10)*10)>Rnd.get(1000);
     static bool Takes(Creature from,Creature to,Skill skill)=>skill.ActivateRate>99||
         Rnd.get(100)<100-(int)Math.Round(Math.Pow(1.3,to.getLevel()-(skill.getMagicLevel()>0?skill.getMagicLevel():from.getLevel()))*to.Effects.Modify("magicSuccRes",1));
     /// <summary>The spell of a cubic: its own power counts in full and the strength of its owner not at all.</summary>
@@ -183,7 +183,7 @@ internal static class Combat
     internal static bool Misses(Creature from,Creature to)
     {
         if(to is Npc{T.Kind:"Block"} or Door)return false;
-        double chance=(80+2*((int)from.Stat("accCombat")-(int)to.Stat("rEvas")))*10,terms=100;
+        double chance=(80+2*((int)from.Stat("accCombat")-Math.Min(PlayerConfig.MAX_EVASION,(int)to.Stat("rEvas"))))*10,terms=100;
         if(from.Z-to.Z>50)terms+=3;else if(from.Z-to.Z<-50)terms-=3;
         if(GameTimeTaskManager.getInstance().isNight())terms-=10;
         terms+=from.Facing(to) switch{BACK=>10,SIDE=>5,_=>0};
@@ -257,6 +257,7 @@ internal static class Combat
     {
         if(from.Effects.Has(EffectFlag.ATTACK_MUTED|EffectFlag.PASSIVE))return;
         var player=from as Player;
+        if(!GeoEngine.getInstance().canSeeTarget(from,to)){if(player!=null){player.sendPacket(SystemMessageId.CANNOT_SEE_TARGET);player.Session.Halt();}return;}
         if(player!=null&&!Shots.Draw(player)){player.Session.Halt();return;}
         int interval=(int)Math.Clamp(500000.0/from.getPAtkSpd(),200,5000);
         // Counted from when it was due, or every blow of a fast fighter would lose the rest of a beat.
@@ -264,6 +265,7 @@ internal static class Combat
         from.AttackEnds=begin+interval+(player==null?0:Shots.Pause(player));
         from.Heading=from.calculateHeadingTo(to);
         from.Effects.OnAction();
+        if(from.asPlayer() is {} fighter&&fighter.Beast!=to&&!fighter.isInsideZone(ZoneId.PVP))fighter.updatePvPStatus(to);
         var summon=from as Summon;
         bool soul=player!=null?Shots.Spend(player,Shots.SOUL):summon!=null&&BeastShots.Spend(summon,Shots.SOUL);
         from.Boost=(soul,1);var (damage,critical,mark)=Swing(from,to);from.Boost=(false,1);
@@ -281,4 +283,17 @@ internal static class Combat
         },interval/2);
         if(player!=null)Shots.Recharge(player,true,false);else if(summon!=null)BeastShots.Recharge(summon.Owner,true,false);
     }
+}
+/// <summary>The highest values the settings allow. The staff may run and strike faster (Java PlayerStat).</summary>
+internal static class StatCaps
+{
+    internal static double Of(string stat,double value,bool player,bool staff)=>stat switch
+    {
+        "runSpd" or "walkSpd" when player&&!staff=>Math.Min(value,PlayerConfig.MAX_RUN_SPEED),
+        "pAtkSpd" when player&&!staff=>Math.Min(value,PlayerConfig.MAX_PATK_SPEED),
+        "mAtkSpd"=>Math.Min(value,PlayerConfig.MAX_MATK_SPEED),
+        "rEvas"=>Math.Min(value,PlayerConfig.MAX_EVASION),
+        "critRate"=>Math.Min(value,PlayerConfig.MAX_PCRIT_RATE),
+        _=>value
+    };
 }

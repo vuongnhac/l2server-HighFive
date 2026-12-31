@@ -38,7 +38,7 @@ internal static partial class Admin
         var made=new Dictionary<string,(Func<Call,bool>,string?)>(StringComparer.OrdinalIgnoreCase);
         // A handler answers false when the words make no sense. The staff member then sees how to write the command.
         void On(string names,string? usage,Func<Call,bool> run){foreach(string n in names.Split(' '))made.Add(n,(run,usage));}
-        Menus(On);Places(On);Holds(On);Goods(On);People(On);Skilled(On);Sights(On);Order(On);Events(On);
+        Menus(On);Places(On);Holds(On);Goods(On);People(On);Skilled(On);Sights(On);Order(On);Events(On);Ground(On);
         return made;
     }
     delegate void Register(string names,string? usage,Func<Call,bool> run);
@@ -224,7 +224,7 @@ internal static partial class Admin
         var on=World.getPlayers();var up=TimeSpan.FromMilliseconds(GameWorld.Now-GameWorld.Current.Started);
         int clock=GameTimeTaskManager.getInstance().getGameTime(),live=process.Threads.Count,pool=System.Threading.ThreadPool.ThreadCount;
         return c.Show("serverinfo.htm",("os_name",Environment.OSVersion.Platform),("os_ver",Environment.OSVersion.Version),("slots",on.Count),
-            ("gameTime",$"{clock/60}:{clock%60:00}"),("dayNight",GameTimeTaskManager.getInstance().isNight()?"Night":"Day"),("geodata","Disabled"),
+            ("gameTime",$"{clock/60}:{clock%60:00}"),("dayNight",GameTimeTaskManager.getInstance().isNight()?"Night":"Day"),("geodata",GeoEngine.getInstance().Files>0?"Enabled":"Disabled"),
             ("serverTime",DateTime.Now.ToString("hh:mm tt",CultureInfo.InvariantCulture)),("serverUpTime",$"{up.Days} Days, {up.Hours} Hours, {up.Minutes} Minutes"),
             ("onlineAll",on.Count),("offlineTrade",0),("onlineGM",Access.OnDuty(true).Count()),("onlineReal",on.Count),
             ("usedMem",(used>>20)+" Mb"),("freeMem",((most-used)>>20)+" Mb"),("totalMem",(most>>20)+" Mb"),

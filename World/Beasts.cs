@@ -113,6 +113,7 @@ internal sealed class TamedBeast:Npc
     public override bool doDie(Creature? killer){if(!base.doDie(killer))return false;Release();return true;}
     public override bool deleteMe(){Release();return base.deleteMe();}
 }
+internal enum TrapAction {TRAP_TRIGGERED,TRAP_DETECTED,TRAP_DISARMED}
 /// <summary>Hidden trap: invisible until someone notices it or steps within reach. A player's own trap lies in wait for a while only.</summary>
 internal sealed class TrapNpc:Npc
 {
@@ -148,7 +149,7 @@ internal sealed class TrapNpc:Npc
     {
         // Nobody finds the trap of a peaceful character: it means no harm to them.
         if(Owner!=null&&(Arena||!Owner.Flagged&&Owner.getKarma()==0))return;
-        if(noticed.Add(by)&&Present)broadcastInfo();
+        if(noticed.Add(by)&&Present){broadcastInfo();GameWorld.Current.Events.Trapped(this,by,TrapAction.TRAP_DETECTED);}
     }
     /// <summary>Whether a trap somebody laid hurts this creature.</summary>
     internal bool Preys(Creature c)
@@ -178,7 +179,7 @@ internal sealed class TrapNpc:Npc
     }
     public void triggerTrap(Creature target)
     {
-        watch?.cancel(false);watch=null;triggered=true;broadcastInfo();setTarget(target);
+        watch?.cancel(false);watch=null;triggered=true;broadcastInfo();setTarget(target);GameWorld.Current.Events.Trapped(this,target,TrapAction.TRAP_TRIGGERED);
         ThreadPool.schedule(()=>
         {
             if(!Present)return;

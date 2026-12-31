@@ -25,7 +25,7 @@ internal static class SiegeCalendar
 /// <summary>The course of a castle siege: registration, towers, headquarters, engraving, a new lord and the end.</summary>
 internal sealed partial class Siege
 {
-    const int LENGTH=120*60000,DAY=86400000,FAME_EVERY=300000,FAME=125,MOST_FLAGS=1,CAMP_GAP=400;
+    const int LENGTH=120*60000,DAY=86400000,MOST_FLAGS=1,CAMP_GAP=400;
     const int TAKEN=1500,DEFENDED=750,LOST=3000,HEADQUARTERS=35062,WRECK=13003,FLAME_WRECK=13005;
     /// <summary>The headquarters of an attacking clan, one of the few things siege weapons may fire at.</summary>
     internal static bool IsCamp(Creature c)=>c.getId()==HEADQUARTERS;
@@ -150,8 +150,8 @@ internal sealed partial class Siege
         foreach(var p in inside)
         {
             if(!fighters.TryGetValue(p,out long since)){fighters[p]=GameWorld.Now;continue;}
-            if(GameWorld.Now-since<FAME_EVERY)continue;
-            fighters[p]=GameWorld.Now;p.setFame(p.getFame()+FAME);p.sendPacket(new SystemMessage(M.YOU_HAVE_ACQUIRED_S1_REPUTATION).addInt(FAME));
+            if(GameWorld.Now-since<PlayerConfig.CASTLE_ZONE_FAME_TASK_FREQUENCY*1000L)continue;
+            fighters[p]=GameWorld.Now;p.setFame(p.getFame()+PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS);p.sendPacket(new SystemMessage(M.YOU_HAVE_ACQUIRED_S1_REPUTATION).addInt(PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS));
         }
     }
     Npc? Raise(int id,int x,int y,int z,int heading=0)

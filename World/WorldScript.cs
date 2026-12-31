@@ -84,7 +84,10 @@ internal abstract class WorldScript
     public virtual void onEnterZone(Creature creature,ZoneType zone){}
     public virtual void onExitZone(Creature creature,ZoneType zone){}
     public virtual void actionForEachPlayer(Player player,Npc npc,bool isSummon){}
+    public virtual void onTrapAction(TrapNpc trap,Creature trigger,TrapAction action){}
     protected virtual void onLoad(){}
+    /// <summary>The realm goes down; what must outlast it is stored now.</summary>
+    public virtual void onSave(){}
 
     // Entry points used by the server
     /// <summary>Asks for the static spawns of units the script looks up without listening to them.</summary>
@@ -128,6 +131,7 @@ internal abstract class WorldScript
     public void addTeleportId(params int[] ids)=>On(Hook.TELEPORT,ids);
     public void addAcquireSkillId(params int[] ids)=>On(Hook.ACQUIRE_SKILL,ids);
     public void addEnterZoneId(params int[] ids)=>On(Hook.ENTER_ZONE,ids);
+    public void addTrapActionId(params int[] ids)=>On(Hook.TRAP_ACTION,ids);
     public void addExitZoneId(params int[] ids)=>On(Hook.EXIT_ZONE,ids);
     void Siege(EventType type,Action<object> run,int[] castles)
         =>GameWorld.Current.Global.Add(new AbstractEventListener(this,type,e=>{if(castles.Contains(((IResidenceEvent)e).Residence))run(e);}));
@@ -306,11 +310,11 @@ internal abstract class WorldScript
     public static long getQuestItemsCount(Player player,int item)=>player.getInventory().getInventoryItemCount(item,-1);
     public static bool hasQuestItems(Player player,params int[] items)=>items.Length>0&&items.All(i=>getQuestItemsCount(player,i)>0);
     public static bool hasAtLeastOneQuestItem(Player player,params int[] items)=>items.Any(i=>getQuestItemsCount(player,i)>0);
-    public static void giveItems(Player player,int item,long count){if(count>0)player.addItem(ItemProcessType.QUEST,item,count,player,true);}
+    public static void giveItems(Player player,int item,long count){count=QuestRates.Given(item,count);if(count>0)player.addItem(ItemProcessType.QUEST,item,count,player,true);}
     public static void giveItems(Player player,int item,long count,int enchant)=>giveItems(player,item,count);
     public static void giveItems(Player player,ItemHolder item)=>giveItems(player,item.Id,item.Count);
-    public static void rewardItems(Player player,int item,long count)=>giveItems(player,item,count);
-    public static void giveAdena(Player player,long count,bool applyRates)=>giveItems(player,57,count);
+    public static void rewardItems(Player player,int item,long count){count=QuestRates.Reward(item,count);if(count>0)player.addItem(ItemProcessType.QUEST,item,count,player,true);}
+    public static void giveAdena(Player player,long count,bool applyRates){if(applyRates)rewardItems(player,57,count);else giveItems(player,57,count);}
     public static bool takeItems(Player player,int item,long amount)
     {
         long owned=getQuestItemsCount(player,item),taken=amount<0?owned:Math.Min(owned,amount);
@@ -324,7 +328,7 @@ internal abstract class WorldScript
         foreach(int item in items)takeItems(player,item,(long)amount);
         return true;
     }
-    public static void addExpAndSp(Player player,long exp,int sp)=>player.addExpAndSp(exp,sp);
+    public static void addExpAndSp(Player player,long exp,int sp)=>player.addExpAndSp((long)(exp*RatesConfig.RATE_QUEST_REWARD_XP),(int)(sp*RatesConfig.RATE_QUEST_REWARD_SP));
     public static void playSound(Player player,string sound)=>player.sendPacket(new PlaySound(sound));
     public static void playSound(Player player,PlaySound sound)=>player.sendPacket(sound);
     public static void addRadar(Player player,int x,int y,int z)=>player.sendPacket(new RawPacket(Packets.RadarControl(0,1,x,y,z)));

@@ -10,6 +10,7 @@ internal abstract class Summon:Npc
     /// <summary>Creatures that only keep company and never fight.</summary>
     static readonly HashSet<int> peaceful=[12564,12621,..Enumerable.Range(14702,35)];
     internal readonly Player Owner;
+    public override bool isInvul()=>base.isInvul()||Owner.isSpawnProtected();
     /// <summary>The session's quests know the creature by this handle.</summary>
     internal bool Gone;
     /// <summary>Loaded beast shots.</summary>
@@ -58,14 +59,14 @@ internal abstract class Summon:Npc
     public override void addDamageHate(Creature? who,long damage,long threat){}
     internal void Fought(){lastFight=GameWorld.Now;Owner.FightUntil=Math.Max(Owner.FightUntil,GameWorld.Now+15000);}
     internal double Resistance(string basic)=>basic switch{"STR"=>T.Str,"DEX"=>T.Dex,"CON"=>T.Con,"INT"=>T.Int,"WIT"=>T.Wit,"MEN"=>T.Men,_=>0};
-    /// <summary>What accuracy and evasion are worth before anything improves them.</summary>
-    internal int Aim=>(int)(Math.Sqrt(T.Dex)*6+getLevel());
 
     // Life
     /// <summary>Steps into the world beside its master.</summary>
     internal void Enter(int x,int y,int z)
     {
-        X=x;Y=y;Z=z;InstanceId=Owner.InstanceId;Heading=Owner.Heading;SpawnTime=GameWorld.Now;
+        // Never inside a wall.
+        var at=GeoEngine.getInstance().getValidLocation(Owner.X,Owner.Y,Owner.Z,x,y,z,Owner.InstanceId);
+        X=at.getX();Y=at.getY();Z=at.getZ();InstanceId=Owner.InstanceId;Heading=Owner.Heading;SpawnTime=GameWorld.Now;
         Owner.Beast=this;
         GameWorld.Current.Add(this);
         Owner.Post(PetPackets.Info(this,true));
@@ -85,7 +86,8 @@ internal abstract class Summon:Npc
     {
         abortCast();abortAttack();Destination=null;
         GameWorld.Current.Remove(this);
-        X=Owner.X+Rnd.get(-60,60);Y=Owner.Y+Rnd.get(-60,60);Z=Owner.Z;InstanceId=Owner.InstanceId;
+        var at=GeoEngine.getInstance().getValidLocation(Owner.X,Owner.Y,Owner.Z,Owner.X+Rnd.get(-60,60),Owner.Y+Rnd.get(-60,60),Owner.Z,Owner.InstanceId);
+        X=at.getX();Y=at.getY();Z=at.getZ();InstanceId=Owner.InstanceId;
         GameWorld.Current.Add(this);AI.setIntentionActive();
     }
     public override void teleToLocation(int x,int y,int z,int heading,int offset)
@@ -132,7 +134,7 @@ internal abstract class Summon:Npc
         foreach(var n in World.getVisibleObjectsInRange<Npc>(this,2000))
             if(n.Hate.Remove(this,out var grudge)&&n.isAttackable()&&grudge.Hate>0)n.addDamageHate(Owner,0,grudge.Hate);
         if(killer is Npc beast&&beast.isAttackable())beast.addDamageHate(Owner,0,500);
-        base.doDie(killer);
+        base.doDie(killer);killer?.asPlayer()?.onKillUpdatePvPKarma(this);
         Owner.Session.Companion(this,"killed",killer);
         Publish();return true;
     }
@@ -181,7 +183,7 @@ internal abstract class Summon:Npc
         if(why is {} m&&tell)Owner.sendPacket(m);
         return why==null;
     }
-    static bool Allied(Player a,Player b)=>a.getSiegeState()!=0&&a.isInsideZone(ZoneId.SIEGE)&&b.isInsideZone(ZoneId.SIEGE)&&a.getSiegeState()==b.getSiegeState()
+    internal static bool Allied(Player a,Player b)=>a.getSiegeState()!=0&&a.isInsideZone(ZoneId.SIEGE)&&b.isInsideZone(ZoneId.SIEGE)&&a.getSiegeState()==b.getSiegeState()
         &&(a.getSiegeState()==2||a.getClan()==b.getClan()||a.getClan()?.AllyId is >0 and var ally&&ally==b.getClan()?.AllyId);
     /// <summary>Whether an attack on the target is allowed; says why when it is not.</summary>
     internal bool CanAttack(Creature? target,bool force)
@@ -199,7 +201,7 @@ internal abstract class Summon:Npc
             if(!SiegeWeapon||!door.isEnemy()&&!door.AttackableBy(Owner)){Owner.sendPacket(M.INVALID_TARGET);return false;}
         }
         else if(SiegeWeapon&&!Siege.IsCamp(target)){Owner.sendPacket(M.INVALID_TARGET);return false;}
-        else if(!(target switch{Npc n=>n.isAutoAttackable(Owner)||force&&n.T.Attackable&&n is not Summon,Player p=>p.isAutoAttackable(Owner),_=>false}))
+        else if(!(target switch{Npc n and not Summon=>n.isAutoAttackable(Owner)||force&&n.T.Attackable,_=>target.isPlayable()&&(target.asPlayer()!.isAutoAttackable(Owner)||force&&Outlaws.MayForce(Owner,target,false))}))
         {Owner.sendPacket(M.INVALID_TARGET);return false;}
         if(calculateDistance2D(target)>ATTACK_RANGE)
         {
@@ -294,9 +296,11 @@ internal class Pet:Summon
     internal Skill? Known(int id)=>Kind.SkillLevel(id,Record.Level) is >0 and var level?SkillData.getInstance().getSkill(id,level):null;
 
     // Growth
+    const int SIN_EATER=12564;
     internal void Earn(long xp,long sp)
     {
         if(isDead()||xp<=0&&sp<=0)return;
+        xp=(long)Math.Round(xp*(getId()==SIN_EATER?RatesConfig.SINEATER_XP_RATE:RatesConfig.PET_XP_RATE));
         Record.Xp=Math.Min(Record.Xp+xp,Math.Max(Kind.XpFor(Kind.MaxLevel+1),Record.Xp));Record.Sp+=sp;
         Owner.sendPacket(new SystemMessage(M.YOUR_PET_GAINED_S1_EXPERIENCE_POINTS).addLong(xp));
         Settle(true);
@@ -308,7 +312,7 @@ internal class Pet:Summon
         if(level!=Record.Level)
         {
             bool up=level>Record.Level;Record.Level=level;Collar.Enchant=level;
-            if(up&&celebrate){broadcastPacket(new SocialAction(ObjectId,2122));setCurrentHp(getMaxHp());setCurrentMp(getMaxMp());}
+            if(up&&celebrate){broadcastPacket(new SocialAction(ObjectId,SocialAction.LEVEL_UP));setCurrentHp(getMaxHp());setCurrentMp(getMaxMp());}
             else {setCurrentHp(getCurrentHp());setCurrentMp(getCurrentMp());}
             Weigh();Owner.Session.Companion(this,"grown",null);broadcastInfo();Owner.Changed();
         }
@@ -692,13 +696,13 @@ internal static class PetPackets
     {
         var (now,low,next)=s.Experience;
         return Wired.Plain(ServerPackets.PET_INFO,[s.Type,s.ObjectId,s.T.Display+1000000,0,s.X,s.Y,s.Z,s.Heading,0,s.getMAtkSpd(),s.getPAtkSpd(),..Speeds(s),s.MoveHaste,s.AttackHaste,s.getCollisionRadius(),s.getCollisionHeight(),
-            s.Weapon,s.Armor,0,true,s.Running,s.isInCombat(),s.isDead(),(byte)(appears?2:1),-1,s.Called,-1,Title(s),1,0,s.Owner.getKarma(),
+            s.Weapon,s.Armor,0,true,s.Running,s.isInCombat(),s.isDead(),(byte)(appears?2:1),-1,s.Called,-1,Title(s),1,s.Owner.getPvpFlag(),s.Owner.getKarma(),
             s is Servitor v?Math.Max(0,v.Left):s.Fed,s is Servitor w?w.Life:s.MaxFed,(int)s.getCurrentHp(),s.getMaxHp(),(int)s.getCurrentMp(),s.getMaxMp(),(int)Math.Min(int.MaxValue,s.Sp),s.getLevel(),now,low,next,
-            s.Burden,s.MaxBurden,s.getPAtk(),s.getPDef(),s.getMAtk(),s.getMDef(),s.Aim,s.Aim,(int)Math.Min(500,s.Stat("critRate"))/10,(int)s.getMoveSpeed(),s.getPAtkSpd(),s.getMAtkSpd(),
+            s.Burden,s.MaxBurden,s.getPAtk(),s.getPDef(),s.getMAtk(),s.getMDef(),(int)s.Stat("accCombat"),(int)Math.Min(PlayerConfig.MAX_EVASION,s.Stat("rEvas")),(int)Math.Min(PlayerConfig.MAX_PCRIT_RATE,s.Stat("critRate"))/10,(int)s.getMoveSpeed(),s.getPAtkSpd(),s.getMAtkSpd(),
             s.Effects.VisualMask,Ridable(s),(byte)(s.T.Flying?2:0),(short)0,(byte)s.Owner.getTeam(),s.Soulshots,s.Spiritshots,Form(s),0]);
     }
     internal static byte[] Stranger(Summon s,Player viewer)=>Wired.Plain(ServerPackets.NPC_INFO,[s.ObjectId,s.T.Display+1000000,s.isAutoAttackable(viewer)?1:0,s.X,s.Y,s.Z,s.Heading,0,s.getMAtkSpd(),s.getPAtkSpd(),..Speeds(s),s.MoveHaste,s.AttackHaste,s.getCollisionRadius(),s.getCollisionHeight(),
-        s.Weapon,s.Armor,0,true,true,s.isInCombat(),s.isDead(),(byte)1,-1,s.Called,-1,Title(s),1,0,s.Owner.getKarma(),
+        s.Weapon,s.Armor,0,true,true,s.isInCombat(),s.isDead(),(byte)1,-1,s.Called,-1,Title(s),1,s.Owner.getPvpFlag(),s.Owner.getKarma(),
         s.Effects.VisualMask,new int[4],(byte)(s.T.Flying?2:0),(byte)s.Owner.getTeam(),s.getCollisionRadius(),s.getCollisionHeight(),0,s.T.Flying?1:0,0,Form(s),true,true,0]);
     internal static byte[] Status(Summon s)
     {

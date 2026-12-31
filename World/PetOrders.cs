@@ -249,7 +249,7 @@ internal static class BeastShots
 /// <summary>Feeding pets and mounts.</summary>
 internal static class PetFood
 {
-    static int Value(ItemStack food)=>food.T?.Skills.Sum(s=>s.getSkill()?.Feed??0)??0;
+    static int Value(ItemStack food)=>food.T?.Skills.Sum(s=>s.getSkill()?.Feed??0)*RatesConfig.PET_FOOD_RATE??0;
     /// <summary>The pet eats one piece from its own bag.</summary>
     internal static bool Eat(Pet pet,ItemStack food)
     {
@@ -477,7 +477,7 @@ internal static class PetManager
         }
         return false;
     }
-    static bool Evolve(Player p,Npc npc,(int From,int To,int Level) step)
+    internal static bool Evolve(Player p,Npc npc,(int From,int To,int Level) step)
     {
         if(p.Beast is not Pet pet||pet.isDead()||pet.Collar.Id!=step.From||pet.getLevel()<step.Level||PetBook.By(step.To) is not {} kind)return false;
         long xp=Math.Max(pet.Record.Xp,kind.XpFor(step.Level));string? name=pet.Record.Name;var (x,y,z)=(pet.X,pet.Y,pet.Z);

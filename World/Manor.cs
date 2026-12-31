@@ -29,8 +29,8 @@ internal sealed class Seed(XElement e,int castle)
     public int getReward(int type)=>type==1?I("reward1"):I("reward2");
     public int getLevel()=>I("level");
     public bool isAlternative()=>(bool)e.Attribute("alternative")!;
-    public int getSeedLimit()=>I("limit_seed");
-    public int getCropLimit()=>I("limit_crops");
+    public int getSeedLimit()=>I("limit_seed")*RatesConfig.RATE_DROP_MANOR;
+    public int getCropLimit()=>I("limit_crops")*RatesConfig.RATE_DROP_MANOR;
     public int getSeedReferencePrice()=>PriceOf(getSeedId());
     public int getSeedMaxPrice()=>getSeedReferencePrice()*10;
     public int getSeedMinPrice()=>(int)(getSeedReferencePrice()*.6);

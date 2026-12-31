@@ -272,6 +272,7 @@ internal static class NpcLinks
     internal static bool Run(Player p,Npc npc,string command)
     {
         string verb=command.Split(' ')[0].ToLowerInvariant(),rest=command[Math.Min(command.Length,verb.Length)..].Trim();
+        if(Stewards.Run(p,npc,command))return true;
         switch(verb)
         {
             case "chat":

@@ -107,18 +107,20 @@ internal static partial class Admin
             if(c.Target?.getClan() is not {} clan)return c.Tell(M.INVALID_TARGET);
             if(hall.getOwnerId()>0)return c.Say("This Clan Hall is not free!");
             if(clan.Hideout>0)return c.Say("You have already a Clan Hall!");
-            clan.Hideout=hall.getId();clan.broadcastClanStatus();GameWorld.Current.SaveRequested=true;return HallPage(c,hall);
+            if(HallAuctions.Own.Get(hall.getId()) is {} sale)HallAuctions.Own.Cancel(sale);
+            hall.Give(clan);return HallPage(c,hall);
         });
         On("clanhalldel","Usage: //clanhall <clanHallId>",c=>
         {
             if(Hall(c) is not {} hall)return c.Count>0;
-            if(hall.getOwner() is not {} clan)return c.Say("This Clan Hall is already free!");
-            clan.Hideout=0;clan.broadcastClanStatus();GameWorld.Current.SaveRequested=true;return HallPage(c,hall);
+            if(hall.getOwner()==null)return c.Say("This Clan Hall is already free!");
+            if(HallAuctions.Own.Get(hall.getId()) is {} sale)HallAuctions.Own.Cancel(sale);
+            hall.Free();HallAuctions.Own.Offer(hall);return HallPage(c,hall);
         });
         On("clanhallopendoors clanhallclosedoors","Usage: //clanhall <clanHallId>",c=>
         {
             if(Hall(c) is not {} hall)return c.Count>0;
-            foreach(var d in DoorData.getInstance().Inside(hall.getZone()).ToArray())if(c.Name=="clanhallopendoors")d.openMe();else d.closeMe();
+            hall.openCloseDoors(c.Name=="clanhallopendoors");
             return HallPage(c,hall);
         });
         On("clanhallteleportself","Usage: //clanhall <clanHallId>",c=>

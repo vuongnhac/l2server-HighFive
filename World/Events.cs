@@ -2,7 +2,7 @@ using System.Reflection;
 using HighFiveQuests;
 namespace HighFiveWorld;
 
-internal enum Hook {START,TALK,FIRST_TALK,KILL,ATTACK,SPAWN,SKILL_SEE,SPELL_FINISHED,FACTION_CALL,AGGRO_RANGE_ENTER,CREATURE_SEE,EVENT_RECEIVED,MOVE_FINISHED,NODE_ARRIVED,ROUTE_FINISHED,NPC_HATE,TELEPORT,ACQUIRE_SKILL,ENTER_ZONE,EXIT_ZONE}
+internal enum Hook {TRAP_ACTION,START,TALK,FIRST_TALK,KILL,ATTACK,SPAWN,SKILL_SEE,SPELL_FINISHED,FACTION_CALL,AGGRO_RANGE_ENTER,CREATURE_SEE,EVENT_RECEIVED,MOVE_FINISHED,NODE_ARRIVED,ROUTE_FINISHED,NPC_HATE,TELEPORT,ACQUIRE_SKILL,ENTER_ZONE,EXIT_ZONE}
 /// <summary>Routes world happenings to the scripts registered for an NPC or zone id.</summary>
 internal sealed class ScriptEvents
 {
@@ -38,11 +38,14 @@ internal sealed class ScriptEvents
         Fire(Hook.ATTACK,n.getId(),s=>s.onAttack(n,p,damage,summon,skill));
         if(!n.Removed)GameWorld.Guard(()=>p.Session.QuestAttack(n,damage,summon,skill));
     }
-    internal void KilledByMob(Npc n,Npc by)=>Fire(Hook.KILL,n.getId(),s=>s.onKillByMob(n,by));
-    /// <summary>Shared scripts first, then the quests of whoever struck the last blow.</summary>
+    internal void KilledByMob(Npc n,Npc by)=>Fire(Hook.KILL,n.getId(),s=>{if(n.T.Kind=="FriendlyNpc")s.onKill(n,null!,false);else s.onKillByMob(n,by);});
     internal void Killed(Npc n,Player p,bool summon)
     {
         Fire(Hook.KILL,n.getId(),s=>s.onKill(n,p,summon));
+    }
+    /// <summary>The quests of whoever struck the last blow.</summary>
+    internal void Credited(Npc n,Player p,bool summon)
+    {
         if(p.isOnline())GameWorld.Guard(()=>p.Session.QuestKill(n,summon));
     }
     internal void AggroRangeEnter(Npc n,Player p,bool summon)=>Fire(Hook.AGGRO_RANGE_ENTER,n.getId(),s=>s.onAggroRangeEnter(n,p,summon));
@@ -52,6 +55,7 @@ internal sealed class ScriptEvents
     internal void NodeArrived(Npc n)=>Fire(Hook.NODE_ARRIVED,n.getId(),s=>s.onNodeArrived(n));
     internal void RouteFinished(Npc n)=>Fire(Hook.ROUTE_FINISHED,n.getId(),s=>s.onRouteFinished(n));
     internal void Received(string name,Npc from,Npc to,WorldObject? reference)=>Fire(Hook.EVENT_RECEIVED,to.getId(),s=>s.onEventReceived(name,from,to,reference));
+    internal void Trapped(TrapNpc trap,Creature by,TrapAction action)=>Fire(Hook.TRAP_ACTION,trap.getId(),s=>s.onTrapAction(trap,by,action));
     internal bool AllowsHate(Npc n,Player? p,bool summon)
     {
         foreach(var s in For(Hook.NPC_HATE,n.getId()))
@@ -81,9 +85,11 @@ internal sealed class ScriptEvents
     /// <summary>Creature-see: each creature is reported once until it leaves sight.</summary>
     internal void LookAround()
     {
-        foreach(var n in GameWorld.Current.Objects.Values.OfType<Npc>().ToArray())
+        var world=GameWorld.Current;var lively=world.Lively();
+        if(lively.Count==0)return;
+        foreach(var n in world.Lookouts.ToArray())
         {
-            if(!n.Present||n.isDead()||!Any(Hook.CREATURE_SEE,n.getId()))continue;
+            if(!n.Present||n.isDead()||!world.In(lively,n))continue;
             foreach(var gone in n.Seen.Where(c=>!c.Present||c.InstanceId!=n.InstanceId||!n.isInSurroundingRegion(c)).ToArray())n.Seen.Remove(gone);
             foreach(var c in World.getVisibleObjectsInRange<Creature>(n,PlayerConfig.ALT_PARTY_RANGE))
             {
@@ -93,7 +99,7 @@ internal sealed class ScriptEvents
         }
     }
 }
-internal enum EventType {ON_CASTLE_SIEGE_FINISH,ON_CASTLE_SIEGE_START,ON_CREATURE_DEATH,ON_CREATURE_SKILL_USE,ON_FORT_SIEGE_FINISH,ON_NPC_MANOR_BYPASS,ON_PLAYER_BYPASS,ON_PLAYER_LEVEL_CHANGED,ON_PLAYER_LOGIN,ON_PLAYER_PRESS_TUTORIAL_MARK,ON_PLAYER_PROFESSION_CHANGE}
+internal enum EventType {ON_CASTLE_SIEGE_FINISH,ON_CASTLE_SIEGE_START,ON_CREATURE_DEATH,ON_CREATURE_SKILL_USE,ON_DAY_NIGHT_CHANGE,ON_FORT_SIEGE_FINISH,ON_NPC_MANOR_BYPASS,ON_PLAYER_BYPASS,ON_PLAYER_LEVEL_CHANGED,ON_PLAYER_LOGIN,ON_PLAYER_PRESS_TUTORIAL_MARK,ON_PLAYER_PROFESSION_CHANGE}
 internal enum ListenerRegisterType {NPC,GLOBAL,GLOBAL_PLAYERS}
 [AttributeUsage(AttributeTargets.Method)] internal sealed class RegisterEvent(EventType type):Attribute{public EventType Type=>type;}
 [AttributeUsage(AttributeTargets.Method)] internal sealed class RegisterType(ListenerRegisterType type):Attribute{public ListenerRegisterType Type=>type;}
@@ -112,6 +118,7 @@ internal sealed record OnNpcManorBypass(Player Player,Npc Target,int Request,int
 {
     public Player getPlayer()=>Player;public Npc getTarget()=>Target;public int getRequest()=>Request;public int getManorId()=>Manor;public bool isNextPeriod()=>Next;
 }
+internal sealed record OnDayNightChange(bool Night):IWorldEvent{public bool isNight()=>Night;}
 internal sealed record OnCastleSiegeStart(Siege Siege):IWorldEvent,IResidenceEvent{public int Residence=>Siege.getCastle().getResidenceId();public Siege getSiege()=>Siege;}
 internal sealed record OnCastleSiegeFinish(Siege Siege):IWorldEvent,IResidenceEvent{public int Residence=>Siege.getCastle().getResidenceId();public Siege getSiege()=>Siege;}
 internal sealed record OnFortSiegeFinish(FortSiege Siege):IWorldEvent{public FortSiege getSiege()=>Siege;}

@@ -1,0 +1,99 @@
+#nullable disable
+#pragma warning disable 0162,0414,0219,0108,0649,0168,0169
+using HighFiveQuests;
+using static HighFiveWorld.Java;
+namespace HighFiveWorld;
+
+/**
+ * Handles the artificial intelligence for {@code StarStones}.<br>
+ * This class defines the behaviors and logic for these specific entities in the game world.
+ * @author Gigiikun
+ */
+internal class StarStones : WorldScript
+{
+	// @formatter:off
+	private static readonly int[] MOBS = new int[] {
+		18684, 18685, 18686, 18687, 18688, 18689, 18690, 18691, 18692
+	};
+	// @formatter:on
+
+	private const int COLLECTION_RATE = 1;
+
+	/**
+	 * Initializes the {@code StarStones} script.<br>
+	 * This constructor registers the required mob IDs for skill detection.
+	 */
+	public StarStones()
+	{
+		addSkillSeeId(MOBS);
+	}
+
+	/**
+	 * Handles the logic when an {@code Npc} sees a specific skill being used.<br>
+	 * This method processes rewards for the {@code 932} skill based on the NPC type.<br>
+	 * It determines if the {@code Player} receives an item or a failure message.<br>
+	 * The target {@code Npc} is removed from the world after the process completes.
+	 * @param npc The {@code Npc} that triggered the event.
+	 * @param caster The {@code Player} who used the skill.
+	 * @param skill The {@code Skill} object being executed.
+	 * @param targets A list of {@code WorldObject} entities targeted by the skill.
+	 * @param isSummon A boolean indicating if the skill is a summon.
+	 */
+	public override void onSkillSee(Npc npc, Player caster, Skill skill, List<WorldObject> targets, bool isSummon)
+	{
+		if (skill.getId() == 932)
+		{
+			int itemId = 0;
+
+			switch (npc.getId())
+			{
+				case 18684:
+				case 18685:
+				case 18686:
+				{
+					// give Red item
+					itemId = 14009;
+					break;
+				}
+				case 18687:
+				case 18688:
+				case 18689:
+				{
+					// give Blue item
+					itemId = 14010;
+					break;
+				}
+				case 18690:
+				case 18691:
+				case 18692:
+				{
+					// give Green item
+					itemId = 14011;
+					break;
+				}
+				default:
+				{
+					// unknown npc!
+					return;
+				}
+			}
+
+			if (getRandom(100) < 33)
+			{
+				caster.sendPacket(SystemMessageId.YOUR_COLLECTION_HAS_SUCCEEDED);
+				caster.addItem(ItemProcessType.REWARD, itemId, getRandom(COLLECTION_RATE + 1, 2 * COLLECTION_RATE), null, true);
+			}
+			else if (((skill.getLevel() == 1) && (getRandom(100) < 15)) || ((skill.getLevel() == 2) && (getRandom(100) < 50)) || ((skill.getLevel() == 3) && (getRandom(100) < 75)))
+			{
+				caster.sendPacket(SystemMessageId.YOUR_COLLECTION_HAS_SUCCEEDED);
+				caster.addItem(ItemProcessType.REWARD, itemId, getRandom(1, COLLECTION_RATE), null, true);
+			}
+			else
+			{
+				caster.sendPacket(SystemMessageId.THE_COLLECTION_HAS_FAILED);
+			}
+
+			npc.deleteMe();
+		}
+	}
+}

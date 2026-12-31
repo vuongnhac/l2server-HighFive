@@ -13,6 +13,7 @@ internal sealed class NpcData
     static readonly NpcData instance=new();
     public static NpcData getInstance()=>instance;
     public Species? getTemplate(int id)=>Zone.Types.GetValueOrDefault(id);
+    public List<Species> getTemplates(Func<Species,bool> test)=>Zone.Types.Values.Where(test).ToList();
 }
 internal sealed class CategoryData
 {
@@ -70,22 +71,6 @@ internal sealed class GameTimeTaskManager
     /// <summary>Minutes of the four-hour game day.</summary>
     public int getGameTime(){var t=Local;return (int)((t.Hour%4*3600+t.Minute*60+t.Second)/10);}
     public bool isNight()=>GameClock.Night(Local);
-}
-/// <summary>No geodata ships with the realm, so terrain never blocks and heights are kept, as Java does without geodata files.</summary>
-internal sealed class GeoEngine
-{
-    static readonly GeoEngine instance=new();
-    public static GeoEngine getInstance()=>instance;
-    public bool canMoveToTarget(int x,int y,int z,int tx,int ty,int tz,int instance)=>true;
-    public bool canMoveToTarget(int x,int y,int z,int tx,int ty,int tz,WorldInstance? instance)=>true;
-    public bool canMoveToTarget(IPositionable from,IPositionable to)=>true;
-    public bool canSeeTarget(WorldObject from,WorldObject? to)=>to!=null&&from.InstanceId==to.InstanceId;
-    public bool canSeeTarget(WorldObject from,IPositionable to)=>true;
-    public int getHeight(int x,int y,int z)=>z;
-    public int getHeight(IPositionable at)=>at.getZ();
-    public Location getValidLocation(int x,int y,int z,int tx,int ty,int tz,int instance)=>new(tx,ty,tz);
-    public Location getValidLocation(int x,int y,int z,int tx,int ty,int tz,WorldInstance? instance)=>new(tx,ty,tz);
-    public Location getValidLocation(IPositionable from,IPositionable to)=>to.getLocation();
 }
 /// <summary>Finds a quest or shared script by number or name on behalf of a character.</summary>
 internal sealed class ScriptManager
@@ -200,6 +185,7 @@ internal sealed class WalkingTaskManager
     static readonly WalkingTaskManager instance=new();
     public static WalkingTaskManager getInstance()=>instance;
     public void startMoving(Npc npc,string route)=>WalkingManager.getInstance().startMoving(npc,route);
+    public bool isOnWalk(Npc npc)=>npc.isWalker();
 }
 /// <summary>java.time.format.DateTimeFormatter for the few patterns scripts log with.</summary>
 internal sealed class DateTimeFormatter(string pattern)
@@ -268,6 +254,7 @@ internal sealed class MapRegionData
                 &&SevenSigns.getInstance().getSealOwner(SevenSigns.SEAL_STRIFE)==SevenSigns.CABAL_DAWN&&near.getResidenceZone().getOtherSpawnLoc() is {} camp)return camp;
             if(p.getWorldInstance()?.getExitLocation(p) is {} exit)return exit;
         }
+        if(who is Player{P.Karma:>0} outlaw&&Nearest(outlaw,who.X,who.Y).Chaotic is {Count:>0} den)return Any(den);
         if(who is Player runner&&ZoneManager.getInstance().getZone<RespawnZone>(who)?.PointFor(runner.getRace()) is {} named&&regions.TryGetValue(named,out var fixedRegion))return Any(fixedRegion.Points);
         return Any(Nearest(who as Player,who.X,who.Y).Points);
     }

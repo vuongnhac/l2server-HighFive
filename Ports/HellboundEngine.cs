@@ -50,9 +50,7 @@ internal sealed class HellboundEngine
     {
         lock(this){
             if(isLocked())return;
-            double rate=1;
-            if(useRates&&double.TryParse(Environment.GetEnvironmentVariable(delta>0?"HF_HB_TRUST_INCREASE":"HF_HB_TRUST_DECREASE"),
-                System.Globalization.CultureInfo.InvariantCulture,out double configured)&&double.IsFinite(configured)&&configured>=0)rate=configured;
+            double rate=!useRates?1:delta>0?HighFiveWorld.RatesConfig.RATE_HB_TRUST_INCREASE:HighFiveWorld.RatesConfig.RATE_HB_TRUST_DECREASE;
             Trust=(int)Math.Clamp(Trust+Math.Truncate(delta*rate),getMinTrust(),getMaxTrust()>0?getMaxTrust():int.MaxValue);
             Save();
         }

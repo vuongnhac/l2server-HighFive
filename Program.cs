@@ -87,7 +87,7 @@ if(args is ["serve"] or ["account",_] or ["gm",_,_])
     }
     return;
 }
-var path = AppContext.BaseDirectory;
+var path = PlayerData.Folder;
 var data = new PlayerData(path);
 if (args is ["test"])
 {
@@ -128,7 +128,7 @@ if (args is ["test"])
     }
     foreach (var type in new[]{typeof(SystemMessageId),typeof(NpcStringId)})
     {
-        var messages = JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(path,type.Name+".json")))!;
+        var messages = JsonSerializer.Deserialize<Dictionary<int,string>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Data","messages",type.Name+".json")))!;
         foreach(int id in Enum.GetValues(type)) Check(messages.ContainsKey(id),$"{type} {id}");
     }
     Check(Incoming.Decode(Convert.FromHexString("0178563412010000000200000003000000FF"), State.IN_GAME) is Incoming.AttackRequest(0x12345678,1,2,3,-1), "attack fields");

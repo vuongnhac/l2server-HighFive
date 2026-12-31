@@ -7,7 +7,7 @@ namespace HighFiveWorld;
 /// <param name="Kind">The number the client knows it by: 1 private or freight, 4 clan.</param>
 internal sealed record Depot(Bag Goods,int Kind,int Room,Clan? Clan=null,bool Freight=false)
 {
-    internal const int FEE=30,FREIGHT_FEE=1000,FREIGHT_ROOM=200,CLAN_ROOM=200;
+    internal const int FEE=30;
     const int REACH=250;
     static bool Near(Player p)=>p.Folk is {T.Kind:"Warehouse"} n&&n.Present&&n.canInteract(p);
     static bool May(Player p,ItemStack i,bool clan)=>i.T is {Depositable:true}&&(!clan||ItemDesk.Tradeable(i)&&i.Mana<0);
@@ -15,22 +15,21 @@ internal sealed record Depot(Bag Goods,int Kind,int Room,Clan? Clan=null,bool Fr
     // Links of the warehouse keeper
     internal static bool Link(Player p,Npc npc,string verb)
     {
-        if(npc.T.Kind!="Warehouse"||ItemDesk.Occupied(p)||p.Desk.Enchanting)return false;
-        bool dwarf=p.getRace()==Race.DWARF;
+        if(npc.T.Kind!="Warehouse"&&!(npc.T.Kind is "ClanHallManager" or "FortManager"&&verb is "withdrawc" or "depositc")||ItemDesk.Occupied(p)||p.Desk.Enchanting)return false;
         switch(verb)
         {
             case "withdrawp" or "depositp":
-                p.Desk.Depot=new(p.P.Warehouse,1,dwarf?120:100);
+                p.Desk.Depot=new(p.P.Warehouse,1,p.getWareHouseLimit());
                 if(verb=="withdrawp")ShowGoods(p);else ShowBag(p);
                 return true;
             case "withdrawc" or "depositc":
                 if(p.getClan() is not {} clan){p.sendPacket(M.YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE);return true;}
                 if(clan.Level<1){p.sendPacket(M.ONLY_CLANS_OF_CLAN_LEVEL_1_OR_HIGHER_CAN_USE_A_CLAN_WAREHOUSE);return true;}
-                p.Desk.Depot=new(clan.Vault,4,CLAN_ROOM,clan);
+                p.Desk.Depot=new(clan.Vault,4,PlayerConfig.WAREHOUSE_SLOTS_CLAN,clan);
                 if(verb=="withdrawc")ShowGoods(p);else ShowBag(p);
                 return true;
             case "package_withdraw":
-                p.Desk.Depot=new(p.P.Freight,1,FREIGHT_ROOM,null,true);
+                p.Desk.Depot=new(p.P.Freight,1,p.getFreightLimit(),null,true);
                 if(p.P.Freight.Items.Count==0)p.sendPacket(M.YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE);else ShowGoods(p);
                 return true;
             case "package_deposit":
@@ -61,7 +60,7 @@ internal sealed record Depot(Bag Goods,int Kind,int Room,Clan? Clan=null,bool Fr
     static bool Ready(Player p,out Depot depot)
     {
         depot=p.Desk.Depot!;
-        if(depot==null||ItemDesk.Occupied(p)||p.Desk.Enchanting)return false;
+        if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_USE_WAREHOUSE&&p.getKarma()>0||depot==null||ItemDesk.Occupied(p)||p.Desk.Enchanting)return false;
         return Near(p);
     }
     internal static bool Deposit(Player p,(int Oid,long Count)[] rows)
@@ -109,8 +108,8 @@ internal sealed record Depot(Bag Goods,int Kind,int Room,Clan? Clan=null,bool Fr
     }
     internal static bool Send(Player p,int to,(int Oid,long Count)[] rows)
     {
-        if(rows.Length==0||rows.Any(r=>r.Oid<1||r.Count<1)||ItemDesk.Occupied(p)||!Near(p)||People.Siblings(p).All(o=>o.Id!=to)||People.ProgressOf(to) is not {} other)return false;
-        long fee=(long)rows.Length*FREIGHT_FEE,adena=p.getAdena();
+        if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_USE_WAREHOUSE&&p.getKarma()>0||rows.Length==0||rows.Any(r=>r.Oid<1||r.Count<1)||ItemDesk.Occupied(p)||!Near(p)||People.Siblings(p).All(o=>o.Id!=to)||People.ProgressOf(to) is not {} other)return false;
+        long fee=(long)rows.Length*PlayerConfig.ALT_FREIGHT_PRICE,adena=p.getAdena();
         var goods=new List<(ItemStack Item,long Count)>();
         foreach(var (oid,count) in rows)
         {
@@ -118,7 +117,7 @@ internal sealed record Depot(Bag Goods,int Kind,int Room,Clan? Clan=null,bool Fr
             if(i.Id==57)adena-=count;
             goods.Add((i,count));
         }
-        if(other.Freight.Items.Count+ItemDesk.Places(other.Freight,goods)>FREIGHT_ROOM){p.sendPacket(M.YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED);return false;}
+        if(other.Freight.Items.Count+ItemDesk.Places(other.Freight,goods)>PlayerConfig.ALT_FREIGHT_SLOTS){p.sendPacket(M.YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED);return false;}
         if(adena<fee||!p.reduceAdena(ItemProcessType.FEE,fee,p.Folk,false)){p.sendPacket(M.YOU_DO_NOT_HAVE_ENOUGH_ADENA);return false;}
         foreach(var (i,count) in goods)p.P.Bag.Move(i.Oid,count,other.Freight);
         p.Changed();p.store();return true;

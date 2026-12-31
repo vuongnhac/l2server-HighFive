@@ -35,7 +35,7 @@ internal static class ItemUses
         foreach(var c in t.Contents)
         {
             if(Rnd.get(100000)>(int)(c.Chance*1000))continue;
-            long count=c.Max>c.Min?Random.Shared.NextInt64(c.Min,c.Max+1):c.Max;
+            long least=(long)(c.Min*RatesConfig.RATE_EXTRACTABLE),most=(long)(c.Max*RatesConfig.RATE_EXTRACTABLE),count=most>least?Random.Shared.NextInt64(least,most+1):most;
             if(count<=0)continue;
             any=true;p.P.Bag.Add(c.Id,count);
             p.sendPacket(count>1?new SystemMessage(M.YOU_HAVE_OBTAINED_S2_S1).addItemName(c.Id).addLong(count):new SystemMessage(M.YOU_HAVE_OBTAINED_S1).addItemName(c.Id));
@@ -117,7 +117,7 @@ internal static class ItemUses
             p.sendPacket(new PlaySound(QuestSound.ITEMSOUND_QUEST_ITEMGET));n.Sown=true;
             // Beasts with strong growth skills bear more fruit.
             long fruit=1;foreach(var (id,_) in n.T.SkillRows)if(id is >=4303 and <=4310)fruit*=id-4301;
-            n.Crop=(seed.getCropId(),fruit+Math.Max(0,level-seed.getLevel()-5));
+            n.Crop=(seed.getCropId(),(fruit+Math.Max(0,level-seed.getLevel()-5))*RatesConfig.RATE_DROP_MANOR);
         }
         var said=new SystemMessage(grown?M.THE_SEED_WAS_SUCCESSFULLY_SOWN:M.THE_SEED_WAS_NOT_SOWN);
         if(p.Q.Group is {} party)foreach(var m in party.Members)m.Post(said.Encode());else p.sendPacket(said);

@@ -13,7 +13,7 @@ internal sealed class ClanWarehouse(Clan clan)
     }
     internal void Put(int item,long count){if(count>0)clan.Vault[item]=clan.Vault.GetValueOrDefault(item)+count;}
     internal bool Has(int item)=>clan.Vault.ContainsKey(item);
-    public bool validateCapacity(int slots)=>clan.Vault.Count+slots<=200;
+    public bool validateCapacity(int slots)=>clan.Vault.Count+slots<=PlayerConfig.WAREHOUSE_SLOTS_CLAN;
 }
 internal sealed partial class Clan
 {

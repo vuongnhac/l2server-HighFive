@@ -25,7 +25,7 @@ internal sealed class ItemAuctionRecord
 internal sealed class ItemAuctions
 {
     const long MINUTE=60000,DAY=86400000,CEILING=100_000_000_000;
-    const int KEPT_DAYS=14;
+    static int KEPT_DAYS=>GeneralConfig.ALT_ITEM_AUCTION_EXPIRED_AFTER;
     internal sealed record Lot(int Id,int Item,long Count,long Floor,int Minutes,int Enchant);
     internal sealed class Broker(XElement e)
     {

@@ -46,14 +46,6 @@ internal sealed class OlympiadRecord
     public List<FightRecord> Fights {get;set;}=[];
     public Dictionary<int,List<DeedRecord>> Deeds {get;set;}=[];
 }
-internal static class OlympiadConfig
-{
-    internal const int START_HOUR=18,START_MINUTE=0,BUFFS=5,START_POINTS=10,WEEKLY_POINTS=10,CLASSED=5,FREE=9,TEAMS=6,DISPLAY=100,TOKEN=13722,MIN_MATCHES=15,TOKENS_PER_POINT=1000,HERO_POINTS=200,
-        MAX_POINTS=10,WAIT=120,WEEK_ALL=70,WEEK_FREE=60,WEEK_CLASSED=30,WEEK_TEAMS=10,DIVIDER=5,CLAN_HERO_POINTS=1000;
-    internal const long COMPETITION=21600000,BATTLE=300000,WEEK=604800000,VALIDATION=86400000,CLOSING=600000;
-    internal static readonly int[] RANK_POINTS=[0,100,75,55,40,30];
-    internal static int Reward(CompetitionType type)=>type switch{CompetitionType.CLASSED=>50,CompetitionType.NON_CLASSED=>40,_=>85};
-}
 /// <summary>The calendar, the standings and the waiting lists of the Grand Olympiad.</summary>
 internal sealed class Olympiad
 {
@@ -92,7 +84,7 @@ internal sealed class Olympiad
         World.broadcastToAllOnlinePlayers(new SystemMessage(M.ROUND_S1_OF_THE_GRAND_OLYMPIAD_GAMES_HAS_STARTED).addInt(Book.Cycle));
         var now=DateTimeOffset.FromUnixTimeMilliseconds(Now).LocalDateTime;
         Book.End=new DateTimeOffset(new DateTime(now.Year,now.Month,1,12,0,0).AddMonths(1)).ToUnixTimeMilliseconds();
-        Book.NextWeek=Now+OlympiadConfig.WEEK;WatchWeeks();Keep();
+        Book.NextWeek=Now+OlympiadConfig.OLYMPIAD_WPERIOD;WatchWeeks();Keep();
     }
     void WatchWeeks()
     {
@@ -102,21 +94,21 @@ internal sealed class Olympiad
             if(Book.Period==1)return;
             foreach(var n in Book.Nobles.Values)
             {
-                n.Points=Math.Clamp(n.Points+OlympiadConfig.WEEKLY_POINTS,0,n.Done*OlympiadConfig.MAX_POINTS+OlympiadConfig.WEEKLY_POINTS*4);
+                n.Points=Math.Clamp(n.Points+OlympiadConfig.OLYMPIAD_WEEKLY_POINTS,0,n.Done*OlympiadConfig.OLYMPIAD_MAX_POINTS+OlympiadConfig.OLYMPIAD_WEEKLY_POINTS*4);
                 n.Week=n.WeekClassed=n.WeekFree=n.WeekTeams=0;
             }
-            Book.NextWeek=Now+OlympiadConfig.WEEK;Keep();
-        },Math.Max(10,Book.NextWeek-Now),OlympiadConfig.WEEK);
+            Book.NextWeek=Now+OlympiadConfig.OLYMPIAD_WPERIOD;Keep();
+        },Math.Max(10,Book.NextWeek-Now),OlympiadConfig.OLYMPIAD_WPERIOD);
     }
     /// <summary>Sets the end of the round and the next evening of matches.</summary>
     void Plan()
     {
         if(Book.Period==1)return;
         ending?.cancel(false);ending=ThreadPool.schedule(EndRound,Book.End-Now);
-        var today=DateTimeOffset.FromUnixTimeMilliseconds(Now).LocalDateTime.Date.AddHours(OlympiadConfig.START_HOUR).AddMinutes(OlympiadConfig.START_MINUTE);
+        var today=DateTimeOffset.FromUnixTimeMilliseconds(Now).LocalDateTime.Date.AddHours(OlympiadConfig.OLYMPIAD_START_TIME).AddMinutes(OlympiadConfig.OLYMPIAD_MIN);
         opens=new DateTimeOffset(today).ToUnixTimeMilliseconds();
-        if(opens+OlympiadConfig.COMPETITION<=Now)opens=new DateTimeOffset(today.AddDays(1)).ToUnixTimeMilliseconds();
-        closes=opens+OlympiadConfig.COMPETITION;
+        if(opens+OlympiadConfig.OLYMPIAD_CPERIOD<=Now)opens=new DateTimeOffset(today.AddDays(1)).ToUnixTimeMilliseconds();
+        closes=opens+OlympiadConfig.OLYMPIAD_CPERIOD;
         opening?.cancel(false);opening=ThreadPool.schedule(Begin,Math.Max(10,opens-Now));
     }
     void Begin()
@@ -124,7 +116,7 @@ internal sealed class Olympiad
         if(Book.Period!=0)return;
         InSession=true;
         World.broadcastToAllOnlinePlayers(new SystemMessage(M.SHARPEN_YOUR_SWORDS_TIGHTEN_THE_STITCHING_IN_YOUR_ARMOR_AND_MAKE_HASTE_TO_A_GRAND_OLYMPIAD_MANAGER_BATTLES_IN_THE_GRAND_OLYMPIAD_GAMES_ARE_NOW_TAKING_PLACE));
-        matchmaker=ThreadPool.scheduleAtFixedRate(Pair,30000,30000);announcer=ThreadPool.scheduleAtFixedRate(Announce,30000,500);
+        matchmaker=ThreadPool.scheduleAtFixedRate(Pair,30000,30000);if(OlympiadConfig.OLYMPIAD_ANNOUNCE_GAMES)announcer=ThreadPool.scheduleAtFixedRate(Announce,30000,500);
         if(Left>OlympiadConfig.CLOSING)ThreadPool.schedule(()=>World.broadcastToAllOnlinePlayers(new SystemMessage(M.THE_GRAND_OLYMPIAD_REGISTRATION_PERIOD_HAS_ENDED)),Left-OlympiadConfig.CLOSING);
         closing=ThreadPool.schedule(Finish,Left);
     }
@@ -148,8 +140,8 @@ internal sealed class Olympiad
         weekly?.cancel(false);opening?.cancel(false);ending?.cancel(false);
         Book.Period=1;Heroes.Crown(Champions());
         Book.LastRound=Book.Nobles.ToDictionary(n=>n.Key,n=>n.Value.Copy());
-        Book.SettledAt=Now+OlympiadConfig.VALIDATION;Rank();
-        ThreadPool.schedule(Settle,OlympiadConfig.VALIDATION);Keep();
+        Book.SettledAt=Now+OlympiadConfig.OLYMPIAD_VPERIOD;Rank();
+        ThreadPool.schedule(Settle,OlympiadConfig.OLYMPIAD_VPERIOD);Keep();
     }
     void Settle()
     {
@@ -163,7 +155,7 @@ internal sealed class Olympiad
     /// <summary>The best of each profession. Both soul hounds share one title.</summary>
     static List<(int Id,NobleRecord Noble)> Champions()
     {
-        (int Id,NobleRecord Noble)? Best(int job)=>Book.Nobles.Where(n=>n.Value.ClassId==job&&n.Value.Done>=OlympiadConfig.MIN_MATCHES&&n.Value.Won>0)
+        (int Id,NobleRecord Noble)? Best(int job)=>Book.Nobles.Where(n=>n.Value.ClassId==job&&n.Value.Done>=OlympiadConfig.OLYMPIAD_MIN_MATCHES&&n.Value.Won>0)
             .OrderByDescending(n=>n.Value.Points).ThenByDescending(n=>n.Value.Won).ThenByDescending(n=>(double)n.Value.Won/n.Value.Done).Select(n=>((int,NobleRecord)?)(n.Key,n.Value)).FirstOrDefault();
         var all=titles.Where(j=>j is not (MALE_SOUL or FEMALE_SOUL)).Select(Best).OfType<(int Id,NobleRecord Noble)>().ToList();
         if(new[]{Best(MALE_SOUL),Best(FEMALE_SOUL)}.OfType<(int Id,NobleRecord Noble)>().OrderByDescending(n=>n.Noble.Points).ThenByDescending(n=>n.Noble.Done).ThenByDescending(n=>n.Noble.Won).Take(1).ToArray() is [var soul])all.Add(soul);
@@ -172,7 +164,7 @@ internal sealed class Olympiad
     /// <summary>Works out what everybody may fetch for the round that has just ended.</summary>
     static void Rank()
     {
-        var order=Book.LastRound.Where(n=>n.Value.Done>=OlympiadConfig.MIN_MATCHES).OrderByDescending(n=>n.Value.Points).ThenByDescending(n=>n.Value.Done).ThenByDescending(n=>n.Value.Won).Select(n=>n.Key).ToArray();
+        var order=Book.LastRound.Where(n=>n.Value.Done>=OlympiadConfig.OLYMPIAD_MIN_MATCHES).OrderByDescending(n=>n.Value.Points).ThenByDescending(n=>n.Value.Done).ThenByDescending(n=>n.Value.Won).Select(n=>n.Key).ToArray();
         int Share(double part)=>(int)Math.Floor(order.Length*part+.5);
         int[] limits=[Share(.01),Share(.10),Share(.25),Share(.50)];
         if(limits[0]==0)for(int i=0;i<4;i++)limits[i]++;
@@ -180,12 +172,12 @@ internal sealed class Olympiad
         {
             if(Book.Nobles.GetValueOrDefault(order[i]) is not {Points:>0} noble)continue;
             int rank=Array.FindIndex(limits,l=>i+1<=l)+1;
-            int points=(Heroes.IsNamed(order[i])?OlympiadConfig.HERO_POINTS:0)+OlympiadConfig.RANK_POINTS[rank==0?5:rank]+(noble.Won>0?10:5);
+            int points=(Heroes.IsNamed(order[i])?OlympiadConfig.OLYMPIAD_HERO_POINTS:0)+OlympiadConfig.RankPoints(rank)+(noble.Won>0?10:5);
             noble.Points=0;Book.Unclaimed[order[i]]=points;
         }
         Keep();
     }
-    internal static List<string> Leaders(int job)=>Book.LastRound.Values.Where(n=>(n.ClassId==job||job==MALE_SOUL&&n.ClassId==FEMALE_SOUL)&&n.Done>=OlympiadConfig.MIN_MATCHES)
+    internal static List<string> Leaders(int job)=>Book.LastRound.Values.Where(n=>(n.ClassId==job||job==MALE_SOUL&&n.ClassId==FEMALE_SOUL)&&n.Done>=OlympiadConfig.OLYMPIAD_MIN_MATCHES)
         .OrderByDescending(n=>n.Points).ThenByDescending(n=>n.Done).ThenByDescending(n=>n.Won).Take(10).Select(n=>n.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
     internal static bool Ranked(int job)=>titles.Contains(job);
     internal static int LeftThisWeek(int id,CompetitionType? type)
@@ -193,8 +185,8 @@ internal sealed class Olympiad
         var n=Of(id);
         return Math.Max(0,type switch
         {
-            CompetitionType.CLASSED=>OlympiadConfig.WEEK_CLASSED-(n?.WeekClassed??0),CompetitionType.NON_CLASSED=>OlympiadConfig.WEEK_FREE-(n?.WeekFree??0),
-            CompetitionType.TEAMS=>OlympiadConfig.WEEK_TEAMS-(n?.WeekTeams??0),_=>OlympiadConfig.WEEK_ALL-(n?.Week??0)
+            CompetitionType.CLASSED=>OlympiadConfig.OLYMPIAD_MAX_WEEKLY_MATCHES_CLASSED-(n?.WeekClassed??0),CompetitionType.NON_CLASSED=>OlympiadConfig.OLYMPIAD_MAX_WEEKLY_MATCHES_NON_CLASSED-(n?.WeekFree??0),
+            CompetitionType.TEAMS=>OlympiadConfig.OLYMPIAD_MAX_WEEKLY_MATCHES_TEAM-(n?.WeekTeams??0),_=>OlympiadConfig.OLYMPIAD_MAX_WEEKLY_MATCHES-(n?.Week??0)
         });
     }
     /// <summary>The /olympiadstat command.</summary>
@@ -213,8 +205,8 @@ internal sealed class Olympiad
     void Pair()
     {
         if(Book.Period!=0||!InSession)return;
-        var ready=Classed.Values.Where(l=>l.Count>=OlympiadConfig.CLASSED).ToList();
-        bool classed=ready.Count>0,free=Free.Count>=OlympiadConfig.FREE,teams=Teams.Count>=OlympiadConfig.TEAMS;
+        var ready=Classed.Values.Where(l=>l.Count>=OlympiadConfig.OLYMPIAD_CLASSED).ToList();
+        bool classed=ready.Count>0,free=Free.Count>=OlympiadConfig.OLYMPIAD_NONCLASSED,teams=Teams.Count>=OlympiadConfig.OLYMPIAD_TEAMS;
         if(!classed&&!free&&!teams)
         {
             if(++idle<10)return;
@@ -289,7 +281,7 @@ internal sealed class Olympiad
         }
     }
     internal Stadium? Hall(int id)=>id>=0&&id<Stadiums.Length?Stadiums[id]:null;
-    internal void ForceOpen(){opening?.cancel(false);opens=Now;closes=Now+OlympiadConfig.COMPETITION;Begin();}
+    internal void ForceOpen(){opening?.cancel(false);opens=Now;closes=Now+OlympiadConfig.OLYMPIAD_CPERIOD;Begin();}
 }
 /// <summary>Enters nobles into the waiting lists and takes them off again.</summary>
 internal sealed class OlympiadManager
@@ -354,7 +346,7 @@ internal sealed class OlympiadManager
         var book=Olympiad.Book.Nobles;
         if(!book.TryGetValue(noble.ObjectId,out var row))
         {
-            book[noble.ObjectId]=row=new(){ClassId=noble.getBaseClass(),Name=noble.getName(),Points=OlympiadConfig.START_POINTS};GameWorld.Current.SaveRequested=true;
+            book[noble.ObjectId]=row=new(){ClassId=noble.getBaseClass(),Name=noble.getName(),Points=OlympiadConfig.OLYMPIAD_START_POINTS};GameWorld.Current.SaveRequested=true;
         }
         if(row.Points>0)return true;
         desk.showChatWindow(p,"data/html/olympiad/noble_nopoints1.htm");return false;
@@ -396,7 +388,7 @@ internal sealed class OlympiadManager
     internal static string Greeting(Player p,Npc npc,string usual)=>npc.getId() switch
     {
         31688 when p.isNoble()=>PAGES+"noble_main.htm",31690 or >=31769 and <=31772 when p.isHero()||p.isNoble()=>PAGES+"hero_main.htm",
-        36402=>PAGES+(p.OlympiadBuffs<=0?"olympiad_nobuffs":p.OlympiadBuffs==OlympiadConfig.BUFFS?"olympiad_buffs":"olympiad_5buffs")+".htm",_=>usual
+        36402=>PAGES+(p.OlympiadBuffs<=0?"olympiad_nobuffs":p.OlympiadBuffs==OlympiadConfig.OLYMPIAD_MAX_BUFFS?"olympiad_buffs":"olympiad_5buffs")+".htm",_=>usual
     };
     internal static bool Link(Player p,Npc npc,string verb,string rest)
     {
@@ -425,7 +417,7 @@ internal sealed class OlympiadManager
                 break;
             case 1:instance.unRegisterNoble(p);break;
             case 2:
-                static string Few(int n)=>(n<OlympiadConfig.DISPLAY?"Fewer than ":"More than ")+OlympiadConfig.DISPLAY;
+                static string Few(int n)=>(n<OlympiadConfig.OLYMPIAD_REG_DISPLAY?"Fewer than ":"More than ")+OlympiadConfig.OLYMPIAD_REG_DISPLAY;
                 Page(p,npc,"noble_registered",("%listClassed%",Few(All.Classed.Values.Sum(l=>l.Count))),("%listNonClassedTeam%",Few(All.Teams.Count)),("%listNonClassed%",Few(All.Free.Count)));break;
             case 3:Page(p,npc,"noble_points1",("%points%",Olympiad.Of(p.ObjectId)?.Points??0));break;
             case 4:Register(p,CompetitionType.NON_CLASSED,npc);break;
@@ -435,7 +427,7 @@ internal sealed class OlympiadManager
             case 8:MultisellData.getInstance().separateAndSend(103,p,npc,false);break;
             case 9:Page(p,npc,"noble_points2",("%points%",book.LastRound.GetValueOrDefault(p.ObjectId)?.Points??0));break;
             case 10:
-                if(book.Unclaimed.Remove(p.ObjectId,out int points)){p.addItem(ItemProcessType.REWARD,OlympiadConfig.TOKEN,(long)points*OlympiadConfig.TOKENS_PER_POINT,p,true);p.store();}
+                if(book.Unclaimed.Remove(p.ObjectId,out int points)){p.addItem(ItemProcessType.REWARD,OlympiadConfig.OLYMPIAD_COMP_RITEM,(long)points*OlympiadConfig.OLYMPIAD_GP_PER_POINT,p,true);p.store();}
                 break;
             case 11:Register(p,CompetitionType.TEAMS,npc);break;
         }

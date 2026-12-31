@@ -41,6 +41,7 @@ internal sealed class FortRecord
     public long SiegeAt {get;set;}
     /// <summary>When the merchant who registers attackers returns after a battle.</summary>
     public long MerchantAt {get;set;}
+    public Dictionary<int,FunctionRecord> Functions {get;set;}=[];
 }
 internal static class ResidenceData
 {
@@ -78,15 +79,14 @@ internal sealed class Castle
     internal readonly CastleRecord Data;
     readonly int id;
     readonly Siege siege;
-    readonly Dictionary<int,ScheduledFuture> renewals=[];
+    internal readonly Rentals Rent;
     internal readonly ResidenceZone Zone,Hall;
     internal Castle(int id)
     {
         this.id=id;Inner=GameWorld.Current.Clans.getCastleById(id)!;
         if(!GameWorld.Current.Save.Castles.TryGetValue(id,out Data!))GameWorld.Current.Save.Castles[id]=Data=new();
         Zone=ZoneManager.getInstance().Residence("SiegeZone",id);Hall=ZoneManager.getInstance().Residence("CastleZone",id);
-        siege=new(this);
-        foreach(int type in Data.Functions.Keys)Renew(type);
+        siege=new(this);Rent=new(Data.Functions,getOwner);Rent.Resume();
         if(Data.NextTaxAt>0)ThreadPool.schedule(ApplyTax,Data.NextTaxAt-GameWorld.Millis);
     }
     static void Changed()=>GameWorld.Current.SaveRequested=true;
@@ -145,44 +145,13 @@ internal sealed class Castle
     public void setTicketBuyCount(int v){Data.Tickets=v;Changed();}
 
     // Functions rented by the lord
-    public CastleFunction? getFunction(int type)=>Data.Functions.TryGetValue(type,out var f)?new(type,f):null;
-    public bool updateFunctions(Player? player,int type,int level,int lease,long rate,bool addNew)
-    {
-        if(player==null||lease>0&&!player.destroyItemByItemId(ItemProcessType.FEE,Inventory.ADENA_ID,lease,null,true))return false;
-        if(addNew)
-        {
-            Data.Functions[type]=new(){Level=level,Lease=lease,Rate=rate,Ends=GameWorld.Millis+rate};Renew(type);
-        }
-        else if(level==0&&lease==0)removeFunction(type);
-        else if(Data.Functions.TryGetValue(type,out var f))
-        {
-            if(lease>f.Lease){f=new(){Level=level,Lease=lease,Rate=rate,Ends=GameWorld.Millis+rate};Data.Functions[type]=f;Renew(type);}
-            else {f.Level=level;f.Lease=lease;}
-        }
-        Changed();return true;
-    }
-    public void removeFunction(int type)
-    {
-        Data.Functions.Remove(type);
-        if(renewals.Remove(type,out var task))task.cancel(false);
-        Changed();
-    }
-    /// <summary>Each further period is paid from the clan warehouse, or the function ends.</summary>
-    void Renew(int type)
-    {
-        if(renewals.Remove(type,out var old))old.cancel(false);
-        var f=Data.Functions[type];
-        renewals[type]=ThreadPool.schedule(()=>
-        {
-            if(!Data.Functions.TryGetValue(type,out var now)||now!=f)return;
-            if(getOwner() is not {} clan||!clan.getWarehouse().Take(Inventory.ADENA_ID,f.Lease)){removeFunction(type);return;}
-            f.Ends=GameWorld.Millis+f.Rate;Changed();Renew(type);
-        },f.Ends-GameWorld.Millis);
-    }
+    public CastleFunction? getFunction(int type)=>Rent.Get(type) is {} f?new(type,f):null;
+    public bool updateFunctions(Player? player,int type,int level,int lease,long rate,bool addNew)=>Rent.Set(player,type,level,lease,rate,addNew);
+    public void removeFunction(int type)=>Rent.Remove(type);
     /// <summary>The castle changed hands: everything the previous lord paid for is gone.</summary>
     internal void OwnerChanged()
     {
-        foreach(int type in Data.Functions.Keys.ToArray())removeFunction(type);
+        Rent.Clear();
         foreach(int door in Data.Doors.Keys)DoorData.getInstance().getDoor(door)?.getStat().setUpgradeHpRatio(1);
         Data.Doors.Clear();Data.Traps.Clear();
         if(getOwnerId()==0)CastleManorManager.getInstance().resetManorData(id);
@@ -303,12 +272,14 @@ internal sealed class Fort
     readonly FortSiege siege;
     readonly Dictionary<int,int> envoys=[];
     readonly List<SpawnPoint> standing=[],commanders=[],merchants=[],envoyPoints=[];
+    public const int FUNC_TELEPORT=1,FUNC_RESTORE_HP=2,FUNC_RESTORE_MP=3,FUNC_RESTORE_EXP=4,FUNC_SUPPORT=5;
+    internal readonly Rentals Rent;
     internal Fort(int id,string name,int type)
     {
         this.id=id;this.name=name;this.type=type;
         if(!GameWorld.Current.Save.Forts.TryGetValue(id,out Data!))GameWorld.Current.Save.Forts[id]=Data=new();
         Zone=ZoneManager.getInstance().Residence("SiegeZone",id);Hall=ZoneManager.getInstance().Residence("FortZone",id);
-        siege=new(this);
+        siege=new(this);Rent=new(Data.Functions,getOwnerClan);Rent.Resume();
         foreach(var r in ResidenceData.FortSpawns[id])
         {
             if(!Zones(r[1]))continue;
@@ -373,9 +344,11 @@ internal sealed class Fort
     public bool isBorderFortress()=>envoys.Values.Distinct().Count()>1;
     public int getOwnedTime()=>Data.OwnedAt==0?0:(int)((GameWorld.Millis-Data.OwnedAt)/1000);
     public int getTimeTillRebelArmy()=>Data.OwnedAt==0?0:(int)((Data.OwnedAt+FeatureConfig.FS_MAX_OWN_TIME*3600000L-GameWorld.Millis)/1000);
+    /// <summary>Seconds until the fortress next settles with its castle.</summary>
+    internal int NextUpdate=>FeatureConfig.FS_UPDATE_FRQ*60-getOwnedTime()%(FeatureConfig.FS_UPDATE_FRQ*60);
     internal void OwnerChanged()
     {
-        var clan=getOwnerClan();
+        var clan=getOwnerClan();Rent.Clear();
         Data.Owner=clan?.Id??0;Data.OwnedAt=clan==null?0:GameWorld.Millis;
         // A clan loaded with an existing castle contract keeps it.
         Data.Contract=clan?.ContractedCastle??0;Data.State=Data.Contract>0?2:0;
@@ -411,6 +384,12 @@ internal sealed class Fort
             Watch();siege.endSiege();return;
         }
         clan.Fort=id;Watch();
+    }
+    public int getOwnerId()=>getOwnerClan()?.Id??0;
+    public void openCloseDoor(Player player,int doorId,bool open)
+    {
+        if(getOwnerId()==0||player.getClanId()!=getOwnerId()||DoorData.getInstance().getDoor(doorId) is not {} door||!Owns(door))return;
+        if(open)door.openMe();else door.closeMe();
     }
     internal bool Owns(Door d)=>Zone.isInsideZone(d);
     internal IEnumerable<Door> Doors()=>DoorData.getInstance().Inside(Zone);
@@ -592,35 +571,6 @@ internal sealed class FortSiegeManager
     public int getSiegeClanMinLevel()=>4;
     public bool canRegisterJustTerritory()=>true;
     public bool checkIsRegistered(Clan? clan,int fortId)=>clan!=null&&FortManager.getInstance().getFortById(fortId)?.getSiege().checkIsAttacker(clan)==true;
-}
-internal sealed class ClanHall(int id,ZoneType zone)
-{
-    public int getId()=>id;
-    static readonly Dictionary<string,string> names=ResidenceData.Rows("halls.tsv").ToDictionary(r=>r[0],r=>r[1]);
-    public string getName()=>names.GetValueOrDefault(id.ToString(),"");
-    static readonly Dictionary<string,string> grades=ResidenceData.Rows("halls.tsv").ToDictionary(r=>r[0],r=>r[2]);
-    public int getGrade()=>int.TryParse(grades.GetValueOrDefault(id.ToString()),out int g)?g:0;
-    static readonly Dictionary<string,string> places=ResidenceData.Rows("halls.tsv").ToDictionary(r=>r[0],r=>r.Length>3?r[3]:"");
-    public string getLocation()=>places.GetValueOrDefault(id.ToString(),"");
-    public int getResidenceId()=>id;
-    public ZoneType getZone()=>zone;
-    public Clan? getOwner()=>GameWorld.Current.Clans.HallOwner(id);
-    public int getOwnerId()=>getOwner()?.Id??0;
-    public bool isInSiege()=>GameWorld.Now<GameWorld.Current.Clans.Hall(id).getSiege().EndsAt;
-}
-internal sealed class ClanHallTable
-{
-    public static ClanHallTable getInstance()=>GameWorld.Current.Service<ClanHallTable>();
-    // Halls won in battle belong to the siege manager, not to the auction list.
-    static readonly HashSet<int> contested=[21,34,35,62,63,64];
-    readonly List<ClanHall> halls=ZoneManager.getInstance().All.OfType<ResidenceZone>().Where(z=>z.Kind==ZoneId.CLAN_HALL&&z.Residence>0).Select(z=>new ClanHall(z.Residence,z)).ToList();
-    public ClanHall? getNearbyClanHall(int x,int y,int range)
-        =>halls.Where(h=>!contested.Contains(h.getId())&&h.getZone().Shape.Distance(x,y)<range).OrderByDescending(h=>h.getOwnerId()>0).FirstOrDefault();
-    internal IEnumerable<ClanHall> getAuctionable()=>halls.Where(h=>!contested.Contains(h.getId())).DistinctBy(h=>h.getId()).OrderBy(h=>h.getId());
-    internal IEnumerable<ClanHall> Everything=>halls.DistinctBy(h=>h.getId()).OrderBy(h=>h.getId());
-    internal bool IsContested(ClanHall h)=>contested.Contains(h.getId());
-    internal ClanHall? Contested(int x,int y,int range)
-        =>halls.Where(h=>contested.Contains(h.getId())&&h.getZone().Shape.Distance(x,y)<range).MinBy(h=>h.getZone().Shape.Distance(x,y));
 }
 internal sealed class ClanTable
 {

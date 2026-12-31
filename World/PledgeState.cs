@@ -29,6 +29,8 @@ internal sealed partial class Progress
     [System.Text.Json.Serialization.JsonIgnore] internal HighFiveWorld.SkillHolder[] Offices=[];
     /// <summary>Unix seconds until which no clan may be joined.</summary>
     public long NoClanUntil {get;set;}
+    /// <summary>Until when the leader of a dissolved clan may not found another.</summary>
+    public long NoNewClanUntil {get;set;}
 }
 internal sealed partial class Siege
 {

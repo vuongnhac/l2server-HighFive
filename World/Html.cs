@@ -38,6 +38,18 @@ internal static class NpcDialogs
         "Adventurer"=>"adventurer_guildsman","Teleporter" or "DungeonGatekeeper"=>"teleporter","Fisherman"=>"fisherman","Guard"=>"guard","Merchant"=>"merchant",
         "PetManager"=>"petmanager","Trainer"=>"trainer","Warehouse"=>"warehouse",_ when kind.StartsWith("KrateisCube")=>"krateisCube",_ when kind.StartsWith("UC")=>"undergroundColiseum",_=>null
     };
+    /// <summary>The page on which some traders send a murderer away, when the settings say so and there is one.</summary>
+    internal static string? Outcast(Player p,Npc npc)
+    {
+        if(p.getKarma()<=0)return null;
+        string? folder=npc.T.Kind switch
+        {
+            "Merchant" when !PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_SHOP=>"merchant","Teleporter" when !PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_USE_GK=>"teleporter",
+            "Warehouse" when !PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_USE_WAREHOUSE=>"warehouse","Fisherman" when !PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_SHOP=>"fisherman",_=>null
+        };
+        string page=$"data/html/{folder}/{npc.getId()}-pk.htm";
+        return folder!=null&&HtmCache.getInstance().contains(page)?page:null;
+    }
     internal static string PathFor(Npc npc,int value)
     {
         int id=npc.getId();

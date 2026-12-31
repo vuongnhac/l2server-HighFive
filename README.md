@@ -2,10 +2,36 @@
 
 Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng client thử nghiệm riêng hoặc chạy kiểm thử không cần đồ họa. Các đợt trước kiểm tra trên Linux, đợt cuối kiểm tra trên Windows 11. Chưa thử với client High Five chính thức.
 
+## Cấu trúc thư mục
+
+| Thư mục | Nội dung |
+|---|---|
+| Session | Phiên của từng người chơi: di chuyển, đánh, vật phẩm, lưu trữ |
+| Network | Máy chủ TCP, mã hóa, gói tin |
+| World | Thế giới dùng chung: AI, kỹ năng, công thành, phụ bản, geodata |
+| Clans, Quests | Clan và khung chạy quest của phiên |
+| Ports | Script chuyển thủ công. Ports/Field là script ngoài đồng |
+| Scripts | Quest và AI do tools/convert.py sinh ra, không sửa tay |
+| Data | Dữ liệu game và cấu hình. Data/geodata để tệp geodata |
+| Tests | Kiểm thử C#. Tests/Tcp là kiểm thử qua mạng bằng Python |
+| tools | Bộ sinh mã và dữ liệu. Chạy từ thư mục HighFive |
+| docs | Tiến độ, báo cáo, phần còn thiếu. docs/history là báo cáo cũ |
+
+## Đợt thế giới chung
+
+- **Quái thường:** mọi quái, boss, rương và lính gác ngoài đồng nằm trong thế giới chung. Mọi người thấy cùng một con, cùng vết thương, cùng xác và một lần rơi đồ. Core, Queen Ant, Orfen và Etis chỉ có một bản. Quái ban ngày và ban đêm thay nhau.
+- **Script ngoài đồng:** khoảng 118 script trong Ports/Field phản ứng với quái dùng chung. Bản cũ trong phiên chỉ còn phục vụ quái của quest.
+- **Geodata:** chép tệp `XX_YY.l2j` vào Data/geodata trước khi build. Có tầm nhìn, tìm đường, vật cản, độ cao, sát thương khi ngã, cửa đóng và các lệnh GM về địa hình. Bộ nguồn không kèm tệp geodata nào.
+- **Chết và PvP:** mất kinh nghiệm, cờ PvP, karma, rơi đồ, vitality.
+- **Phụ bản:** Seven Signs, Jinia, Freya, Kamaloka, Rim Kamaloka, Zaken, Crystal Caverns, Chambers of Delusion, Dark Cloud Mansion, Mithril Mine, Nornil's Garden và ngục lâu đài.
+- **Clan hall:** đấu giá, tiền thuê, chức năng, cửa, trang quản lý.
+- **Cấu hình:** đọc tệp trong Data/world/config/ini. Khoảng 400 trên 1.097 khóa có tác dụng.
+- Bộ world-test có 337 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md).
+
 ## Đợt điều kiện và hiệu ứng kỹ năng
 
 - **Điều kiện:** cả 45 loại điều kiện trong dữ liệu đều được kiểm tra khi dùng kỹ năng. Trước đợt này là 2. GM được bỏ qua, giống Java.
-- **Hiệu ứng:** 169 trên 178 tên có mã trong phần kỹ năng. Chín tên còn lại nằm ở đầu bảng của [REMAINING_ISSUES.md](REMAINING_ISSUES.md).
+- **Hiệu ứng:** 169 trên 178 tên có mã trong phần kỹ năng. Chín tên còn lại nằm ở đầu bảng của [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md).
 - **Chiến đấu:** đòn đánh có thể trượt, CP đỡ sát thương từ người chơi trước HP, HP, MP và CP hồi theo công thức Java cả khi đang đánh. Thuộc tính dùng công thức Java.
 - **Mới có:** cubic, bẫy, tích năng lượng, giả chết, ẩn thân, phản đòn, trộm buff, spoil và sweep, xác quái nằm lại vài giây.
 - **Kỹ năng tự kích hoạt:** xét đòn chí mạng, đòn thường hay kỹ năng, và loại vũ khí.
@@ -13,10 +39,10 @@ Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng cl
 
 ## Animation kỹ năng (đang chờ xác nhận trên client thật)
 
-Kỹ năng nay đi qua các pha như SkillCaster của Java: gói 72 và thanh niệm 107, gói 84 trước khi thanh niệm đầy 400 ms, tác dụng khi thanh đầy. Đồ của quái rơi ra đất, herb có tác dụng khi nhặt và không vào túi. Máy chủ theo dõi vị trí thật khi nhân vật đang chạy; đặt HF_WALK=1 để integration-host cũng làm vậy. python walk_test.py kiểm tra việc đi lại, đánh và nhặt đồ ở chế độ này. Đặt HF_MOVE_LOG=1 để ghi độ lệch vị trí giữa client và server vào move-log.txt. Bộ world-test có 229 bài.
+Kỹ năng nay đi qua các pha như SkillCaster của Java: gói 72 và thanh niệm 107, gói 84 trước khi thanh niệm đầy 400 ms, tác dụng khi thanh đầy. Đồ của quái rơi ra đất, herb có tác dụng khi nhặt và không vào túi. Máy chủ theo dõi vị trí thật khi nhân vật đang chạy; đặt HF_WALK=1 để integration-host cũng làm vậy. python Tests/Tcp/walk_test.py kiểm tra việc đi lại, đánh và nhặt đồ ở chế độ này. Đặt HF_MOVE_LOG=1 để ghi độ lệch vị trí giữa client và server vào move-log.txt. Bộ world-test có 229 bài.
 
 - Ghi log: đặt biến môi trường HF_SKILL_LOG=1 rồi chạy máy chủ, log nằm ở skill-log.txt trong thư mục đang đứng. Giá trị khác 1 được hiểu là đường dẫn tệp. Mặc định tắt.
-- Đo qua TCP trong thư mục tạm: `python skill_timing.py` (cần pycryptodome).
+- Đo qua TCP trong thư mục tạm: `python Tests/Tcp/skill_timing.py` (cần pycryptodome).
 
 ## Đợt hoàn tất gói tin
 
@@ -30,7 +56,7 @@ Cả 271/271 gói tin từ client mà Java có xử lý nay đều có nơi nh�
 - **Olympiad:** đăng ký, trận đấu, xem trận, xếp hạng, anh hùng.
 - **Bảng cộng đồng, lệnh GM và đơn khiếu nại.**
 - **Khác:** bình chọn, điểm săn boss, đấu giá vật phẩm, bản đồ pháo đài, sổ Seven Signs, kỹ năng ném xuống đất và dẫn phép.
-- Bộ world-test có 219 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](REMAINING_ISSUES.md).
+- Bộ world-test có 219 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md).
 
 Cấp quyền GM cho nhân vật khi máy chủ đang tắt: `dotnet run -c Release --no-build -- gm <nhân vật> <mức>`. Mức 100 là quyền cao nhất. Trong game gõ //admin để mở bảng lệnh.
 
@@ -41,40 +67,40 @@ Máy chủ xử lý 187/271 gói tin từ client mà Java có xử lý: 122/157 
 - **Vật phẩm:** mặc và tháo đồ, vứt, nhặt, hủy, kết tinh, soulshot, cung và mũi tên, cường hóa, thuộc tính, augment, kho cá nhân, kho clan, kho freight, giao dịch, cửa hàng cá nhân, chế tạo, thư kèm đồ, henna.
 - **Clan:** danh sách thành viên, cấp bậc và quyền, huy hiệu, danh hiệu, đuổi, rời, chiến tranh, liên minh, đăng ký công thành.
 - **Khác:** chat, chặn, bạn bè, macro, phím tắt, bookmark, xóa và khôi phục nhân vật, trở về màn hình chọn nhân vật.
-- Bộ world-test có 119 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](REMAINING_ISSUES.md).
+- Bộ world-test có 119 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md).
 
 ## Đợt chuyển 71 tệp AI cuối
 
 Đủ 846/846 tệp có mã C# qua build: 547 quest và 299 AI. Không còn tệp chờ hoặc dở. Số này không đo mức tương đương hành vi với Java.
 
-- [Đối chiếu 71 tệp](conversion-71.tsv) ghi trạng thái, phụ thuộc, bài thử và giới hạn của từng tệp. [Báo cáo](IMPLEMENTATION_REPORT.md) mô tả các hệ thống đã thêm. [Vấn đề còn lại](REMAINING_ISSUES.md) ghi phần chưa có.
+- [Đối chiếu 71 tệp](docs/conversion-71.tsv) ghi trạng thái, phụ thuộc, bài thử và giới hạn của từng tệp. [Báo cáo](docs/IMPLEMENTATION_REPORT.md) mô tả các hệ thống đã thêm. [Vấn đề còn lại](docs/REMAINING_ISSUES.md) ghi phần chưa có.
 - 71 script chạy trong một thế giới dùng chung: mọi người chơi thấy cùng NPC, cùng HP boss, cùng phụ bản. Trạng thái boss, Hellbound, lâu đài, pháo đài, manor được lưu và nạp lại sau khi khởi động.
 - Chạy bộ thử mới bằng `dotnet run -c Release --no-build -- world-test 0 1`. Tại mốc đó bộ này có 80 bài. Thêm `world-smoke` để chạy cả thế giới 4 giờ mô phỏng và `world-fuzz 0 1` để gọi mọi sự kiện.
-- [Log kiểm thử](tests-current.txt) ghi lần chạy cuối.
+- [Log kiểm thử](docs/tests-current.txt) ghi lần chạy cuối.
 
 ## Đợt chuyển 79 tệp AI (lịch sử)
 
 8 tệp mới đã qua build Release. Tại mốc đó, 775/846 tệp có mã C# biên dịch được, gồm 228/299 tệp AI và 547/547 tệp thuộc nhóm quest. Máy chủ nạp 543 lớp quest và 215 script NPC. Số tệp qua build không đo mức tương đương hành vi với Java.
 
-- [Đối chiếu 79 tệp](conversion-79.tsv) dẫn tới các bản C# trong Ports. 71 tệp còn thiếu khi đó gồm 35 tệp khu vực, 9 tệp boss và 27 tệp khác. Tổng số dòng Java còn lại là 42.334, tính cả chú thích.
+- [Đối chiếu 79 tệp](docs/history/conversion-79.tsv) dẫn tới các bản C# trong Ports. 71 tệp còn thiếu khi đó gồm 35 tệp khu vực, 9 tệp boss và 27 tệp khác. Tổng số dòng Java còn lại là 42.334, tính cả chú thích.
 - RaidEncounter dùng dữ liệu vùng từ custom_boss.xml, lưu vị trí, HP, MP và hạn hồi sinh của Core, Queen Ant và Orfen. Các phiên vẫn có bản thể boss riêng. Chưa đồng bộ sát thương giữa các phiên và chưa mô phỏng đủ lời nguyền, hỗ trợ đồng minh hay tất cả hành vi của lính.
 - BossChecks kiểm tra cổng sau khi hạ Core, nạp lại hạn hồi sinh, ấu trùng và phép hồi máu của kiến, Orfen rút lui, Etis tạo và thu hồi bóng, cùng phụ bản Secret Area. Bóng Etis liên kết trực tiếp với boss đã sinh ra chúng.
 - TroopChecks kiểm tra hai tầng Demon Prince và Ranku, điều kiện tổ đội, tiêu hao Seal Breaker, cổng ra và thời gian đóng phụ bản. Đặt lại lượt vào lúc 06 giờ 30 thứ Tư và thứ Bảy theo giờ máy chủ.
-- [Log kiểm thử](tests-current.txt) dùng máy chủ Linux và client TCP mô phỏng. Chưa kiểm tra bằng client Windows High Five.
+- [Log kiểm thử](docs/tests-current.txt) dùng máy chủ Linux và client TCP mô phỏng. Chưa kiểm tra bằng client Windows High Five.
 
 ## Đợt trước
 
 - Q511, Q726, Q727 dùng chung đối tượng phụ bản và danh sách thành viên. DungeonChecks khởi tạo phụ bản trực tiếp để thử các đợt quái, phần thưởng, nhánh thất bại và cô lập tổ đội. Chưa đi đủ các bước chiếm thành, đăng ký và vào phụ bản bằng client. Các quái trong cùng phụ bản dùng chung trạng thái. Một số hẹn giờ do phiên người chơi quản lý.
-- Q255 dùng hộp thoại gốc khi gặp NPC, sự kiện 31, trình đơn, hẹn giờ và gói hướng dẫn. Đặt HF_DISABLE_TUTORIAL=1 để tắt. gameplay.py đọc nhật ký theo ID và kiểm tra Q1 biến mất sau khi trả quest. Bài thử gốc yêu cầu nhật ký trống nên được chạy thêm khi tắt Q255.
+- Q255 dùng hộp thoại gốc khi gặp NPC, sự kiện 31, trình đơn, hẹn giờ và gói hướng dẫn. Đặt HF_DISABLE_TUTORIAL=1 để tắt. Tests/Tcp/gameplay.py đọc nhật ký theo ID và kiểm tra Q1 biến mất sau khi trả quest. Bài thử gốc yêu cầu nhật ký trống nên được chạy thêm khi tắt Q255.
 - ClanMaster hỗ trợ hẹn chuyển quyền lúc nạp lại máy chủ, hủy yêu cầu, hẹn giải tán sau 7 ngày, khôi phục và hiển thị danh sách kỹ năng. Mô phỏng mức phạt bằng 4% lượng XP cần cho cấp kế tiếp dưới cấp 85. Chưa có đầy đủ giao dịch mua kỹ năng và hệ thống chiến tranh clan.
-- Dữ liệu Hellbound chuyển sang trạng thái chung của máy chủ. Khi chưa có dữ liệu chung, bản ghi cấp cao nhất rồi điểm cao nhất được dùng làm mốc. Tốc độ tăng, giảm điểm mặc định là 1. Có thể chỉnh qua HF_HB_TRUST_INCREASE và HF_HB_TRUST_DECREASE. AI ngoài phụ bản vẫn mô phỏng theo phiên.
+- Dữ liệu Hellbound chuyển sang trạng thái chung của máy chủ. Khi chưa có dữ liệu chung, bản ghi cấp cao nhất rồi điểm cao nhất được dùng làm mốc. Tốc độ tăng, giảm điểm mặc định là 1. Có thể chỉnh qua RateHellboundTrustIncrease và RateHellboundTrustDecrease trong Rates.ini. AI ngoài phụ bản vẫn mô phỏng theo phiên.
 - Hệ thống vùng giả lập độ cao Tar Beetle bằng trung điểm của giới hạn Z. Sandstorms di chuyển giới hạn quanh điểm sinh. Hiệu ứng chiến đấu, né tránh, đường đi và các cảnh do client phát chưa được kiểm chứng đầy đủ.
-- Chạy lại bằng dotnet build -c Release, dotnet run -c Release --no-build -- test, dotnet run -c Release --no-build -- game-test, python integration.py, python gameplay.py và python party_test.py. Các bài TCP cần pycryptodome. Khi sửa mã sinh tự động trong Scripts, sửa quy tắc Python tương ứng để lần chạy convert.py kế tiếp giữ được thay đổi.
+- Chạy lại bằng dotnet build -c Release, dotnet run -c Release --no-build -- test, dotnet run -c Release --no-build -- game-test, python Tests/Tcp/integration.py, python Tests/Tcp/gameplay.py và python Tests/Tcp/party_test.py. Các bài TCP cần pycryptodome. Khi sửa mã sinh tự động trong Scripts, sửa quy tắc Python tương ứng để lần chạy tools/convert.py kế tiếp giữ được thay đổi.
 
 
 ## Thay đổi sau v4
 
-Các gói ZIP v4 giữ nguyên. Kiểm tra bản mới bằng lệnh build và test trong thư mục HighFive. Xem coverage.txt và pending.tsv để tra từng tệp, các callback chưa được hỗ trợ và lỗi khi chuyển đổi.
+Các gói ZIP v4 giữ nguyên. Kiểm tra bản mới bằng lệnh build và test trong thư mục HighFive. Xem docs/coverage.txt và docs/pending.tsv để tra từng tệp, các callback chưa được hỗ trợ và lỗi khi chuyển đổi.
 
 ### Từ mốc 127 tệp
 
@@ -94,7 +120,7 @@ BufferChecks kiểm tra 34 cấu hình NPC buff, phạm vi, thời hạn, điề
 
 Xem conversion-146.tsv để đối chiếu 146 tệp chờ và 5 tệp dở. Thêm Q655, FeedableBeasts, Epidos, Amaskari, BaseTower, GeneralDilios và biến thể LegacyShadowSummoner. Server mặc định chạy ShadowSummoner cùng ID 25722 để tránh gọi hai script trùng. Biến thể cũ được kiểm thử riêng.
 
-Đặt HF_BEAST_SIEGE_MS bằng thời điểm công thành tính theo mili giây Unix UTC trước khi bật server. NPC 35627 nhận đăng ký trong hai giờ trước mốc này. Chưa có lịch tự lặp. beast_data.py đọc bảng tăng trưởng từ Java khi chạy convert.py. Kiểm thử dùng nhánh thuần hóa thành công đặt trước để kiểm tra trần 10 viên và đổi giấy phép. Chưa kiểm chứng toàn bộ hành vi pet hay hiệu ứng chỉ số phép của Amaskari trên client.
+Đặt HF_BEAST_SIEGE_MS bằng thời điểm công thành tính theo mili giây Unix UTC trước khi bật server. NPC 35627 nhận đăng ký trong hai giờ trước mốc này. Chưa có lịch tự lặp. tools/beast_data.py đọc bảng tăng trưởng từ Java khi chạy tools/convert.py. Kiểm thử dùng nhánh thuần hóa thành công đặt trước để kiểm tra trần 10 viên và đổi giấy phép. Chưa kiểm chứng toàn bộ hành vi pet hay hiệu ứng chỉ số phép của Amaskari trên client.
 
 TerritoryWarSuperClass đã thêm thông báo phòng thủ và chia tiến độ tổ đội. Vẫn thiếu một phần xử lý căn cứ, điểm chiến trường và tích hợp PvP.
 
@@ -153,7 +179,7 @@ Tên nhân vật, tọa độ, HP, sát thương và đồ nhận được lấy
 - AI hỗ trợ đuổi, đánh trả, rút lui, hồi sinh, gọi đồng đội và một số hành vi riêng theo ID. 299/299 tệp nhóm AI đã biên dịch. Có 37 quy tắc biến hình khi bị đánh, 5 khi chết và 31 loại berserker. Boss và phụ bản của 71 tệp cuối chạy trong thế giới dùng chung.
 - Combat có đòn vật lý, chí mạng, Wind Strike, Spoil và Self Heal, HP/MP, EXP, SP, lên cấp và tự nhặt một phần bảng rơi. Chỉ số và các hiệu ứng còn đơn giản hóa. Chưa đủ kỹ năng, trang bị, PvP, cửa hàng, party và clan. Sát thương chưa đối chiếu toàn bộ với Java.
 - 547/547 tệp trong nhóm quest đã có mã C# biên dịch được. Một số nhiệm vụ còn phụ thuộc AI và các hệ thống máy chủ chưa đầy đủ.
-- Mở **04-GameplayTests.cmd** chạy kiểm tra logic không cần Python. Bộ kiểm tra thực hiện 34.474 lượt gọi hội thoại ban đầu trên 11 lớp nhân vật, thử ngưỡng biến hình, hồi sinh bằng đồng hồ mô phỏng, tutorial, Bring Wolf Pelts và Orc Hunting. Chạy `py -3 gameplay.py` để đi qua Letters of Love trên TCP bằng dữ liệu tạm. Chạy `py -3 integration.py` để kiểm tra đăng nhập. Các bài test không đánh giá tất cả nhiệm vụ đến cuối.
+- Mở **04-GameplayTests.cmd** chạy kiểm tra logic không cần Python. Bộ kiểm tra thực hiện 34.474 lượt gọi hội thoại ban đầu trên 11 lớp nhân vật, thử ngưỡng biến hình, hồi sinh bằng đồng hồ mô phỏng, tutorial, Bring Wolf Pelts và Orc Hunting. Chạy `py -3 Tests/Tcp/gameplay.py` để đi qua Letters of Love trên TCP bằng dữ liệu tạm. Chạy `py -3 Tests/Tcp/integration.py` để kiểm tra đăng nhập. Các bài test không đánh giá tất cả nhiệm vụ đến cuối.
 
 ## Chạy server riêng với tài khoản lưu lâu dài
 
@@ -187,9 +213,9 @@ dotnet publish HighFive.csproj -r win-x64 -c Release --self-contained true --sou
 ```
 dotnet run -c Release --no-build -- test
 python -m pip install pycryptodome
-python integration.py
-python gameplay.py
-python party_test.py
+python Tests/Tcp/integration.py
+python Tests/Tcp/gameplay.py
+python Tests/Tcp/party_test.py
 dotnet run -c Release --no-build -- game-test
 dotnet run -c Release --no-build -- world-test 0 1
 ```
@@ -198,14 +224,14 @@ Bộ test .NET thực hiện 9.959 phép kiểm tra, phần lớn là tra cứu 
 
 ## Phạm vi mã nguồn
 
-- Wire.cs xử lý khung TCP, LoginEncryption, NewCrypt và ScrambledKeyPair. Server.cs quản lý các phiên login và game. Realm.cs lưu tài khoản, nhân vật và vé. WorldPackets.cs dựng các gói chọn nhân vật và khởi tạo thế giới.
-- PlayerData.cs đọc bảng EXP, mất EXP, karma, lớp và trang bị. Thư mục StartingClass và Skills chứa XML cho 11 lớp. Chạy `dotnet run -c Release -- 0 68` để xem ví dụ Human Fighter cấp 2.
-- Protocol.g.cs chứa enum, điều kiện trạng thái, 217 bộ đọc và 139 bộ ghi đơn giản. Hai JSON chứa mã và chuỗi gốc. Có thể tạo lại phần sinh tự động bằng `python generate.py <thư-mục-gốc-chứa-java-và-dist>`. Các bộ đọc/ghi này chưa được nối toàn bộ vào luồng xử lý server.
-Với mã nguồn, build trong thư mục HighFive. Dùng `dotnet run -c Release --no-build -- game-test`, `python gameplay.py` hoặc `python ../Viewer/play.py`. Dùng Python 3.10 trở lên và pycryptodome. Gói source đã có file C# sinh sẵn. Công cụ convert.py chỉ dành cho người phát triển muốn tái tạo phần quest trên bản sao mã nguồn. Nó tạo lại Scripts/*.cs và gọi trình biên dịch, giữ các tệp biên dịch được. ai_data.py trích bảng quy tắc từ cây dữ liệu Java. Cả hai nhận đường dẫn dist/game/data từ dự án gốc. Giữ giấy phép trong LICENSE và Viewer/THREE-LICENSE.
+- Network/Wire.cs xử lý khung TCP, LoginEncryption, NewCrypt và ScrambledKeyPair. Network/Server.cs quản lý các phiên login và game. Session/Realm.cs lưu tài khoản, nhân vật và vé. Network/WorldPackets.cs dựng các gói chọn nhân vật và khởi tạo thế giới.
+- Session/PlayerData.cs đọc bảng EXP, mất EXP, karma, lớp và trang bị. Thư mục StartingClass và Skills chứa XML cho 11 lớp. Chạy `dotnet run -c Release -- 0 68` để xem ví dụ Human Fighter cấp 2.
+- Network/Protocol.g.cs chứa enum, điều kiện trạng thái, 217 bộ đọc và 139 bộ ghi đơn giản. Hai JSON chứa mã và chuỗi gốc. Có thể tạo lại phần sinh tự động bằng `python tools/generate.py <thư-mục-gốc-chứa-java-và-dist>`. Các bộ đọc/ghi này chưa được nối toàn bộ vào luồng xử lý server.
+Với mã nguồn, build trong thư mục HighFive. Dùng `dotnet run -c Release --no-build -- game-test`, `python Tests/Tcp/gameplay.py` hoặc `python ../Viewer/play.py`. Dùng Python 3.10 trở lên và pycryptodome. Gói source đã có file C# sinh sẵn. Công cụ tools/convert.py chỉ dành cho người phát triển muốn tái tạo phần quest trên bản sao mã nguồn. Nó tạo lại Scripts/*.cs và gọi trình biên dịch, giữ các tệp biên dịch được. tools/ai_data.py trích bảng quy tắc từ cây dữ liệu Java. Cả hai nhận đường dẫn dist/game/data từ dự án gốc. Giữ giấy phép trong LICENSE và Viewer/THREE-LICENSE.
 
 ### Đối chiếu đợt 122 tệp
 
-conversion-122.tsv theo dõi 122 tệp chờ và 5 tệp chuyển dở. Có thêm 6 quest và 10 AI biên dịch được. conversion-blockers.tsv ghi lý do cho từng tệp còn lại, gồm hai package-info.java chỉ chứa thông tin gói. Bộ kiểm tra nạp 540 quest và 188 script NPC, gọi 34.474 hội thoại khởi đầu. Xem tests-current.txt để biết các kịch bản đã thử bằng mô phỏng và TCP. Chưa thử với client Windows.
+conversion-122.tsv theo dõi 122 tệp chờ và 5 tệp chuyển dở. Có thêm 6 quest và 10 AI biên dịch được. docs/conversion-blockers.tsv ghi lý do cho từng tệp còn lại, gồm hai package-info.java chỉ chứa thông tin gói. Bộ kiểm tra nạp 540 quest và 188 script NPC, gọi 34.474 hội thoại khởi đầu. Xem tests-current.txt để biết các kịch bản đã thử bằng mô phỏng và TCP. Chưa thử với client Windows.
 
 - Q350 đọc LevelUpCrystalData.xml. QuestArenaChecks thử chọn màu, ngưỡng HP và khoảng cách tổ đội. Q421 dùng bảng XP của sáu loại rồng, chia tạm 50% XP cho rồng. Dữ liệu gắn với loại vật phẩm vì kho đang gộp theo ID. Chỉ cho triệu hồi khi có một vật phẩm loại đó. Đánh cây khi có rồng ở bước 2 tự kích hoạt lượt đánh của rồng.
 - Q504 đọc HF_BANDIT_REGISTRATION_UNIX và HF_BANDIT_SIEGE_UNIX. Q10275 dùng cách tính sát thương giản lược. Q230 chưa có đầy đủ điều khiển thú chiến đấu. Tàu bay mô phỏng hành trình theo giờ và nhiên liệu, chưa xác minh chuyển động trên client.

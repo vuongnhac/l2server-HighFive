@@ -53,7 +53,7 @@ internal sealed class Stadium(int id)
     internal void Attach(Match match)
     {
         if(Busy)return;
-        Match=match;stage=Stage.CALLED;count=OlympiadConfig.WAIT;news=false;ThreadPool.schedule(Step,1000);
+        Match=match;stage=Stage.CALLED;count=OlympiadConfig.OLYMPIAD_WAIT_TIME;news=false;ThreadPool.schedule(Step,1000);
     }
     /// <summary>Moves the countdown to its next mark. Returns the seconds until then.</summary>
     int Next(int[] marks)
@@ -89,7 +89,7 @@ internal sealed class Stadium(int id)
                 break;
             case Stage.BATTLE:
                 fought+=1000;Match!.Refresh();
-                if(Match.Decided||fought>OlympiadConfig.BATTLE)stage=Stage.STOPPED;
+                if(Match.Decided||fought>OlympiadConfig.OLYMPIAD_BATTLE)stage=Stage.STOPPED;
                 break;
             case Stage.CANCELLED:Stop();stage=Stage.CLEAN_UP;break;
             case Stage.STOPPED:stage=Stage.LEAVING;count=home[0];Stop();wait=Next(home);break;
@@ -199,7 +199,7 @@ internal sealed class Match
             {
                 var p=side[i].Active!;var spots=stadium.Arena.Spawns;var at=spots[(side==two?spots.Length/2:0)+i];
                 Audience.Remember(p);p.StandUp();p.Target=null;Barter.Cancel(p);Stores.Close(p);
-                p.InOlympiad=true;p.OlympiadOn=false;p.OlympiadSide=side[i].Side;p.OlympiadBuffs=OlympiadConfig.BUFFS;
+                p.InOlympiad=true;p.OlympiadOn=false;p.OlympiadSide=side[i].Side;p.OlympiadBuffs=OlympiadConfig.OLYMPIAD_MAX_BUFFS;
                 p.teleToLocation(at,0,stadium.Hall);p.Post(WorldPackets.Extended(ServerPackets.EX_OLYMPIAD_MODE,(byte)2));
                 Rest(p);Strip(p);
             }
@@ -258,9 +258,10 @@ internal sealed class Match
         if(change!=0)Say(new SystemMessage(change>0?M.C1_HAS_EARNED_S2_POINTS_IN_THE_GRAND_OLYMPIAD_GAMES:M.C1_HAS_LOST_S2_POINTS_IN_THE_GRAND_OLYMPIAD_GAMES).addString(c.Name).addInt(Math.Abs(change)));
         return new(c,c.Side==1?damageOne:damageTwo,change);
     }
-    static int Stake(Contender c)=>Math.Clamp(c.Book.Points/OlympiadConfig.DIVIDER,1,OlympiadConfig.MAX_POINTS);
+    int Divider=>Type==CompetitionType.CLASSED?OlympiadConfig.OLYMPIAD_DIVIDER_CLASSED:OlympiadConfig.OLYMPIAD_DIVIDER_NON_CLASSED;
+    int Stake(Contender c)=>Math.Clamp(c.Book.Points/Divider,1,OlympiadConfig.OLYMPIAD_MAX_POINTS);
     /// <summary>What each member of a team may lose, evened out so that both sides risk the same.</summary>
-    static int[] Split(Contender[] side,int total)
+    int[] Split(Contender[] side,int total)
     {
         var most=side.Select(Stake).ToArray();double divider=(double)most.Sum()/total;
         var part=most.Select(m=>Math.Max(1,(int)(m/divider))).ToArray();int left=total-part.Sum();
@@ -279,7 +280,7 @@ internal sealed class Match
         if(winner==0)
         {
             stadium.Say(new(M.THERE_IS_NO_VICTOR_THE_MATCH_ENDS_IN_A_TIE));
-            foreach(var c in Everyone){if(oneFled)c.Book.Lost++;else c.Book.Drawn++;lines.Add(Settle(c,-(oneFled?Stake(c):Math.Min(c.Book.Points/OlympiadConfig.DIVIDER,OlympiadConfig.MAX_POINTS))));}
+            foreach(var c in Everyone){if(oneFled)c.Book.Lost++;else c.Book.Drawn++;lines.Add(Settle(c,-(oneFled?Stake(c):Math.Min(c.Book.Points/Divider,OlympiadConfig.OLYMPIAD_MAX_POINTS))));}
         }
         else
         {
@@ -288,7 +289,7 @@ internal sealed class Match
             int size=Teams?Stadium.TEAM:1,total=Math.Max(size,Math.Min(one.Sum(Stake),two.Sum(Stake))/size*size);var losses=Split(lost,total);
             foreach(var c in won){c.Book.Won++;lines.Add(Settle(c,total/size));}
             for(int i=0;i<lost.Length;i++){lost[i].Book.Lost++;lines.Add(Settle(lost[i],-losses[i]));}
-            foreach(var c in won)c.Here?.addItem(ItemProcessType.REWARD,OlympiadConfig.TOKEN,OlympiadConfig.Reward(Type),null,true);
+            foreach(var c in won)foreach(var (prize,amount) in OlympiadConfig.Reward(Type))c.Here?.addItem(ItemProcessType.REWARD,prize,amount,null,true);
             if(!Teams)OlympiadMatch.Report(won[0].Character,lost[0].Character,Type);
         }
         foreach(var c in Everyone)
@@ -303,7 +304,7 @@ internal sealed class Match
     void Forfeit()
     {
         bool first=one.Any(c=>c.Defaulted),second=two.Any(c=>c.Defaulted);
-        var lines=Everyone.Select(c=>Settle(c,(c.Side==1?first:second)&&(c.Defaulted||Teams)?-Math.Min(c.Book.Points/3,OlympiadConfig.MAX_POINTS):0)).ToList();
+        var lines=Everyone.Select(c=>Settle(c,(c.Side==1?first:second)&&(c.Defaulted||Teams)?-Math.Min(c.Book.Points/3,OlympiadConfig.OLYMPIAD_MAX_POINTS):0)).ToList();
         Show(first&&second?0:first?2:1,first&&second,lines);
     }
     void Show(int winner,bool tie,List<Line> lines)

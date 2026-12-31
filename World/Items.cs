@@ -7,7 +7,7 @@ namespace HighFiveWorld;
 internal static class Inventory
 {
     public const int ADENA_ID=57;
-    public const long MAX_ADENA=3000000000000000;
+    public static long MAX_ADENA=>PlayerConfig.MAX_ADENA;
 }
 /// <summary>One row of Data/items.tsv.</summary>
 internal sealed class ItemTemplate
@@ -168,15 +168,17 @@ internal sealed class ItemHandler
 /// <summary>An item lying in the shared world until someone takes it.</summary>
 internal sealed class DroppedItem:WorldObject
 {
-    const int PROTECTION=15000,RAID_PROTECTION=300000,LIFE=600000,HERB_LIFE=60000;
+    const int PROTECTION=15000;
     readonly int id,from;
     readonly long count,freeAt;
     readonly Player? owner;
-    readonly ScheduledFuture decay;
+    readonly ScheduledFuture? decay;
     /// <summary>The very item a player threw down, enchantment and all. Null for loot, which is made when picked up.</summary>
     readonly ItemStack? stack;
     bool announced;
-    internal DroppedItem(WorldObject source,int id,long count,Player? owner,bool raid):this(source,id,count,owner,raid,new(source.X+Rnd.get(-50,50),source.Y+Rnd.get(-50,50),source.Z+20),null){}
+    internal DroppedItem(WorldObject source,int id,long count,Player? owner,bool raid):this(source,id,count,owner,raid,Near(source),null){}
+    /// <summary>Loot falls beside its owner, but not through a wall.</summary>
+    static Location Near(WorldObject o){var at=GeoEngine.getInstance().getValidLocation(o.X,o.Y,o.Z,o.X+Rnd.get(-50,50),o.Y+Rnd.get(-50,50),o.Z,o.InstanceId);return new(at.getX(),at.getY(),at.getZ()+20);}
     internal DroppedItem(Player source,ItemStack part,Location at):this(source,part.Id,part.Count,null,false,at,part){}
     /// <summary>What a monster of somebody's own field leaves behind. It lies in the shared world, near the place of the kill.</summary>
     internal DroppedItem(Player killer,int monster,Location at,int id,long count):this(killer,id,count,killer,false,new(at.getX()+Rnd.get(-50,50),at.getY()+Rnd.get(-50,50),at.getZ()+20),null,monster){}
@@ -184,8 +186,10 @@ internal sealed class DroppedItem:WorldObject
     {
         ObjectId=GameWorld.Current.NextId();this.id=id;this.count=count;this.owner=owner;from=dropper==0?source.ObjectId:dropper;stack=part;
         InstanceId=source.InstanceId;X=at.getX();Y=at.getY();Z=at.getZ();
-        freeAt=GameWorld.Now+(raid?RAID_PROTECTION:PROTECTION);
-        decay=ThreadPool.schedule(()=>decayMe(),part==null&&ItemData.getInstance().getTemplate(id)?.hasExImmediateEffect()==true?HERB_LIFE:LIFE);
+        freeAt=GameWorld.Now+(raid?NpcConfig.RAID_DROP_PROTECTION_TIME:PROTECTION);
+        bool herb=part==null&&ItemData.getInstance().getTemplate(id)?.hasExImmediateEffect()==true;long stay=herb?GeneralConfig.HERB_AUTO_DESTROY_TIME:GeneralConfig.AUTODESTROY_ITEM_AFTER*1000L;
+        // Zero keeps what lies on the ground for good.
+        if(stay>0)decay=ThreadPool.schedule(()=>decayMe(),stay);
         GameWorld.Current.Add(this);announced=true;
     }
     public override int getId()=>id;
@@ -195,7 +199,7 @@ internal sealed class DroppedItem:WorldObject
     public override bool decayMe()
     {
         if(!Present)return false;
-        decay.cancel(false);GameWorld.Current.Remove(this);return true;
+        decay?.cancel(false);GameWorld.Current.Remove(this);return true;
     }
     internal override IEnumerable<byte[]> Appearance(Player viewer)
     {
@@ -352,6 +356,8 @@ internal static class BuyList
     }
     /// <summary>The items on a list, or null when this merchant does not keep it.</summary>
     internal static int[]? Stocked(Npc npc,int listId)=>Load(listId) is {} list&&(list.Npcs.Length==0||list.Npcs.Contains(npc.getId()))?list.Goods.Select(g=>g.Id).ToArray():null;
+    /// <summary>Tickets of siege guards have a rate of their own.</summary>
+    static double Cost(Goods g)=>g.Id is >=3960 and <=4026?g.Price*RatesConfig.RATE_SIEGE_GUARDS_PRICE:g.Price;
     static double TaxRate(Npc? npc)=>npc?.getCastle() is {} c&&c.getOwnerId()>0?c.getTaxRate():0;
     static long Left(int list,Goods g)
     {
@@ -371,19 +377,19 @@ internal static class BuyList
         foreach(var g in goods)
         {
             var t=ItemData.getInstance().getTemplate(g.Id)!;
-            fields.AddRange([g.Id,g.Id,0,g.Stock<0?0L:Left(listId,g),(short)t.getType2(),(short)(t.isWeapon()?0:t.isArmor()?1:4),(short)0,t.getBodyPart(),(short)0,(short)0,0,-1,-9999,new byte[22],(long)(g.Price*(1+tax))]);
+            fields.AddRange([g.Id,g.Id,0,g.Stock<0?0L:Left(listId,g),(short)t.getType2(),(short)(t.isWeapon()?0:t.isArmor()?1:4),(short)0,t.getBodyPart(),(short)0,(short)0,0,-1,-9999,new byte[22],(long)(Cost(g)*(1+tax))]);
         }
         p.sendPacket(new RawPacket(WorldPackets.Extended(ServerPackets.EX_BUY_SELL_LIST,[..fields])));
         p.Counter=(npc,listId);p.Post(ItemDesk.SellWindow(p,false));return true;
     }
     internal static bool Buy(Player p,int listId,(int Id,long Count)[] wanted)
     {
-        if(p.Counter is not {} counter||counter.List!=listId||(counter.Npc==null?!p.isGM():!counter.Npc.Present||!counter.Npc.canInteract(p))||Load(listId) is not {} list||wanted.Length is 0 or >100)return false;
+        if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_SHOP&&p.getKarma()>0||p.Counter is not {} counter||counter.List!=listId||(counter.Npc==null?!p.isGM():!counter.Npc.Present||!counter.Npc.canInteract(p))||Load(listId) is not {} list||wanted.Length is 0 or >100)return false;
         double tax=TaxRate(counter.Npc);long total=0,duty=0;
         foreach(var (id,count) in wanted)
         {
             if(count<1||list.Goods.FirstOrDefault(g=>g.Id==id) is not {} g||Left(listId,g)<count||count>1&&!ItemData.getInstance().getTemplate(id)!.isStackable())return false;
-            try{checked{total+=(long)(g.Price*(1+tax))*count;duty+=(long)(g.Price*tax)*count;}}catch(OverflowException){return false;}
+            try{checked{total+=(long)(Cost(g)*(1+tax))*count;duty+=(long)(Cost(g)*tax)*count;}}catch(OverflowException){return false;}
         }
         if(p.getAdena()<total){p.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_ADENA);return false;}
         if(!p.getInventory().validateCapacity(wanted.Count(w=>p.P.Bag.GetValueOrDefault(w.Id)==0))){p.sendPacket(SystemMessageId.YOUR_INVENTORY_IS_FULL);return false;}
@@ -403,14 +409,13 @@ internal enum TeleportType {NORMAL,HUNTING,NOBLES_TOKEN,NOBLES_ADENA,OTHER}
 internal sealed record TeleportLocation(int Id,string Name,HighFiveWorld.Location At,int FeeId,long Fee,int[] Castles);
 internal sealed class TeleportHolder(string name,TeleportType type,List<TeleportLocation> places)
 {
-    const int FREE_LEVEL=40;
     bool Noble=>type is TeleportType.NOBLES_ADENA or TeleportType.NOBLES_TOKEN;
     bool Normal=>type is TeleportType.NORMAL or TeleportType.HUNTING;
-    bool Pays(Player p,TeleportLocation l)=>!Normal||(p.getLevel()>FREE_LEVEL||p.isSubClassActive())&&l.FeeId!=0&&l.Fee>0;
+    bool Pays(Player p,TeleportLocation l)=>!Normal||(p.getLevel()>PlayerConfig.MAX_FREE_TELEPORT_LEVEL||p.isSubClassActive())&&l.FeeId!=0&&l.Fee>0;
     long Price(Player p,TeleportLocation l)
     {
         if(!Normal)return l.Fee;
-        if(!p.isSubClassActive()&&p.getLevel()<=FREE_LEVEL)return 0;
+        if(!p.isSubClassActive()&&p.getLevel()<=PlayerConfig.MAX_FREE_TELEPORT_LEVEL)return 0;
         var now=Calendar.getInstance();
         return now.get(Calendar.HOUR_OF_DAY)>=20&&now.get(Calendar.DAY_OF_WEEK) is Calendar.MONDAY or Calendar.TUESDAY?l.Fee/2:l.Fee;
     }
@@ -436,6 +441,7 @@ internal sealed class TeleportHolder(string name,TeleportType type,List<Teleport
             var html=new NpcHtmlMessage(npc.ObjectId);
             html.setFile(p,"data/html/teleporter/castleteleporter-busy.htm");html.replace("%npcname%",npc.getName());p.sendPacket(html);return;
         }
+        if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_USE_GK&&p.getKarma()>0){p.sendMessage("Go away, you're not welcome here.");return;}
         if(Pays(p,l)&&Price(p,l) is >0 and var fee&&!p.destroyItemByItemId(ItemProcessType.FEE,l.FeeId,fee,npc,false))
         {
             if(l.FeeId==57)p.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_ADENA);else p.sendMessage("You do not have enough "+ItemData.NameOf(l.FeeId)+".");

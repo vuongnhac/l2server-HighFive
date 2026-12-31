@@ -109,7 +109,7 @@ internal static class Mail
     }
     internal static bool Send(Player p,string to,bool paid,string subject,string text,(int Oid,long Count)[] rows,long price)
     {
-        if(rows.Any(r=>r.Oid<1||r.Count<1)||price is <0 or >Inventory.MAX_ADENA)return false;
+        if(rows.Any(r=>r.Oid<1||r.Count<1)||price<0||price>Inventory.MAX_ADENA)return false;
         if(rows.Length>0&&!Safe(p))return Say(p,M.YOU_CANNOT_FORWARD_IN_A_NON_PEACE_ZONE_LOCATION);
         if(Barter.Of(p)!=null)return Say(p,M.YOU_CANNOT_FORWARD_DURING_AN_EXCHANGE);
         if(p.Desk.Enchanting)return Say(p,M.YOU_CANNOT_FORWARD_DURING_AN_ITEM_ENHANCEMENT_OR_ATTRIBUTE_ENHANCEMENT);

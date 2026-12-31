@@ -107,7 +107,7 @@ internal static class MoreEffects
     // Moving people
     static void Fly(Creature who,int x,int y,int z,FlyType type)
     {
-        who.abortAttack();
+        who.abortAttack();var end=Route.End(who,x,y,z);(x,y,z)=(end.getX(),end.getY(),end.getZ());
         who.broadcastPacket(new FlyToLocation(who,x,y,z,type));
         if(who is Player p)p.Session.Shift(new(x,y,z,p.Heading));else who.setXYZ(x,y,z);
         who.broadcastPacket(new RawPacket(Packet((int)ServerPackets.VALIDATE_LOCATION,who.ObjectId,x,y,z,who.Heading)));
@@ -151,7 +151,7 @@ internal static class MoreEffects
         double roll=Rnd.nextDouble()*100,sum=0;
         foreach(var (chance,items) in e.Boxes)
         {
-            if(roll>=sum&&roll<sum+chance){foreach(var i in items)Give(p,i.Id,i.Count,i.Low,i.High);return;}
+            if(roll>=sum&&roll<sum+chance){foreach(var i in items)Give(p,i.Id,(int)(i.Count*RatesConfig.RATE_EXTRACTABLE),i.Low,i.High);return;}
             sum+=chance;
         }
         p.sendPacket(M.THERE_WAS_NOTHING_FOUND_INSIDE);
@@ -207,7 +207,7 @@ internal static class MoreEffects
                 case "CrystalGradeModify":if(p!=null){p.P.GradeBonus=e.Int("grade");p.WearSkills();p.Changed();}break;
                 case "BlockChat":Mute(p,PenaltyType.CHAT_BAN,b);break;
                 case "BlockParty":Mute(p,PenaltyType.PARTY_BAN,b);break;
-                case "Flag":p?.Changed();if(p!=null)Relate(p);break;
+                case "Flag":p?.Changed();p?.Relate();break;
                 case "ClanGate":if(p?.getClan() is {} clan)foreach(var m in clan.Online.Values.ToArray())if(GameWorld.Current.Of(m) is {} mate&&mate!=p)mate.sendPacket(M.COURT_MAGICIAN_THE_PORTAL_HAS_BEEN_CREATED);break;
             }
     }
@@ -225,7 +225,7 @@ internal static class MoreEffects
                 case "CrystalGradeModify":if(p!=null){p.P.GradeBonus=0;p.WearSkills();p.Changed();}break;
                 case "BlockChat":Unmute(p,PenaltyType.CHAT_BAN);break;
                 case "BlockParty":Unmute(p,PenaltyType.PARTY_BAN);break;
-                case "Flag":if(p is {Present:true}){p.Changed();Relate(p);}break;
+                case "Flag":if(p is {Present:true}){p.Changed();p.Relate();}break;
                 case "ResurrectionSpecial":
                     if(on.asPlayer() is {Present:true,InOlympiad:false} lost&&on is Player or Pet)
                     {
@@ -242,8 +242,6 @@ internal static class MoreEffects
         if(p!=null)Penalties.Start(new(){Key=p.ObjectId.ToString(),Affect=PenaltyAffect.CHARACTER,Type=type,Expires=b.Until==long.MaxValue?0:GameWorld.Millis+Math.Max(0,b.Until-GameWorld.Now)});
     }
     static void Unmute(Player? p,PenaltyType type){if(p!=null&&Penalties.Find(p.ObjectId.ToString(),PenaltyAffect.CHARACTER,type) is {} ban)Penalties.Stop(ban);}
-    /// <summary>Others see at once whether they may strike.</summary>
-    static void Relate(Player p){foreach(var other in GameWorld.Current.Everyone.Where(o=>o!=p&&o.Visible.ContainsKey(p)).ToArray())other.sendPacket(new RelationChanged(p,p.getRelation(other),p.isAutoAttackable(other)));}
     /// <summary>Whoever was after someone who is gone from sight gives up.</summary>
     static void Vanish(Player p)
     {
@@ -370,6 +368,7 @@ internal static class MoreEffects
                 if(to is not TrapNpc trap)return true;
                 if(by!=null&&!trap.ShownTo(by)){by.sendPacket(M.INVALID_TARGET);return true;}
                 if(trap.getLevel()>power)return true;
+                if(by!=null)GameWorld.Current.Events.Trapped(trap,by,TrapAction.TRAP_DISARMED);
                 trap.deleteMe();by?.sendPacket(M.THE_TRAP_DEVICE_HAS_BEEN_STOPPED);return true;
             case "OpenChest":if(by!=null&&to is Npc chest)Unlock(skill,by,chest);return true;
             case "Sweeper":

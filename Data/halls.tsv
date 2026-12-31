@@ -1,44 +1,44 @@
-22	Moonstone Hall	2	Gludio
-23	Onyx Hall	2	Gludio
-24	Topaz Hall	2	Gludio
-25	Ruby Hall	2	Gludio
-26	Crystal Hall	2	Gludin
-27	Onyx Hall	2	Gludin
-28	Sapphire Hall	2	Gludin
-29	Moonstone Hall	2	Gludin
-30	Emerald Hall	2	Gludin
-31	The Atramental Barracks	1	Dion
-32	The Scarlet Barracks	1	Dion
-33	The Viridian Barracks	1	Dion
-36	The Golden Chamber	3	Aden
-37	The Silver Chamber	3	Aden
-38	The Mithril Chamber	3	Aden
-39	Silver Manor	3	Aden
-40	Gold Manor	3	Aden
-41	The Bronze Chamber	3	Aden
-42	The Golden Chamber	3	Giran
-43	The Silver Chamber	3	Giran
-44	The Mithril Chamber	3	Giran
-45	The Bronze Chamber	3	Giran
-46	Silver Manor	3	Giran
-47	Moonstone Hall	3	Goddard
-48	Onyx Hall	3	Goddard
-49	Emerald Hall	3	Goddard
-50	Sapphire Hall	3	Goddard
-51	Mont Chamber	3	Rune
-52	Astaire Chamber	3	Rune
-53	Aria Chamber	3	Rune
-54	Yiana Chamber	3	Rune
-55	Roien Chamber	3	Rune
-56	Luna Chamber	3	Rune
-57	Traban Chamber	3	Rune
-58	Eisen Hall	2	Schuttgart
-59	Heavy Metal Hall	2	Schuttgart
-60	Molten Ore Hall	2	Schuttgart
-61	Titan Hall	2	Schuttgart
-21	Fortress of Resistance		
-34	Devastated Castle		
-35	Bandit StrongHold		
-62	Rainbow Springs		
-63	Beast Farm		
-64	Fortress of the Dead		
+22	Moonstone Hall	2	Gludio	500000	Clan hall located in the Town of Gludio
+23	Onyx Hall	2	Gludio	500000	Clan hall located in the Town of Gludio
+24	Topaz Hall	2	Gludio	500000	Clan hall located in the Town of Gludio
+25	Ruby Hall	2	Gludio	500000	Clan hall located in the Town of Gludio
+26	Crystal Hall	2	Gludin	500000	Clan hall located in Gludin Village
+27	Onyx Hall	2	Gludin	500000	Clan hall located in Gludin Village
+28	Sapphire Hall	2	Gludin	500000	Clan hall located in Gludin Village
+29	Moonstone Hall	2	Gludin	500000	Clan hall located in Gludin Village
+30	Emerald Hall	2	Gludin	500000	Clan hall located in Gludin Village
+31	The Atramental Barracks	1	Dion	200000	Clan hall located in the Town of Dion
+32	The Scarlet Barracks	1	Dion	200000	Clan hall located in the Town of Dion
+33	The Viridian Barracks	1	Dion	200000	Clan hall located in the Town of Dion
+36	The Golden Chamber	3	Aden	1000000	Clan hall located in the Town of Aden
+37	The Silver Chamber	3	Aden	1000000	Clan hall located in the Town of Aden
+38	The Mithril Chamber	3	Aden	1000000	Clan hall located in the Town of Aden
+39	Silver Manor	3	Aden	1000000	Clan hall located in the Town of Aden
+40	Gold Manor	3	Aden	1000000	Clan hall located in the Town of Aden
+41	The Bronze Chamber	3	Aden	1000000	Clan hall located in the Town of Aden
+42	The Golden Chamber	3	Giran	1000000	Clan hall located in the Town of Giran
+43	The Silver Chamber	3	Giran	1000000	Clan hall located in the Town of Giran
+44	The Mithril Chamber	3	Giran	1000000	Clan hall located in the Town of Giran
+45	The Bronze Chamber	3	Giran	1000000	Clan hall located in the Town of Giran
+46	Silver Manor	3	Giran	1000000	Clan hall located in the Town of Giran
+47	Moonstone Hall	3	Goddard	1000000	Clan hall located in the Town of Goddard
+48	Onyx Hall	3	Goddard	1000000	Clan hall located in the Town of Goddard
+49	Emerald Hall	3	Goddard	1000000	Clan hall located in the Town of Goddard
+50	Sapphire Hall	3	Goddard	1000000	Clan hall located in the Town of Goddard
+51	Mont Chamber	3	Rune	1000000	An upscale Clan hall located in the Rune Township
+52	Astaire Chamber	3	Rune	1000000	An upscale Clan hall located in the Rune Township
+53	Aria Chamber	3	Rune	1000000	An upscale Clan hall located in the Rune Township
+54	Yiana Chamber	3	Rune	1000000	An upscale Clan hall located in the Rune Township
+55	Roien Chamber	3	Rune	1000000	An upscale Clan hall located in the Rune Township
+56	Luna Chamber	3	Rune	1000000	An upscale Clan hall located in the Rune Township
+57	Traban Chamber	3	Rune	1000000	An upscale Clan hall located in the Rune Township
+58	Eisen Hall	2	Schuttgart	500000	Clan hall located in the Town of Schuttgart
+59	Heavy Metal Hall	2	Schuttgart	500000	Clan hall located in the Town of Schuttgart
+60	Molten Ore Hall	2	Schuttgart	500000	Clan hall located in the Town of Schuttgart
+61	Titan Hall	2	Schuttgart	500000	Clan hall located in the Town of Schuttgart
+21	Fortress of Resistance		Dion	0	Contestable Clan Hall
+34	Devastated Castle		Aden	0	Contestable Clan Hall
+35	Bandit StrongHold		Oren	0	Contestable Clan Hall
+62	Rainbow Springs		Goddard	0	Contestable Clan Hall
+63	Beast Farm		Rune	0	Contestable Clan Hall
+64	Fortress of the Dead		Rune	0	Contestable Clan Hall

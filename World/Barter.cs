@@ -42,6 +42,7 @@ internal sealed class Barter
         if(thing==p){p.sendPacket(M.THAT_IS_AN_INCORRECT_TARGET);return false;}
         if(thing is not Player to){p.sendPacket(M.INVALID_TARGET);return false;}
         if(Penalties.Jailed(p)||Penalties.Jailed(to)){p.sendMessage("You cannot trade while you are in Jail.");return false;}
+        if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_TRADE&&(p.getKarma()>0||to.getKarma()>0)){p.sendMessage(p.getKarma()>0?"You cannot trade while you are in a chaotic state.":"You cannot request a trade while your target is in a chaotic state.");return false;}
         if(to.NoTrade){p.sendMessage("That person is in trade refusal mode.");return false;}
         if(p.InOlympiad||to.InOlympiad){p.sendMessage("A user currently participating in the Olympiad cannot accept or request a trade.");return false;}
         if(p.Stall!=null||to.Stall!=null){p.sendPacket(M.WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM);return false;}
