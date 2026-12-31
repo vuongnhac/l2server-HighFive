@@ -121,6 +121,12 @@ FortressOfTheDead	conquerablehalls/FortressOfTheDead
 RainbowSpringsChateau	conquerablehalls/RainbowSpringsChateau
 WildBeastReserve	conquerablehalls/WildBeastReserve
 Wedding	custom/events/Wedding
+EchoCrystals	custom/EchoCrystals
+ShadowWeapons	custom/ShadowWeapons
+TvT	custom/events/TeamVsTeam
+Deathmatch	custom/events/Deathmatch
+CtF	custom/events/CaptureTheFlag
+GludioFakePlayers	custom/FakePlayers
 Elpies	custom/events/Elpies
 Rabbits	custom/events/Rabbits
 Race	custom/events/Race

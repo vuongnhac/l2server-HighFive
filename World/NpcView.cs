@@ -70,7 +70,7 @@ internal static class NpcView
         // A monster of the character's own field has no mind of the shared world: its session leads it.
         bool own=World.findObject(n.ObjectId)!=n;
         Show(p,"data/html/admin/npcinfo.htm",
-            ("objid",n.ObjectId),("class",n.T.Kind),("race",n.T.Race==""?"NONE":n.T.Race),("id",n.getId()),("tmplid",n.getId()),("lvl",n.getLevel()),("name",n.getName()),
+            ("objid",n.ObjectId),("class",(n.T.Look!=null?"Fake Player - ":"")+n.T.Kind),("race",n.T.Race==""?"NONE":n.T.Race),("id",n.getId()),("tmplid",n.getId()),("lvl",n.getLevel()),("name",n.getName()),
             ("aggro",n.isAttackable()?n.T.Aggro:0),("hp",(int)n.getCurrentHp()),("hpmax",n.getMaxHp()),("mp",(int)n.getCurrentMp()),("mpmax",n.getMaxMp()),
             ("patk",n.getPAtk()),("matk",n.getMAtk()),("pdef",n.getPDef()),("mdef",n.getMDef()),("accu",(int)n.Stat("accCombat")),("evas",(int)n.Stat("rEvas")),("crit",(int)n.Stat("critRate")),
             ("rspd",(int)n.getRunSpeed()),("aspd",n.getPAtkSpd()),("cspd",n.getMAtkSpd()),("atkType",n.T.getBaseAttackType()),("atkRng",n.T.Range),

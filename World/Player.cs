@@ -182,6 +182,13 @@ internal sealed partial class Player:Creature
     /// <summary>1 in a closed room of the Underground Coliseum, 2 once its doors are open, 0 elsewhere.</summary>
     internal int PitState,PitKills,PitDeaths;
     internal Location? PitReturn;
+    /// <summary>The event this character signed up for or fights in.</summary>
+    internal Skirmish? Skirmish;
+    /// <summary>While set, nothing in the bag can be used, taken off or given away (PlayerInventory.blockAllItems).</summary>
+    internal bool Locked;
+    bool soloEvent;
+    public bool isOnSoloEvent()=>soloEvent;
+    public void setOnSoloEvent(bool v)=>soloEvent=v;
     public void setRegisteredOnEvent(bool v)=>registeredOnEvent=v;
     public void setOnEvent(bool v)=>onEvent=v;
     public bool isRegisteredOnEvent()=>registeredOnEvent||onEvent;
@@ -266,7 +273,7 @@ internal sealed partial class Player:Creature
         if(by.asPlayer() is {} rival&&(InOlympiad||rival.InOlympiad||Watching!=null||rival.Watching!=null))return Watching==null&&rival.Watching==null&&OlympiadOn&&OlympiadManager.Rivals(this,rival)&&OlympiadSide!=rival.OlympiadSide;
         if(by.asPlayer() is not {} other)return by is Npc{T.Kind:"Guard"}&&getKarma()>0;
         if(other.Q.Group!=null&&other.Q.Group==Q.Group)return false;
-        if(isOnEvent())return team!=other.team;
+        if(isOnEvent())return soloEvent||team!=other.team;
         if(Outlaws.Peaceful(this,by))return false;
         if(Summon.Allied(this,other)&&!TerritoryWarManager.getInstance().isTWInProgress())return false;
         if(getSiegeState() is >0 and var state&&isInSiege()&&other.isInSiege()&&(state!=other.getSiegeState()||state==1&&TerritoryWarManager.getInstance().isTWInProgress()))return true;
@@ -282,6 +289,8 @@ internal sealed partial class Player:Creature
     public override int getId()=>0;
     public override int getLevel()=>Q.getLevel();
     public override double BaseStat(string stat)=>stat switch{"maxHp"=>Session.MaxHp,"maxMp"=>Session.MaxMp,_=>Session.BaseStat(stat)};
+    /// <summary>The session's own limits have the effects in them already.</summary>
+    public override double Stat(string stat)=>stat is "maxHp" or "maxMp"?BaseStat(stat):base.Stat(stat);
     public override bool isPlayer()=>true;
     public override bool isPlayable()=>true;
     public override double getCurrentHp()=>Session.Hp;
@@ -574,12 +583,16 @@ internal sealed partial class Player:Creature
     {
         if(index!=0&&P.SubClasses.All(s=>s.Index!=index))return false;
         if(index==P.ClassIndex)return true;
+        Keepsakes.Switch(this,()=>TakeClass(index));return true;
+    }
+    void TakeClass(int index)
+    {
         var current=P.ClassIndex==0?P.MainClass??=new(){Index=0}:P.SubClasses.First(s=>s.Index==P.ClassIndex);
         current.ClassId=getClassId();current.Xp=P.Xp;current.Sp=P.Sp;current.Skills=new(P.Learned);
         var next=index==0?P.MainClass!:P.SubClasses.First(s=>s.Index==index);
         P.ClassIndex=index;P.Profession=KnownClass=next.ClassId;P.Xp=next.Xp;P.Sp=next.Sp;
         P.Learned.Clear();foreach(var (id,level) in next.Skills)P.Learned[id]=level;
-        LoadSkills();Changed();return true;
+        LoadSkills();Changed();
     }
     public void setPlayerClass(int id)
     {
@@ -622,7 +635,7 @@ internal sealed partial class Player:Creature
         Session.Defeated(killer);
         GameWorld.Current.Creatures.Raise(EventType.ON_CREATURE_DEATH,this,new OnCreatureDeath(killer,this));
         killer?.asPlayer()?.onKillUpdatePvPKarma(this);
-        PayForDeath(killer);Mourn();Arenas.Fell(this,killer);Agathion=0;Rift.Journey(this)?.Died(this);AutoPlay.Died(this);
+        PvpHonours.Fallen(this,killer);PayForDeath(killer);Mourn();Arenas.Fell(this,killer);Skirmish?.Fell(this,killer);Agathion=0;Rift.Journey(this)?.Died(this);AutoPlay.Died(this);
         getWorldInstance()?.onDeath(this);
     }
     /// <summary>Whoever falls in the battle he fights in is weakened, more each time.</summary>

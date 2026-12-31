@@ -91,7 +91,7 @@ internal static partial class Admin
         string town=p.getRace() switch{HighFiveQuests.Race.ELF=>"elf_town",HighFiveQuests.Race.DARK_ELF=>"darkelf_town",HighFiveQuests.Race.ORC=>"orc_town",HighFiveQuests.Race.DWARF=>"dwarf_town",HighFiveQuests.Race.KAMAEL=>"kamael_town",_=>"talking_island_town"};
         p.P.InSevenSignsDungeon=false;Send(p,MapRegionData.getInstance().getSpawnLocByRegionName(town),0);
     }
-    static Species? Kind(string text)=>int.TryParse(text,out int id)?Zone.Types.GetValueOrDefault(id):Zone.Types.Values.FirstOrDefault(t=>t.Name.Equals(text.Replace('_',' '),StringComparison.OrdinalIgnoreCase));
+    static Species? Kind(string text)=>int.TryParse(text,out int id)?Zone.Types.GetValueOrDefault(id) is {} known&&!Fakes.Hidden(known)?known:null:Zone.Types.Values.FirstOrDefault(t=>!Fakes.Hidden(t)&&t.Name.Equals(text.Replace('_',' '),StringComparison.OrdinalIgnoreCase));
     static void Places(Register On)
     {
         On("show_moves",null,c=>c.Show("teleports.htm"));
@@ -197,7 +197,7 @@ internal static partial class Admin
         On("spawnat",null,c=>
         {
             if(c.Int(1) is not {} id||Point(c,2) is not {} at)return c.Show("spawns.htm");
-            if(Zone.Types.GetValueOrDefault(id) is not {} kind||Put(c.GM,kind,at,1,c.Int(5)??c.GM.Heading,60,true)==null)return c.Tell(M.YOUR_TARGET_CANNOT_BE_FOUND);
+            if(Zone.Types.GetValueOrDefault(id) is not {} kind||Fakes.Hidden(kind)||Put(c.GM,kind,at,1,c.Int(5)??c.GM.Heading,60,true)==null)return c.Tell(M.YOUR_TARGET_CANNOT_BE_FOUND);
             return c.Say($"Created {kind.Name} on {(c.Aim??c.GM).ObjectId}");
         });
         On("circlespawn","Usage: //circlespawn <npcId|npc_name> <count> <radius> [respawn] [permanent]",c=>
@@ -212,8 +212,8 @@ internal static partial class Admin
             }
             return c.Say($"Spawn circle created: {count} {kind.Name}");
         });
-        On("spawn_index",null,c=>c.Int(1) is {} level?Choice(c,Zone.Types.Values.Where(t=>t.Kind=="Monster"&&t.Level==level).ToArray(),$" Level : {level}<br>Total NPCs : ",$"spawn_index {level}","show_spawns"):c.Show("spawns.htm"));
-        On("npc_index",null,c=>c.Arg(1) is {} start?Choice(c,Zone.Types.Values.Where(t=>t.Name.StartsWith(start,StringComparison.OrdinalIgnoreCase)).ToArray(),$" Npcs whose name starts with {start}: ",$"npc_index {start}","show_npcs"):c.Show("npcs.htm"));
+        On("spawn_index",null,c=>c.Int(1) is {} level?Choice(c,Zone.Types.Values.Where(t=>t.Kind=="Monster"&&t.Level==level&&!Fakes.Hidden(t)).ToArray(),$" Level : {level}<br>Total NPCs : ",$"spawn_index {level}","show_spawns"):c.Show("spawns.htm"));
+        On("npc_index",null,c=>c.Arg(1) is {} start?Choice(c,Zone.Types.Values.Where(t=>t.Name.StartsWith(start,StringComparison.OrdinalIgnoreCase)&&!Fakes.Hidden(t)).ToArray(),$" Npcs whose name starts with {start}: ",$"npc_index {start}","show_npcs"):c.Show("npcs.htm"));
         On("list_spawns list_positions","Command format is //list_spawns <npcId|npc_name> [tele_index]",c=>
         {
             if(c.Count==0)return false;

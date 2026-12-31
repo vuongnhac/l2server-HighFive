@@ -73,7 +73,7 @@ internal static class Rewards
             damage[p]=damage.GetValueOrDefault(p)+info.Damage;total+=info.Damage;
         }
         if(killer.asPlayer() is {} last&&damage.Count==0&&Near(npc,last)){damage[last]=1;total=1;}
-        if(damage.Count==0)return;
+        if(damage.Count==0){if(killer is Npc{T.Look:not null} by)Fakes.Reap(npc,by);return;}
         var best=damage.MaxBy(d=>d.Value).Key;
         var sides=damage.GroupBy(d=>Side(d.Key)).ToArray();
         // Loot goes to the leader of the group that did most when it did more than any single player.
@@ -85,7 +85,7 @@ internal static class Rewards
             if(leader!=null&&Near(npc,leader))winner=leader;
         }
         double extra=npc.Overhit>0&&npc.getMostDamager()==best?Math.Min(25,npc.Overhit*100/npc.getMaxHp())/100:0;
-        bool tiring=Tiring(npc.T)&&(!npc.Champion||ChampionMonstersConfig.CHAMPION_ENABLE_VITALITY);double feat=npc.Champion?ChampionMonstersConfig.CHAMPION_REWARDS_EXP_SP:1;
+        bool tiring=Tiring(npc.T)&&(!npc.Champion||ChampionMonstersConfig.CHAMPION_ENABLE_VITALITY);double feat=npc.T.Look!=null?0:npc.Champion?ChampionMonstersConfig.CHAMPION_REWARDS_EXP_SP:1;
         foreach(var side in sides)
         {
             long dealt=side.Sum(d=>d.Value);double part=(double)dealt/total;
@@ -180,6 +180,7 @@ internal static class Rewards
             if(Fetched(npc,item))Hand(to,item,count,npc);else Drop(npc,to,item,count);
             if(npc.isRaid())npc.broadcastPacket(new SystemMessage(SystemMessageId.C1_DIED_AND_DROPPED_S3_S2).addNpcName(npc).addItemName(item).addLong(count));
         }
+        if(npc.T.Look!=null)return;
         foreach(var (item,count) in RunningEvents.Drops(npc.T,to))if(npc.T.Flying||PlayerConfig.AUTO_LOOT||PlayerConfig.AUTO_LOOT_ITEM_IDS.Contains(item))Hand(to,item,count,npc);else Drop(npc,to,item,count);
     }
 }

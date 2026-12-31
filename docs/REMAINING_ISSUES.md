@@ -7,7 +7,7 @@ Con số 846/846 chỉ đếm hai thư mục `ai` (299) và `quests` (547) của
 | `instances` | 31/31 | 27 phụ bản trong Ports. Ice Queen's Castle và ba Pailaka do Quests/Instance.cs xử lý trong phiên riêng |
 | `conquerablehalls` | 6/6 | World/HallSieges.cs. Chưa đánh thử trên client |
 | `events` | 11/11 | Ports/Events. Ngày diễn ra nằm trong Data/world/scripts/events/<tên>/config.xml; theo cấu hình gốc chỉ LuckyPig đang mở, tới 31/12/2030 |
-| `custom` | một phần | Đã có cưới, Elpies, Rabbits, Race, đổi adena tự động. Chưa có EchoCrystals, ShadowWeapons (đổi phiếu vũ khí bóng), SubClassSkills, CaptureTheFlag, Deathmatch, TeamVsTeam (khoảng 4.400 dòng Java), FakePlayers, FactionSystem, SellBuff, Transmog, DelevelManager, NoblessMaster, RaidbossInfo |
+| `custom` | một phần | Đã có cưới, Elpies, Rabbits, Race, TvT, Deathmatch, Capture the Flag, đổi Echo Crystal, đổi phiếu vũ khí bóng, người chơi giả, đổi adena tự động. Chưa có FactionSystem, SellBuff, Transmog, DelevelManager, NoblessMaster, RaidbossInfo |
 
 271/271 gói tin từ client có nơi nhận. Các con số này không có nghĩa là máy chủ đã ngang Java. Giới hạn của 71 tệp AI cuối nằm trong [conversion-71.tsv](conversion-71.tsv).
 
@@ -32,13 +32,10 @@ Con số 846/846 chỉ đếm hai thư mục `ai` (299) và `quests` (547) của
 | Vũ khí | Kỹ năng nay xét đúng vũ khí đang cầm. Một phần quest cũ vẫn dùng cách tính riêng của phiên | Sát thương của vài quest có thể lệch |
 | Hiệu ứng kỹ năng | OutpostCreate, OutpostDestroy, TakeTerritoryFlag đi qua mã tiền đồn và cờ lãnh địa riêng. Lucky và Debuff chỉ là dấu hiệu | Không đáng kể |
 | Công thức chiến đấu | Chưa có hệ số cân bằng theo nghề | Sát thương còn lệch Java nếu bật các hệ số này |
-| Cubic, bẫy, tích năng lượng | Đã có. Không được lưu khi thoát game. Cubic và bẫy chỉ đánh người chơi khi luật hiện có cho phép | Đăng nhập lại phải gọi lại |
-| PvP và karma | Có cờ PvP, karma, rơi đồ, mất kinh nghiệm, bộ đếm công thành. Chưa có AntiFeed, thông báo và phần thưởng PvP tùy chỉnh. Sự kiện ON_PLAYER_KARMA_CHANGED và ON_PLAYER_PVP_KILL chưa được phát | Các phần này tắt theo cấu hình gốc |
+| Cubic, bẫy, tích năng lượng | Đã có. Không được lưu khi thoát game (buff thì có). Cubic và bẫy chỉ đánh người chơi khi luật hiện có cho phép | Đăng nhập lại phải gọi lại |
+| PvP và karma | Có cờ PvP, karma, rơi đồ, mất kinh nghiệm, bộ đếm công thành. Có thông báo và phần thưởng PvP tùy chỉnh (tắt theo cấu hình gốc). Chưa có AntiFeed. Sự kiện ON_PLAYER_KARMA_CHANGED và ON_PLAYER_PVP_KILL chưa được phát | Các phần này tắt theo cấu hình gốc |
 | Chỉ số chưa nơi nào đọc | weightPenalty, breath, atkCountMax, skillMastery, movementVuln, bowMpConsumeRate | Một số kỹ năng học được thiếu một phần tác dụng |
-| Tiếp tế pháo đài | Chưa có | Không dùng được |
-| Buff khi thoát game | Không được lưu, còn Java thì có | Đăng nhập lại phải buff lại |
-| Sự kiện CTF, Deathmatch, TvT và người chơi giả | Chưa chuyển, tắt theo cấu hình gốc | Không có |
-| Giới hạn nhiều cửa sổ (DualboxCheck), bán buff | Chưa có, tắt theo cấu hình gốc | Không có |
+| Giới hạn nhiều cửa sổ (DualboxCheck), bán buff | Chỉ có giới hạn số người cùng địa chỉ IP trong ba sự kiện TvT, Deathmatch, CtF. Phần khác chưa có, tắt theo cấu hình gốc | Không có |
 | Đánh tàu khi đang ở trên tàu | Trận bị dừng | Không đánh được từ trên khí cầu |
 
 ## Cấu hình .ini
@@ -68,9 +65,9 @@ Các gói này có nơi nhận nhưng không làm gì thêm. Phần lớn là v�
 
 ## Lệnh GM
 
-Mọi lệnh trong AdminCommands.xml đều có mã, trừ fakechat, spawnfake và fakeinfo (cần hệ thống người chơi giả). Giới hạn:
+Mọi lệnh trong AdminCommands.xml đều có mã. Giới hạn:
 
-- //reload không nạp lại được: crest, cw, door, dynamicexprate, effect, experience, experienceloss, fakeplayerchat, handler, hitconditionbonus, initialequipment, initialshortcut, karmaloss, levelupcrystal, localisations, mapregion, npc, playertemplate, secondaryauth, skilltree, spawn, staticobject, zone. Lệnh trả lời rằng cần khởi động lại.
+- //reload không nạp lại được: crest, cw, door, dynamicexprate, effect, experience, experienceloss, handler, hitconditionbonus, initialequipment, initialshortcut, karmaloss, levelupcrystal, localisations, mapregion, npc, playertemplate, secondaryauth, skilltree, spawn, staticobject, zone. Lệnh trả lời rằng cần khởi động lại.
 - //script_load gọi lại một script có sẵn trong chương trình. Java biên dịch tệp .java. Quest không nạp lại được khi đang chạy.
 - //unspawnall và //respawnall cất rồi trả lại NPC của thế giới mở. NPC trong phụ bản không bị đụng tới.
 - //delete trên NPC có sẵn chỉ có tác dụng tới khi khởi động lại máy chủ.
@@ -122,8 +119,14 @@ Java có lỗi rõ ràng hoặc dùng biến chung giữa các tổ đội. Bả
 - **//server_list_age** đổi độ tuổi. Java ghi nhầm vào loại máy chủ. Loại máy chủ lấy từ ServerListType trong Server.ini.
 - **//changename** theo luật đặt tên mới. **//setsex** từ chối Kamael vì mỗi giới có nghề riêng.
 - **Rabbits và Race:** sự kiện thỏ kết thúc khi mở rương cuối. Cuộc đua chỉ nhận người đã đăng ký trước giờ chạy.
+- **TvT và CtF:** người hồi sinh được bảo vệ 30 giây như Java định làm. Java gọi kỹ năng bảo vệ khi người đó còn chết nên không có tác dụng. Bên bỏ cuộc hết người thì trận dừng sau 10 giây. Mở sự kiện khi nó đang chạy bị từ chối. Tự tử hoặc chết vì quái không gây lỗi script.
+- **Deathmatch:** chỉ đuổi vì đứng yên khi người đó còn cách chỗ hồi sinh dưới 100 đơn vị.
+- **Người chơi giả:** bị ngã khỏi thú cưỡi thì được cưỡi lại cả khi hồi sinh. Người chơi bấm vào một người giả đang yên bình thì đi tới gần một lần, Java đi theo liên tục. Trong thị trấn không ai đánh được họ kể cả khi tên họ đang tím.
 
 ## Giữ nguyên hạn chế của Java
+
+- Giết người chơi giả tên trắng không bao giờ bị karma, vì Java đòi karma của họ phải nhỏ hơn 0. Người chơi vẫn bị tím tên.
+- Các mốc tiếp tế pháo đài trôi qua lúc máy chủ tắt không được tính bù.
 
 - Rim Kamaloka khóa vào lại theo ngày. Nornil's Garden gỡ luôn buff vừa trao khi vào.
 - Ngục lâu đài cho từng người vào một phụ bản riêng, dù đòi hỏi phải có tổ đội.

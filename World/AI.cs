@@ -86,7 +86,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         if(attacker==null||npc.isDead()||!npc.isAttackable())return;
         attackDeadline=GameWorld.Now+AttackTimeout;
         if(GlobalAggro<0)GlobalAggro=0;
-        npc.setRunning();
+        npc.setRunning();npc.Dismount();
         if(!npc.isCoreAIDisabled())
         {
             if(State!=Intention.ATTACK)setIntentionAttack(attacker);
@@ -170,7 +170,12 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         if(GlobalAggro!=0)GlobalAggro+=GlobalAggro<0?1:-1;
         if(GlobalAggro>=0)
         {
-            if(npc.isAggressive()||npc.T.Kind is "Guard" or "Defender")
+            if(npc.T.Look is {Bold:true}&&npc.isAttackable())
+            {
+                Fakes.Forage(npc);
+                if(npc.isDead()||!npc.Present||State!=Intention.ACTIVE)return;
+            }
+            else if(npc.isAggressive()||npc.T.Kind is "Guard" or "Defender")
             {
                 int range=npc.getAggroRange();
                 if(range<=0)range=500;
@@ -181,6 +186,9 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
                     npc.addDamageHate(c,0,0);
                     if(npc.isDead()||!npc.Present||State!=Intention.ACTIVE)return;
                 }
+                // Those who pass for players are prey like them.
+                if(!Meek&&!npc.Effects.Has(EffectFlag.PASSIVE)&&GameWorld.Current.Guised.Count>0)foreach(var f in GameWorld.Current.Guised.ToArray())
+                    if(f!=npc&&f.InstanceId==npc.InstanceId&&npc.calculateDistance3D(f)<=range&&!f.isDead()&&!f.isInvul()&&!f.isInvisible()&&f.isAutoAttackable(npc)&&npc.getHating(f)==0&&Math.Abs(npc.Z-f.Z)<=400&&GeoEngine.getInstance().canSeeTarget(npc,f))npc.addDamageHate(f,0,0);
             }
             if(npc.getMostHated() is {} hated&&!npc.isCoreAIDisabled())
             {
@@ -311,7 +319,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
     void GiveUp()
     {
         bool fought=npc.isInCombat();
-        npc.clearAggroList();setIntentionActive();npc.setWalking();
+        npc.clearAggroList();setIntentionActive();if(npc.T.Look==null)npc.setWalking();else npc.Remount();
         if(npc.isMonster()&&npc.Point!=null&&npc.InstanceId==0&&fought)npc.teleToLocation(npc.Point.getLocation(),false);
     }
     void Attack(long now)

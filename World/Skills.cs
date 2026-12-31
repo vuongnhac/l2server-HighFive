@@ -214,9 +214,18 @@ internal sealed class SkillData
     readonly Dictionary<int,Dictionary<int,XElement>> files=[];
     readonly Dictionary<(int,int),Skill?> levels=[];
     /// <summary>Skills are read from the files again when they are next asked for.</summary>
-    internal void Forget(){files.Clear();levels.Clear();}
+    internal void Forget(){files.Clear();levels.Clear();own=null;}
+    /// <summary>Skills of the custom folder. They come on top of the others and replace those of the same number.</summary>
+    Dictionary<int,XElement>? own;
+    Dictionary<int,XElement> Own()
+    {
+        var all=new Dictionary<int,XElement>();
+        if(GeneralConfig.CUSTOM_SKILLS_LOAD)foreach(var f in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Data","skills","custom"),"*.xml").Order(StringComparer.Ordinal))foreach(var e in XElement.Load(f).Elements("skill"))all[(int)e.Attribute("id")!]=e;
+        return all;
+    }
     XElement? Source(int id)
     {
+        if((own??=Own()).TryGetValue(id,out var custom))return custom;
         int block=id/100;
         if(!files.TryGetValue(block,out var map))
         {
@@ -663,7 +672,10 @@ internal static class SkillEffects
             case "DeathLink":Damage(Combat.Magical(from,to,skill,false)*(2-from.getCurrentHpPercent()/50));break;
             case "HpDrain":
                 double taken=Combat.Magical(from,to,skill,false);
-                double before=to.getCurrentHp();Damage(taken);
+                double before=to.getCurrentHp();
+                // Combat points only take the harm players and their like do, and give nothing back.
+                double cushion=to is Player victim&&(from.isPlayable()||from is Npc{T.Look:not null})?(int)victim.getCurrentCp():0;
+                Damage(taken);taken=Math.Max(0,taken-cushion);
                 from.setCurrentHp(from.getCurrentHp()+Math.Min(before,taken)*power);break;
             case "MagicalDamageMp":to.setCurrentMp(to.getCurrentMp()-Math.Sqrt((double)from.getMAtk()*from.Boost.Spirit)*skill.getPower()*(to.getMaxMp()/97.0)/to.getMDef());break;
             case "Lethal":
@@ -828,7 +840,7 @@ internal static class SkillCaster
             case "PC_BODY":return on is Player or Pet&&on.isDead();
             case "DOOR_TREASURE":return on is Door or Npc{T.Kind:"Chest"};
         }
-        if(!skill.isBad())return on is not Npc n||!n.IsEnemy||force||skill.Target=="ONE";
+        if(!skill.isBad())return on is not Npc n||!n.IsEnemy||n.T.Look!=null||force||skill.Target=="ONE";
         if(on==who)return false;
         if(on.isPlayable())return Outlaws.MayCurse(who,on,force);
         return on switch{Npc{SkillProof:true}=>false,Npc n=>n.isAutoAttackable(who)||force&&n.T.Attackable,Door d=>d.isEnemy(),_=>false};
@@ -876,6 +888,7 @@ internal static class SkillCaster
         if(skill==null||Obstacle(who,skill) is not null)return No(who,Obstacle(who,skill)!);
         if(who.asPlayer()?.getKarma()>0&&!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_TELEPORT&&skill.Has("Escape","Teleport","TeleportToTarget"))return No(who,"karma");
         if(!Vessels.Permits(who,skill)||who.asPlayer() is {} noble&&!OlympiadRules.Allows(noble,skill))return No(who,"not allowed on a vessel or in the Olympiad");
+        if(who.asPlayer() is {} fighter&&fighter.isOnEvent()&&skill.hasEffectType(EffectType.TELEPORT)){fighter.sendMessage($"You cannot use {skill.getName()} while attending an event.");return No(who,"teleport during an event");}
         var target=Resolve(who,skill);
         if(target==null)return No(who,"no target");
         if(target.InstanceId!=who.InstanceId||target.isDead()&&!skill.ForDead)return No(who,"target dead or in another instance");

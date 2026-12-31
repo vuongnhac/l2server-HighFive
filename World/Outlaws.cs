@@ -34,6 +34,7 @@ internal sealed partial class Player
     /// <summary>So does harming another player, for less time when the other was purple already.</summary>
     public void updatePvPStatus(Creature on)
     {
+        if(Fakes.Counts(on)){updatePvPStatus();return;}
         if(on.asPlayer() is not {} foe||foe==this||DuelId!=0&&foe.DuelId==DuelId)return;
         if((!isInsideZone(ZoneId.PVP)||!foe.isInsideZone(ZoneId.PVP))&&foe.getKarma()==0)FlagFor(checkIfPvP(foe)?PvpConfig.PVP_PVP_TIME:PvpConfig.PVP_NORMAL_TIME);
     }
@@ -254,13 +255,20 @@ internal sealed partial class Player
 /// <summary>Whether one player may lay a hand on another who is not fair game: with the Ctrl key held, and outside towns.</summary>
 internal static class Outlaws
 {
-    internal static bool Peaceful(Creature a,Creature b)=>a.isPlayable()&&b.isPlayable()&&GeneralConfig.PEACE_ZONE_MODE!=2&&(Calm(a)||Calm(b));
+    internal static bool Peaceful(Creature a,Creature b)=>(a.isPlayable()||a is Npc{T.Look:not null})&&(b.isPlayable()||b is Npc{T.Look:not null})&&GeneralConfig.PEACE_ZONE_MODE!=2&&(Calm(a)||Calm(b));
     /// <summary>Both in an arena, which a battlefield is not.</summary>
     internal static bool Arena(Creature a,Creature b)=>a.isInsideZone(ZoneId.PVP)&&!a.isInsideZone(ZoneId.SIEGE)&&b.isInsideZone(ZoneId.PVP)&&!b.isInsideZone(ZoneId.SIEGE);
     static bool Calm(Creature c)=>c.isInsideZone(ZoneId.PEACE)||c.isInsideZone(ZoneId.NO_PVP);
     /// <summary>A forced blow at another player or its creature.</summary>
     internal static bool MayForce(Player by,Creature on,bool tell)
     {
+        if(on is Npc{T:{Look:not null} kind})
+        {
+            if(!kind.Attackable||on.isDead())return false;
+            if(!Peaceful(by,on))return true;
+            if(tell)by.sendPacket(M.YOU_MAY_NOT_ATTACK_THIS_TARGET_IN_A_PEACEFUL_ZONE);
+            return false;
+        }
         if(on.asPlayer() is not {} foe||foe==by||!on.isPlayable()||on.isDead()||by.getBlockCheckerArena()!=-1||foe.Watching!=null)return false;
         if(by.InOlympiad||foe.InOlympiad)return foe.isAutoAttackable(by);
         if(Peaceful(by,on)){if(tell)by.sendPacket(M.YOU_MAY_NOT_ATTACK_THIS_TARGET_IN_A_PEACEFUL_ZONE);return false;}
@@ -287,7 +295,7 @@ internal static class Outlaws
         var me=from.asPlayer();var other=to.asPlayer();
         if(from==to)return false;
         if(me==null||other==null)return to is Player p?p.isAutoAttackable(from):to is not Npc n||(from is Npc a and not Summon&&n is not Summon?a.isMonster()!=n.isMonster():n.isAutoAttackable(from));
-        if(me==other||Peaceful(from,to)||me.Q.Group!=null&&me.Q.Group==other.Q.Group||me.isOnEvent()&&me.getTeam()==other.getTeam()||other.Watching!=null)return false;
+        if(me==other||Peaceful(from,to)||me.Q.Group!=null&&me.Q.Group==other.Q.Group||me.isOnEvent()&&!me.isOnSoloEvent()&&me.getTeam()==other.getTeam()||other.Watching!=null)return false;
         if(to.isInsideZone(ZoneId.SIEGE))return !Summon.Allied(me,other);
         if(from.isInsideZone(ZoneId.PVP)&&to.isInsideZone(ZoneId.PVP)||me.DuelId!=0&&me.DuelId==other.DuelId||me.InOlympiad&&other.InOlympiad&&me.OlympiadGame==other.OlympiadGame)return true;
         var mine=me.getClan();var theirs=other.getClan();
@@ -316,11 +324,14 @@ internal static class Outlaws
     /// <summary>What a skill makes of the caster in the eyes of others.</summary>
     internal static void Cast(Creature from,IEnumerable<Creature> hits,Skill skill)
     {
+        if(from is Npc{T.Look:not null}){if(skill.isBad())foreach(var c in hits)Fakes.Strikes(from,c);return;}
         if(from.asPlayer() is not {} who)return;
         foreach(var c in hits)
         {
-            if(skill.isBad()){if(c.isPlayable())who.updatePvPStatus(c);else if(c.isRaid()&&PvpConfig.FLAG_PLAYER_ON_RAID_ATTACK||c is Npc {Champion:true}&&PvpConfig.FLAG_PLAYER_ON_CHAMPION_ATTACK)who.updatePvPStatus();continue;}
+            if(skill.isBad()){if(c.isPlayable()||Fakes.Counts(c))who.updatePvPStatus(c);else if(c.isRaid()&&PvpConfig.FLAG_PLAYER_ON_RAID_ATTACK||c is Npc {Champion:true}&&PvpConfig.FLAG_PLAYER_ON_CHAMPION_ATTACK)who.updatePvPStatus();continue;}
             if(c.asPlayer()==who)continue;
+            // Helping one of those is a crime only when it fights or has murdered.
+            if(c is Npc{T.Look:not null} odd){if(Fakes.Counts(odd)&&(odd.getScriptValue()!=0||odd.getKarma()>0))who.updatePvPStatus();continue;}
             bool guarded=c.asPlayer() is {} ally&&PvpConfig.SUPPORT_FLAGGED_ALLY_NO_FLAG&&(who.Q.Group!=null&&who.Q.Group==ally.Q.Group||who.getClan()!=null&&who.getClan()==ally.getClan()||who.isInSiege());
             if(skill.getEffectPoint()>0&&c.isMonster()||c.asPlayer() is {} other&&c.isPlayable()&&(other.Flagged&&!guarded||other.getKarma()>0))who.updatePvPStatus();
         }

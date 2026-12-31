@@ -46,6 +46,8 @@ internal sealed class SkillTreeData
         .ToDictionary(t=>(int)t.Attribute("classId")!,Rows);
     /// <summary>What comes with the rank and leaves with it.</summary>
     internal static readonly SkillHolder[] Noble=Ranked("nobleSkillTree"),Hero=Ranked("heroSkillTree");
+    /// <summary>Skills of heroes and nobles belong to the character, whatever its class.</summary>
+    internal static bool CharacterWide(int id)=>Array.Exists(Noble,s=>s.Id==id)||Array.Exists(Hero,s=>s.Id==id);
     static SkillHolder[] Ranked(string file)=>Read(file).Values.Select(s=>new SkillHolder(s.getSkillId(),s.getSkillLevel())).ToArray();
     static Map<int,SkillLearn> Read(string file)=>Rows(XElement.Load(DataFile.At("skillTrees",file+".xml")).Element("skillTree")!);
     /// <summary>Java keys rows by a hash of skill id and level.</summary>

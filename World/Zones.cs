@@ -171,7 +171,10 @@ internal class ZoneType(int id,string name,Shape shape)
 internal class MarkZone(int id,string name,Shape shape,ZoneId[] marks):ZoneType(id,name,shape)
 {
     internal override ZoneId[] Marks=>marks;
-    protected override void Entered(Creature c){if(c is Player p&&marks.Contains(ZoneId.PEACE))Nevit.Pause(p);}
+    protected override void Entered(Creature c){if(c is Player p&&marks.Contains(ZoneId.PEACE))Nevit.Pause(p);Wet(c);}
+    protected override void Left(Creature c)=>Wet(c);
+    /// <summary>The client shows who passes for a player swimming or not by what it is told of it.</summary>
+    void Wet(Creature c){if(c is Npc{T.Look:not null} n&&marks.Contains(ZoneId.WATER))ThreadPool.schedule(()=>{if(n.Present)n.broadcastInfo();},100);}
 }
 /// <summary>Ground around the tree of the elves, where wounds close faster.</summary>
 internal sealed class MotherTreeZone(int id,string name,Shape shape):MarkZone(id,name,shape,[ZoneId.MOTHER_TREE])

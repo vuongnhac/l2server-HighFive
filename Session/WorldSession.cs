@@ -292,6 +292,7 @@ internal sealed partial class Adventure:W.IWorldSession
         if(thing==null){if(!nearby.TryGetValue(id,out var m)||AsPrey(m) is not {} prey)return false;Stop();target=m;avatar!.Target=null;on=prey;}
         else
         {
+            if(thing is W.Npc{T.Look:not null}&&!avatar!.isGM())return false;
             if(thing==avatar||!avatar!.Visible.ContainsKey(thing)||!(thing is W.Npc and not W.Summon||thing is W.Player&&avatar.isGM()))return false;
             Stop();target=null;forced=null;avatar.Target=on=(W.Creature)thing;
         }
@@ -458,7 +459,7 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(thing is not W.Creature on||on is W.Npc {T.Targetable:false})return Refuse();
                 bool again=avatar.Target==on,enemy=Hostile(on);
                 Stop();target=null;avatar.Target=on;forced=null;
-                if(again&&!enemy&&on.isPlayable()&&op!=ClientPackets.ACTION)
+                if(again&&!enemy&&(on.isPlayable()||on is W.Npc{T.Look:not null})&&op!=ClientPackets.ACTION)
                 {
                     if(!W.Outlaws.MayForce(avatar,on,true))return Refuse();
                     enemy=true;forced=on;
@@ -482,7 +483,7 @@ internal sealed partial class Adventure:W.IWorldSession
                     W.Stewards.Knock(avatar,gate);return Refuse();
                 }
                 if(on is W.Player {Stall:not null} keeper)return W.Stores.Visit(avatar,keeper)||Refuse();
-                if(on is W.Npc folk&&!folk.isDead()&&!folk.IsEnemy)
+                if(on is W.Npc folk&&!folk.isDead()&&(!folk.IsEnemy||folk.T.Look!=null))
                 {
                     // Too far away to talk: goes there first, as in the original.
                     if(!folk.canInteract(avatar)&&Pursue(h,new(id,Place(folk),W.Npc.TALK-30,36,Repeat(ClientPackets.ACTION,id)),now))return true;
@@ -587,6 +588,7 @@ internal sealed partial class Adventure:W.IWorldSession
     bool Return(int choice)
     {
         if(!avatar!.canStandUp()||avatar.PitState!=0){player.Post([31]);return true;}
+        if(avatar.isOnEvent()&&avatar.Skirmish is {} fight){fight.Raise(avatar);return true;}
         // The fallen of the Festival of Darkness rise where they lie.
         if(W.Festival.Takes(avatar)){avatar.teleToLocation(avatar.getLocation());avatar.doRevive();return true;}
         var clan=player.Guild;

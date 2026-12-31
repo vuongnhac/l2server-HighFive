@@ -6,7 +6,11 @@ internal sealed class CommandChannel
     public int getMemberCount()=>Teams.Sum(team=>team.getMemberCount());
     public void Join(Party party)
     {
-        if(party.Channel!=null||party.Members.Count<2)return;
+        if(party.Channel==null&&party.Members.Count>1)Take(party);
+    }
+    /// <summary>Takes in a party of any size.</summary>
+    internal void Take(Party party)
+    {
         Teams.Add(party);
         party.Channel=this;
         foreach(var member in party.Members)member.Post(Packets.ExOpenMPCC());

@@ -170,7 +170,7 @@ internal abstract class Creature:WorldObject
     public abstract double getCollisionRadius();
     public virtual double getCollisionHeight()=>20;
     /// <summary>Base value after passive skills, buffs and debuffs.</summary>
-    public double Stat(string stat)=>Effects.Modify(stat,BaseStat(stat));
+    public virtual double Stat(string stat)=>Effects.Modify(stat,BaseStat(stat));
     public int getMaxHp()=>Math.Max(1,Java.Int(Stat("maxHp")));
     public int getMaxMp()=>Math.Max(0,Java.Int(Stat("maxMp")));
     /// <summary>What charged shots do to the blow or spell being worked out: soulshots double, spiritshots multiply magic power by 2 or 4.</summary>
@@ -263,6 +263,9 @@ internal abstract class Creature:WorldObject
     public void enableSkill(Skill s)=>disabled.Remove(s.getId());
     /// <summary>Skills that are still cooling down.</summary>
     internal IEnumerable<(Skill Skill,long Left)> Resting()=>disabled.Where(d=>d.Value>GameWorld.Now).Select(d=>(Skill:getKnownSkill(d.Key),Left:d.Value-GameWorld.Now)).Where(s=>s.Skill!=null).Select(s=>(s.Skill!,s.Left));
+    /// <summary>Every wait, also of skills that came with an item: skill and the tick it is over.</summary>
+    internal IEnumerable<(int Id,long Until)> Waits()=>disabled.Where(d=>d.Value>GameWorld.Now).Select(d=>(d.Key,d.Value));
+    internal void Wait(int id,long until)=>disabled[id]=until;
     /// <summary>Makes every skill ready again.</summary>
     internal void Rested(){disabled.Clear();allDisabled=false;}
     public long getSkillRemainingReuseTime(int id)=>Math.Max(0,disabled.GetValueOrDefault(id)-GameWorld.Now);

@@ -38,8 +38,11 @@ internal sealed partial class Species
     public string getName()=>Name;
     public double getCollisionRadius()=>Radius;
     public double getCollisionHeight()=>Height;
+    /// <summary>What makes it pass for a player, null for every other creature.</summary>
+    internal HighFiveWorld.Guise? Look;
     void Extend(XElement x)
     {
+        if(x.Element("fakePlayer") is {} guise)Look=new(x,guise);
         static double V(XElement? row,string key,double def)=>(double?)row?.Attribute(key)??def;
         var stats=x.Element("stats");var vitals=stats?.Element("vitals");
         Str=(int)V(stats,"str",40);Int=(int)V(stats,"int",21);Dex=(int)V(stats,"dex",30);

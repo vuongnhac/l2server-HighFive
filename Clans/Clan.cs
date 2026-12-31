@@ -40,6 +40,8 @@ internal sealed partial class Clan
     public int BloodAlliances {get;set;}
     public int getBloodAllianceCount()=>BloodAlliances;
     public void resetBloodAllianceCount()=>BloodAlliances=0;
+    /// <summary>What a clan earns by holding a fortress. Its supply officer hands them out.</summary>
+    public int BloodOaths {get;set;}
     internal readonly Dictionary<int,Player> Online=[];
     static readonly (int Sp,int Item,int Amount)[] upgrades=[
         (20000,57,650000),(100000,57,2500000),(350000,1419,1),(1000000,3874,1),(2500000,3870,1)];

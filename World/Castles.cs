@@ -39,6 +39,8 @@ internal sealed class FortRecord
     public int Contract {get;set;}
     public int Owner {get;set;}
     public long OwnedAt {get;set;}
+    /// <summary>How rich the next box of supplies is, 0 for none.</summary>
+    public int Supply {get;set;}
     public List<int> Attackers {get;set;}=[];
     public long SiegeAt {get;set;}
     /// <summary>When the merchant who registers attackers returns after a battle.</summary>
@@ -367,8 +369,27 @@ internal sealed class Fort
     public int getTimeTillRebelArmy()=>Data.OwnedAt==0?0:(int)((Data.OwnedAt+FeatureConfig.FS_MAX_OWN_TIME*3600000L-GameWorld.Millis)/1000);
     /// <summary>Seconds until the fortress next settles with its castle.</summary>
     internal int NextUpdate=>FeatureConfig.FS_UPDATE_FRQ*60-getOwnedTime()%(FeatureConfig.FS_UPDATE_FRQ*60);
+    /// <summary>Terms already settled, -1 until known. What fell due while the server was down is not made up for.</summary>
+    int settled=-1;
+    public int getSupplyLevel()=>Data.Supply;
+    internal void setSupplyLevel(int level){Data.Supply=Math.Clamp(level,0,FeatureConfig.FS_MAX_SUPPLY_LEVEL);Changed();}
+    /// <summary>The end of a term: an oath for the clan and, under a contract, the castle's share and more supplies. Who cannot pay is on its own again.</summary>
+    void Settle(Clan clan)
+    {
+        int terms=getOwnedTime()/(FeatureConfig.FS_UPDATE_FRQ*60),before=settled;settled=terms;
+        if(before<0||terms<=before)return;
+        clan.BloodOaths+=FeatureConfig.FS_BLOOD_OATH_COUNT;Changed();
+        if(getFortState()!=2)return;
+        if(clan.getWarehouse().Take(57,FeatureConfig.FS_FEE_FOR_CASTLE))
+        {
+            CastleManager.getInstance().getCastleById(getContractedCastleId())?.addToTreasuryNoTax(FeatureConfig.FS_FEE_FOR_CASTLE);
+            setSupplyLevel(Data.Supply+1);
+        }
+        else setFortState(1,0);
+    }
     internal void OwnerChanged()
     {
+        settled=-1;Data.Supply=0;
         var clan=getOwnerClan();Rent.Clear();
         Data.Owner=clan?.Id??0;Data.OwnedAt=clan==null?0:GameWorld.Millis;
         // A clan loaded with an existing castle contract keeps it.
@@ -396,6 +417,7 @@ internal sealed class Fort
         {
             holder.Fort=0;holder.ContractedCastle=0;OwnerChanged();
         }
+        else if(getOwnerClan() is {} tenant&&FeatureConfig.FS_UPDATE_FRQ>0)Settle(tenant);
     }
     /// <summary>A clan has raised its flag. A clan with a castle gives the fortress back to the rebels.</summary>
     internal void Take(Clan clan)

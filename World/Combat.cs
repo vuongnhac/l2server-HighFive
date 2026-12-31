@@ -286,9 +286,10 @@ internal static class Combat
         from.Heading=from.calculateHeadingTo(to);
         from.Effects.OnAction();
         if(from.asPlayer() is {} fighter&&fighter.Beast!=to&&!fighter.isInsideZone(ZoneId.PVP))fighter.updatePvPStatus(to);
-        var summon=from as Summon;
+        Fakes.Strikes(from,to);
+        var summon=from as Summon;var fake=from as Npc;if(fake?.T.Look==null)fake=null;
         Shots.Ready(from);
-        bool soul=player!=null?Shots.Charged(player,Shots.SOUL):summon!=null&&(summon.Loaded&Shots.SOUL)!=0;
+        bool soul=player!=null?Shots.Charged(player,Shots.SOUL):summon!=null&&(summon.Loaded&Shots.SOUL)!=0||fake?.SoulLit==true;
         var times=HitTimes(from,interval,from.calculateDistance2D(to));from.StrikesUntil=GameWorld.Now+Bound(times,interval);
         var hits=new (int Damage,bool Critical,int Mark)[times.Length];
         from.Boost=(soul,1);
@@ -296,7 +297,7 @@ internal static class Combat
         from.Boost=(false,1);
         // A blow that goes astray leaves the shot in the weapon.
         soul&=hits.Any(b=>b.Mark!=MISSED);
-        if(soul){if(player!=null)Shots.Spend(player,Shots.SOUL);else BeastShots.Spend(summon!,Shots.SOUL);Shots.ReadyAfter(from,interval);}
+        if(soul){if(player!=null)Shots.Spend(player,Shots.SOUL);else if(fake!=null)fake.SoulLit=false;else BeastShots.Spend(summon!,Shots.SOUL);Shots.ReadyAfter(from,interval);}
         from.broadcastPacket(new RawPacket(Shown(from.ObjectId,to.ObjectId,hits,!soul?0:player==null?16:Shots.Mark(player,true),(from.X,from.Y,from.Z),(to.X,to.Y,to.Z))));
         foreach(var hit in hits)to.Coming+=hit.Damage;
         foreach(var ((damage,critical,mark),after) in hits.Zip(times))ThreadPool.schedule(()=>

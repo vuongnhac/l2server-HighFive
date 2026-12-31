@@ -39,6 +39,7 @@ internal static class Reloading
         ["enchant"]=new("Reloaded item enchanting data.",[typeof(Enchanting),typeof(Augmenting)]),
         ["enchantitemhpbonus"]=new("Reloaded Enchant Item HPBonus data.",[typeof(GearData)]),
         ["enchantskillgroups"]=new("Reloaded Enchant Skill Groups data.",[typeof(EnchantRoutes)],EnchantRoutes.Forget),
+        ["fakeplayerchat"]=new("Reloaded Fake Player Chat data.",[typeof(FakePlayerChatManager)]),
         ["fence"]=new("Reloaded Fence data.",[],()=>FenceData.getInstance().Load()),
         ["fish"]=new("Reloaded Fish data.",[typeof(FishBook)]),
         ["fishingmonsters"]=new("Reloaded Fishing Monsters data.",[typeof(FishBook)]),
@@ -62,7 +63,7 @@ internal static class Reloading
         ["walker"]=new("Reloaded Walkers.",[typeof(WalkingManager)])
     };
     /// <summary>What Java can read again and this server only reads when it starts, because living things or the program itself hold on to it.</summary>
-    static readonly HashSet<string> fixedAtStart=new(StringComparer.OrdinalIgnoreCase){"crest","cw","door","dynamicexprate","effect","experience","experienceloss","fakeplayerchat","handler","hitconditionbonus","initialequipment","initialshortcut",
+    static readonly HashSet<string> fixedAtStart=new(StringComparer.OrdinalIgnoreCase){"crest","cw","door","dynamicexprate","effect","experience","experienceloss","handler","hitconditionbonus","initialequipment","initialshortcut",
         "karmaloss","levelupcrystal","localisations","mapregion","npc","playertemplate","secondaryauth","skilltree","spawn","staticobject","zone"};
     internal static bool Fixed(string name)=>fixedAtStart.Contains(name);
     /// <summary>Reads everything behind a name again. If anything is wrong with the files, the old data stays and null comes back.</summary>
@@ -221,7 +222,7 @@ internal static partial class Admin
         {
             const int LEFT=-128670,TOP=-230115,FLOOR=-15536,RIGHT=-100432,APART=200,AT_ONCE=200;
             c.Say("WARNING: There are several known issues regarding this feature. Spawning all NPCs during runtime is STRONGLY NOT RECOMMENDED for live servers, just for developing environments.");
-            var all=Zone.Types.Values.Where(t=>t.Id==t.Display&&t.Kind is not("GrandBoss" or "Pet" or "Decoy" or "Trap" or "Door")).OrderBy(t=>t.Id).ToArray();
+            var all=Zone.Types.Values.Where(t=>t.Look==null&&t.Id==t.Display&&t.Kind is not("GrandBoss" or "Pet" or "Decoy" or "Trap" or "Door")).OrderBy(t=>t.Id).ToArray();
             int columns=(RIGHT-LEFT)/APART+1;Location Spot(int i)=>new(LEFT+i%columns*APART,TOP-i/columns*APART,FLOOR);
             var p=c.GM;int next=0;
             // In portions, so that nobody else has to wait for it.

@@ -32,6 +32,8 @@ internal sealed partial class Species
     /// <summary>Size once a skill has made it grow, 0 when it cannot.</summary>
     public double GrownRadius,GrownHeight;
     public bool Hostile=>Kind is "Monster" or "RaidBoss" or "GrandBoss" or "RiftInvader" or "FestivalMonster" or "Chest" or "Minion" or "DungeonMonster" or "EventMonster";
+    /// <summary>The same creature playing another part.</summary>
+    internal Species As(string kind){var other=(Species)MemberwiseClone();other.Kind=kind;return other;}
     public Species(XElement x)
     {
         static double V(XElement? row,string key,double def)=>(double?)row?.Attribute(key)??def;
@@ -78,7 +80,9 @@ internal sealed partial class Species
 internal record Spawn(int Id,Species Type,int X,int Y,int Z,int Heading,int Delay,int Leader=0,HighFiveQuests.StatSet? Parameters=null,bool? Night=null);
 internal static class Zone
 {
-    public static readonly Dictionary<int,Species> Types=new();
+    public static Dictionary<int,Species> Types {get;private set;}=new();
+    /// <summary>One more kind while the server runs. Whoever goes through the kinds meanwhile keeps the old list.</summary>
+    internal static void Add(Species made)=>Types=new(Types){[made.Id]=made};
     internal static readonly Dictionary<(int,int),List<Spawn>> Cells=new();
     public static int Count,Skipped,GroupCount,MinionCount;
     static readonly Dictionary<int,int> totals=[];

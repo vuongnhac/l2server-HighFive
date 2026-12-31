@@ -212,14 +212,12 @@ internal static partial class WorldPortChecks
 }
 internal static partial class WorldPortChecks
 {
-    /// <summary>Staff commands of the Java server that have nothing to work on here: its fake players, which its own settings switch off, do not exist in this server.</summary>
-    static readonly string[] elsewhere=["fakechat","spawnfake","fakeinfo"];
     static void Orders()
     {
         Add("Orders","every command of AdminCommands.xml is known",()=>
         {
             var known=Admin.Names.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var gone=System.Xml.Linq.XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","world","config","AdminCommands.xml")).Descendants("admin").Select(e=>((string)e.Attribute("command")!).Replace("admin_","").Split(' ')[0]).Distinct().Where(n=>!known.Contains(n)&&!elsewhere.Contains(n)).Order().ToArray();
+            var gone=System.Xml.Linq.XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","world","config","AdminCommands.xml")).Descendants("admin").Select(e=>((string)e.Attribute("command")!).Replace("admin_","").Split(' ')[0]).Distinct().Where(n=>!known.Contains(n)).Order().ToArray();
             Check(gone.Length==0,gone.Length+" missing: "+string.Join(" ",gone));
         });
     }

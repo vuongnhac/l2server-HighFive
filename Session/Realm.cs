@@ -236,7 +236,7 @@ internal sealed class Realm
             var list=users[user].Heroes;
             if(list.Count>=7)return 1;
             var all=users.Values.SelectMany(x=>x.Heroes).ToArray();
-            if(all.Any(x=>x.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))return 2;
+            if(all.Any(x=>x.Name.Equals(name,StringComparison.OrdinalIgnoreCase))||HighFiveWorld.Fakes.Named(name)!=null)return 2;
             var id=checked(all.Select(x=>x.Id).DefaultIfEmpty(0x10000000).Max()+100);
             var spawn=t.Static.Element("creationPoints")!.Elements().First();
             var made=new Hero(id,name,sex,job,hair,color,face,(int)spawn.Attribute("x")!,
@@ -265,6 +265,19 @@ internal sealed class Realm
     }
 }
 
+/// <summary>Life, mana, combat points and what recovers of them, by profession and level: a changed profession has a table of its own.</summary>
+internal static class Vitals
+{
+    static readonly string[] names=["hp","mp","cp","hpRegen","mpRegen","cpRegen"];
+    static readonly Lazy<Dictionary<int,double[][]>> all=new(()=>File.ReadLines(Path.Combine(PlayerData.Folder,"vitals.tsv")).Select(l=>l.Split('\t'))
+        .GroupBy(v=>int.Parse(v[0])).ToDictionary(g=>g.Key,g=>g.OrderBy(v=>int.Parse(v[1])).Select(v=>v[2..].Select(n=>double.Parse(n,System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToArray()));
+    internal static bool Known(int profession)=>all.Value.ContainsKey(profession);
+    internal static double Of(int profession,string name,int level)
+    {
+        var levels=all.Value[profession];
+        return levels[Math.Clamp(level-1,0,levels.Length-1)][Array.IndexOf(names,name)];
+    }
+}
 internal sealed class Template(XElement root,string filename)
 {
     public readonly int PowerStrikeCost=(int?)XElement.Load(Path.Combine(PlayerData.Folder,"Skills",filename)).Descendants("skill").FirstOrDefault(s=>(int?)s.Attribute("skillId")==3&&(int?)s.Attribute("skillLevel")==1)?.Attribute("levelUpSp")??0;

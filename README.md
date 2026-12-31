@@ -21,7 +21,8 @@ Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng cl
 
 - Biến hình đổi bảng kỹ năng, có kỹ năng hủy biến hình.
 - Cờ pháo đài, công thành clan hall, vũ khí nguyền rủa, Mammon, Festival, câu cá, Dimensional Rift, Monster Race, Loto, Underground Coliseum, Krateis nhiều người, lính đánh thuê, Nevit, Decoy, dấu ấn đất.
-- Cưới, bán hàng khi thoát, tự chơi, premium, PC Cafe, champion, 11 sự kiện và toàn bộ lệnh GM trừ ba lệnh người chơi giả. Phần tùy chỉnh bật tắt trong Data/world/config/ini/Custom.
+- Cưới, bán hàng khi thoát, tự chơi, premium, PC Cafe, champion, 11 sự kiện và toàn bộ lệnh GM. Phần tùy chỉnh bật tắt trong Data/world/config/ini/Custom.
+- Buff và thời gian chờ kỹ năng còn nguyên sau khi thoát game, tiếp tế pháo đài, đổi Echo Crystal, đổi phiếu vũ khí bóng, TvT, Deathmatch, Capture the Flag, người chơi giả. Người chơi giả bật bằng EnableFakePlayers trong Data/world/config/ini/Custom/FakePlayers.ini; ba sự kiện do GM mở bằng //event_start.
 - Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md). Chi tiết ở cuối [báo cáo](docs/IMPLEMENTATION_REPORT.md). Các phần này chưa được xác nhận trên client thật.
 
 ## Đợt thế giới chung
