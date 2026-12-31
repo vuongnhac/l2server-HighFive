@@ -421,9 +421,9 @@ internal sealed class Vessels
         ship.Start(I(data,"initialDelay"));
     }
     /// <summary>Conditions of skills that have to do with airships.</summary>
-    internal static bool Permits(Creature who,Skill skill)=>skill.Conditions.All(c=>c switch
+    internal static bool Permits(Creature who,Skill skill)=>skill.Conditions.All(c=>c.Name switch
     {
-        "CanRefuelAirship"=>who is Player{Vessel:ClanAirShip s}&&s.Fuel<s.MaxFuel,
+        "CanRefuelAirship"=>who is Player{Vessel:ClanAirShip s}&&s.Fuel+c.Int("amount",1)<=s.MaxFuel,
         "OpCanNotUseAirship"=>who is Player&&(who as Player)!.Vessel is not AirShip,
         _=>true
     });

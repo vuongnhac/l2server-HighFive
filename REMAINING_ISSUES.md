@@ -5,7 +5,8 @@
 ## Chưa kiểm chứng
 
 - **Chưa thử với client High Five.** Mọi kết quả đến từ kiểm thử tự động và client TCP mô phỏng. Mọi cửa sổ, kể cả pet, tàu, Olympiad, bảng cộng đồng và lệnh GM, chưa được hiển thị trên client thật.
-- **Animation kỹ năng.** Thứ tự và thời điểm gói đã khớp Java trong kiểm thử, chưa được xác nhận bằng mắt trên client. Khi dùng kỹ năng lúc đang chạy, Java gửi StopMove, máy chủ này thì chưa. Quái chết biến mất ngay, Java giữ xác vài giây.
+- **Animation kỹ năng.** Thứ tự và thời điểm gói đã khớp Java trong kiểm thử, chưa được xác nhận bằng mắt trên client. Khi dùng kỹ năng lúc đang chạy, Java gửi StopMove, máy chủ này thì chưa.
+- **Điều kiện và hiệu ứng kỹ năng.** Mỗi kỹ năng chủ động ở cấp cao nhất đã được áp thử lên người và quái mà không phát sinh lỗi. Phép thử đó không chứng minh con số nào cũng khớp Java. Hình cubic, bẫy và xác quái chưa được nhìn trên client.
 - **Chưa đo tải.** Bài thử nhiều người dùng tối đa 18 nhân vật trong một thế giới. Mọi phiên dùng chung một khóa.
 
 ## Hệ thống chưa có hoặc còn giản lược
@@ -16,19 +17,20 @@
 | Boss của các đợt trước (Core, Queen Ant, Orfen, Etis) | Vẫn nằm trong phiên riêng | Mỗi người chơi gặp một bản thể riêng, không chung sát thương |
 | Quái thường và quái do quest gọi ra | Vẫn nằm trong phiên riêng | Người khác không thấy. Quái không tự đánh khi chỉ có pet tới gần. Buff từ thế giới chung chưa đổi sát thương nhận từ nhóm quái này |
 | Tiếp cận mục tiêu | Nhân vật tự chạy tới khi đánh, dùng kỹ năng hoặc nhặt đồ, theo đường thẳng và xa nhất 2500. Chưa áp dụng khi nói chuyện với NPC và kỹ năng ném xuống đất | Có thể chạy xuyên vật cản |
-| Vũ khí | Nhân vật luôn được coi là có vũ khí khởi đầu | Điều kiện theo vũ khí đang cầm chưa chính xác |
-| Chiếm pháo đài bằng cờ | Chưa có. Trận kết thúc sau 60 phút | Pháo đài không đổi chủ qua trận đánh. Công thành lâu đài thì có đổi chủ |
-| Hiệu ứng kỹ năng | 64 tên hiệu ứng của kỹ năng người chơi học được chưa có mã | Phần tác dụng đó của kỹ năng không xảy ra |
-| Cubic, CP, bẫy, Decoy, tích năng lượng | Chưa có | Kỹ năng liên quan không có tác dụng đầy đủ |
+| Vũ khí | Kỹ năng nay xét đúng vũ khí đang cầm. Một phần quest cũ vẫn dùng cách tính riêng của phiên | Sát thương của vài quest có thể lệch |
+| Chiếm pháo đài bằng cờ | Kỹ năng cắm cờ đã đổi được chủ pháo đài. Chưa có nơi nào trao lá cờ chiến đấu 9819 sau khi hạ các chỉ huy | Trong trận thật chưa ai lấy được cờ, nên trận thường vẫn kết thúc sau 60 phút |
+| Hiệu ứng kỹ năng | Fishing, Pumping, Reeling, ChangeFishingMastery chưa có mã, vì chưa có câu cá. OutpostCreate, OutpostDestroy, TakeTerritoryFlag đi qua mã tiền đồn và cờ lãnh địa riêng. Lucky và Debuff chỉ là dấu hiệu | 5 trong 1.173 kỹ năng học được còn thiếu tác dụng |
+| Công thức chiến đấu | Chưa có mức giảm sát thương theo chênh lệch cấp với quái, hệ số cân bằng theo nghề, hệ số hồi phục theo nơi ở và công thành | Sát thương và tốc độ hồi phục còn lệch Java ở các trường hợp này |
+| Distrust, RunAway trên quái thường ở đồng | Quái này nằm trong phiên riêng, không di chuyển và không có đối thủ khác | Kỹ năng không có tác dụng lên chúng |
+| Cubic, bẫy, tích năng lượng | Đã có. Không được lưu khi thoát game. Cubic và bẫy chỉ đánh người chơi khi luật hiện có cho phép | Đăng nhập lại phải gọi lại |
+| Decoy | Chưa có | Kỹ năng gọi hình nhân không có tác dụng |
 | Kỹ năng gọi dấu ấn xuống đất (Symbol of Noise, Day of Doom, Anti-Summoning Field) | Dấu ấn hiện đúng chỗ nhưng không tác động quanh nó | Kỹ năng gần như vô dụng |
-| Sweep trên NPC chung | Chưa có | Spoil được nhưng không lấy được đồ |
-| PvP ngoài chiến trường | Chưa có cờ PvP, ép đánh và karma | Người chơi chỉ đánh nhau được trong công thành, đấu tay đôi, đấu trường và Olympiad |
-| Chính xác, né tránh của NPC | Chưa tính | Tỷ lệ trúng khác Java |
+| PvP ngoài chiến trường | Cờ PvP chỉ có từ hiệu ứng Flag. Đánh nhau chưa tự bật cờ, chưa có ép đánh và karma | Người chơi chỉ đánh nhau được trong công thành, đấu tay đôi, đấu trường và Olympiad |
 | Công thành clan hall | Chưa có trận đánh | Hall tranh đoạt không đổi chủ |
 | Câu cá, Festival of Darkness, vũ khí nguyền rủa | Chưa có | Cửa sổ xếp hạng câu cá không có tên ai, điểm lễ hội luôn là 0, không vũ khí nguyền rủa nào xuất hiện |
 | Thương nhân Mammon | Chưa được sinh ra | Không gặp được |
 | Underground Coliseum, Loto | Chưa có | Bấm vào không có phản hồi |
-| Vitality, giờ Nevit | Chưa có | Kinh nghiệm thấp hơn Java khi còn vitality |
+| Vitality, giờ Nevit | Điểm vitality được giữ và hiển thị đúng. Chưa cộng thêm kinh nghiệm theo điểm này. Giờ Nevit chưa có | Kinh nghiệm thấp hơn Java khi còn vitality |
 | Đánh tàu khi đang ở trên tàu | Trận bị dừng | Không đánh được từ trên khí cầu |
 
 ## Gói tin chỉ được nhận
@@ -84,6 +86,7 @@ Java có lỗi rõ ràng hoặc dùng biến chung giữa các tổ đội. Bả
 - **Kỹ năng dẫn phép (Volcano, Cyclone, Raging Waves, Gehenna, Soul Sucking):** mỗi nhịp gây sát thương như mô tả kỹ năng. Java không bao giờ áp dụng phần này nên các phép đó không gây hại.
 - **Đầu hàng trong chiến tranh clan:** cần quyền tuyên chiến. Java cho mọi thành viên làm.
 - **Giờ công thành:** chủ thành chỉ chọn được 16 giờ hoặc 20 giờ. Java so theo đồng hồ 12 giờ nên cũng nhận 4 giờ và 8 giờ sáng.
+- **Điều kiện biến hình do NPC dùng kỹ năng:** xét trên người bị biến hình. Java xét trên NPC nên luôn từ chối.
 - **Kỹ năng của NPC ngoài tầm:** NPC tiến tới mục tiêu. Java chỉ từ chối.
 
 ## Giữ nguyên hạn chế của Java

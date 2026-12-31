@@ -117,6 +117,29 @@ Lỗi có sẵn được tìm ra và sửa:
 
 Một thay đổi ở bài thử cũ: integration.py nay bỏ qua hai gói có thể tới bất cứ lúc nào sau khi vào game. Đó là ExVoteSystemInfo, Java cũng gửi khi vào game, và lời gọi tới Olympiad vào buổi tối.
 
+## Đợt điều kiện và hiệu ứng kỹ năng
+
+| Phần | Trước | Sau |
+|---|---:|---:|
+| Loại điều kiện được kiểm tra | 2/45 | 45/45 |
+| Tên hiệu ứng có mã trong phần kỹ năng | 93/178 | 169/178 |
+| Kỹ năng học được còn thiếu tác dụng | 176/1.173 | 5/1.173 |
+| Kiểm chứng với client High Five có đồ họa | 0 | 0 |
+
+Kết quả chạy: world-test 255 bài, world-smoke 4 giờ mô phỏng, world-fuzz 6 phần, test, game-test, integration.py, gameplay.py, party_test.py và skill_timing.py đều đạt.
+
+Lỗi có sẵn được tìm ra và sửa:
+
+- Hiệu ứng dành cho lúc kết thúc chạy ngay khi dùng kỹ năng.
+- Hiệu ứng dành cho người dùng lại rơi vào mục tiêu.
+- Kỹ năng tự kích hoạt theo đòn chí mạng không bao giờ xảy ra, và loại vũ khí không được xét.
+- Cửa sổ đấu giá hiện +0 cho các vũ khí mặc định là +15.
+
+Thay đổi ở bài thử cũ:
+
+- Bài "shared skills" và skill_timing.py cho nhân vật cầm chùy, vì Stun Attack nay đòi vũ khí cùn như Java.
+- Bài đấu tay đôi chấp nhận HP hồi tối đa 5 %, vì nhân vật nay hồi phục cả khi đang đánh.
+
 ## Chạy lại
 
 ```sh

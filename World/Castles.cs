@@ -399,6 +399,19 @@ internal sealed class Fort
             holder.Fort=0;holder.ContractedCastle=0;OwnerChanged();
         }
     }
+    /// <summary>A clan has raised its flag. A clan with a castle gives the fortress back to the rebels.</summary>
+    internal void Take(Clan clan)
+    {
+        if(!siege.isInProgress())return;
+        siege.Announce(new SystemMessage(SystemMessageId.THE_FORTRESS_BATTLE_OF_S1_HAS_FINISHED).addCastleId(id));
+        if(getOwnerClan() is {} old&&old!=clan){old.Fort=0;old.ContractedCastle=0;}
+        if(clan.Castle>0)
+        {
+            siege.Announce(new SystemMessage(SystemMessageId.THE_REBEL_ARMY_RECAPTURED_THE_FORTRESS));
+            Watch();siege.endSiege();return;
+        }
+        clan.Fort=id;Watch();
+    }
     internal bool Owns(Door d)=>Zone.isInsideZone(d);
     internal IEnumerable<Door> Doors()=>DoorData.getInstance().Inside(Zone);
 }
@@ -558,7 +571,7 @@ internal sealed class FortSiege
         GameWorld.Current.SaveRequested=true;
         GameWorld.Current.Global.Raise(EventType.ON_FORT_SIEGE_FINISH,null,new OnFortSiegeFinish(this));
     }
-    void Announce(SystemMessage message)
+    internal void Announce(SystemMessage message)
     {
         foreach(var p in GameWorld.Current.AllPlayers.ToArray())if(checkIsAttacker(p.getClan())||checkIsDefender(p.getClan()))p.sendPacket(message);
     }

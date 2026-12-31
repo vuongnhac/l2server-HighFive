@@ -251,6 +251,12 @@ internal sealed class Template(XElement root,string filename)
     public XElement Static => root.Element("staticData")!;
     public int Stat(string key) => (int)Static.Element("base"+key)!;
     public int[] Stats => [Stat("STR"),Stat("DEX"),Stat("CON"),Stat("INT"),Stat("WIT"),Stat("MEN")];
+    /// <summary>A row of the level table with its fractions, such as recovery.</summary>
+    public double Rate(string name,int level)
+    {
+        var levels=root.Element("lvlUpgainData")!.Elements().ToArray();
+        return (double?)levels[Math.Clamp(level-1,0,levels.Length-1)].Element(name)??0;
+    }
     public int Pool(string name,int level=1)
     {
         var levels=root.Element("lvlUpgainData")!.Elements().ToArray();

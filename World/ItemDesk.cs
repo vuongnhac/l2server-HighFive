@@ -510,13 +510,13 @@ internal static class Shots
         if(who is Summon s&&!skill.isStatic())
         {
             bool spell=skill.isMagic();
-            s.Boost=(!spell&&skill.Has("PhysicalDamage","PhysicalSoulDamage","EnergyDamage","PhysicalDamageHpLink","FatalBlow","Backstab")&&BeastShots.Spend(s,SOUL),!spell?1:BeastShots.Spend(s,BLESSED)?4:BeastShots.Spend(s,SPIRIT)?2:1);
+            s.Boost=(!spell&&skill.Has("PhysicalDamage","PhysicalSoulDamage","EnergyDamage","PhysicalDamageHpLink","FatalBlow","Backstab","SoulBlow")&&BeastShots.Spend(s,SOUL),!spell?1:BeastShots.Spend(s,BLESSED)?4:BeastShots.Spend(s,SPIRIT)?2:1);
             try{apply();}
             finally{s.Boost=(false,1);}
             BeastShots.Recharge(s.Owner,!spell,spell);return;
         }
         if(who is not Player p||skill.isStatic()){apply();return;}
-        bool magic=skill.isMagic(),soul=!magic&&skill.Has("PhysicalDamage","PhysicalSoulDamage","EnergyDamage","PhysicalDamageHpLink","FatalBlow","Backstab")&&Spend(p,SOUL);
+        bool magic=skill.isMagic(),soul=!magic&&skill.Has("PhysicalDamage","PhysicalSoulDamage","EnergyDamage","PhysicalDamageHpLink","FatalBlow","Backstab","SoulBlow")&&Spend(p,SOUL);
         int spirit=!magic?1:Spend(p,BLESSED)?4:Spend(p,SPIRIT)?2:1;
         p.Boost=(soul,spirit);
         try{apply();}

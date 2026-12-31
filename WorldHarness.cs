@@ -28,7 +28,8 @@ internal sealed class TestSession:IWorldSession
     public int Mp{get;set;}
     public int MaxHp=>stats.Pool("hp",Q.getLevel())+Toughness;
     public int MaxMp=>stats.Pool("mp",Q.getLevel());
-    public double BaseStat(string stat)=>stat switch{"pAtk"=>stats.Stat("PAtk")+7+Q.getLevel()+Attack,"mAtk"=>stats.Stat("MAtk")+Q.getLevel()+Attack,"pDef" or "mDef"=>50+Q.getLevel()*3,"pAtkSpd"=>stats.Stat("PAtkSpd"),"mAtkSpd"=>333,"runSpd"=>120,"walkSpd"=>60,_=>0};
+    public double BaseStat(string stat)=>stat switch{"pAtk"=>stats.Stat("PAtk")+7+Q.getLevel()+Attack,"mAtk"=>stats.Stat("MAtk")+Q.getLevel()+Attack,"pDef" or "mDef"=>50+Q.getLevel()*3,"pAtkSpd"=>stats.Stat("PAtkSpd"),"mAtkSpd"=>333,"runSpd"=>120,"walkSpd"=>60,"maxCp"=>stats.Pool("cp",Q.getLevel()),"accCombat" or "rEvas"=>Math.Sqrt(stats.Stat("DEX"))*6+Q.getLevel(),"critRate"=>40,"mCritRate"=>10,"STR" or "DEX" or "CON" or "INT" or "WIT" or "MEN"=>stats.Stat(stat),_=>0};
+    public bool Moving {get;set;}
     public bool Revive(){if(hp>0)return false;Hp=MaxHp;return true;}
     public void Teleport(HighFiveQuests.Location to)=>Moves++;
     public void Shift(HighFiveQuests.Location to)=>World.Place(to.X,to.Y,to.Z);

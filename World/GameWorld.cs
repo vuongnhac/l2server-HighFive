@@ -246,7 +246,7 @@ internal sealed class GameWorld
         Current=this;
         if(!p.Present)return;
         Barter.Cancel(p);p.Stall=null;Friends.Presence(p,false);PartyRooms.Gone(p);OlympiadManager.Gone(p);PetCalls.Part(p);p.Vessel?.Oust(p);
-        p.Leaving=true;Esteem.Left(p);
+        p.Leaving=true;p.getCubicList().stopAll();p.getTrap()?.deleteMe();Esteem.Left(p);
         p.getWorldInstance()?.onPlayerLogout(p);
         AerialCleftManager.getInstance().onLogout(p);if(p.getBlockCheckerArena()!=-1)HandysBlockCheckerManager.getInstance().onDisconnect(p);
         foreach(var script in Scripts.Values)script.CancelTimersOf(p);

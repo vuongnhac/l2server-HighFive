@@ -41,6 +41,10 @@ internal sealed partial class Progress
     public bool InSevenSignsDungeon {get;set;}
     public Location? ReturnPoint {get;set;}
     public int Vitality {get;set;}
+    /// <summary>Looks changed by an elixir, over those chosen at birth.</summary>
+    public int? HairStyle {get;set;}
+    public int? HairColor {get;set;}
+    public int? FaceStyle {get;set;}
     public bool PowerStrike {get;set;}
     public bool AcademyMember {get;set;}
     public int Sponsor {get;set;}
@@ -72,6 +76,8 @@ internal sealed partial class Progress
     public int Esteem {get;set;}
     public int EsteemLeft {get;set;}=20;
     public long EsteemTime {get;set;}=3600000;
+    /// <summary>Grades of equipment a skill lets the character wear beyond its own.</summary>
+    internal int GradeBonus;
     public long EsteemDay {get;set;}
     /// <summary>Items waiting at a dimensional merchant, by their place in the list.</summary>
     public SortedDictionary<int,HighFiveWorld.DimensionalItem> Dimensional {get;set;}=[];

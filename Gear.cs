@@ -174,7 +174,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
         foreach(var s in p.Offices)yield return s;
         if(p.Noble)foreach(var s in HighFiveWorld.SkillTreeData.Noble)yield return s;
         if(p.HeroStatus&&p.ClassIndex==0)foreach(var s in HighFiveWorld.SkillTreeData.Hero)yield return s;
-        var worn=p.Bag.Wearing.ToArray();int skill=Expertise(p.Level);
+        var worn=p.Bag.Wearing.ToArray();int skill=Expertise(p.Level)+p.GradeBonus;
         foreach(var i in worn)
         {
             if(i.T is not {} t)continue;

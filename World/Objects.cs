@@ -271,6 +271,15 @@ internal abstract class Creature:WorldObject
         if(difference>=300)difference-=360;
         return Math.Abs(difference)<=60;
     }
+    /// <summary>The side of the target this creature stands at: 0 in front, 1 beside, 2 behind.</summary>
+    internal int Facing(WorldObject o)
+    {
+        if(isBehind(o))return 2;
+        double difference=Math.Abs(Math.IEEERemainder(o.calculateDirectionTo(this)-LocationUtil.convertHeadingToDegree(o.Heading),360));
+        return difference<=60?0:1;
+    }
+    /// <summary>How the creature moves right now, as effects bound to it ask.</summary>
+    internal virtual string Gait=>isMoving()?Running?"RUNNING":"WALKING":"STANDING";
     public virtual void reduceCurrentHp(double amount,Creature? attacker,Skill? skill)=>ReduceHp(amount,attacker,skill,false);
     public void reduceCurrentHp(double amount,Creature? attacker,bool awake,bool overTime,Skill? skill)=>ReduceHp(amount,attacker,skill,overTime);
     internal virtual void ReduceHp(double amount,Creature? attacker,Skill? skill,bool overTime)
@@ -289,7 +298,7 @@ internal abstract class Creature:WorldObject
         setCurrentHp(0);dead=true;
         Target=null;Halt();abortCast();
         Effects.OnDeath();
-        broadcastPacket(new RawPacket(Packet(0,ObjectId,new int[7])));
+        broadcastPacket(new RawPacket(Packet(0,ObjectId,0,0,0,0,this is Npc{Sweep:not null}?1:0,0,0)));
         GameWorld.Current.Creatures.Raise(EventType.ON_CREATURE_DEATH,this,new OnCreatureDeath(killer,this));
         return true;
     }

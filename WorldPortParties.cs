@@ -83,7 +83,7 @@ internal static partial class WorldPortChecks
             a.Packets.Clear();b.World.reduceCurrentHp(10,a.World,null);a.Turn();var seen=LastEx(a,ServerPackets.EX_DUEL_UPDATE_USER_INFO);Same("Bert",TextAt(seen,0),"told about the foe");Same((int)b.World.getCurrentHp(),Ints(seen,10)[3],"health");
             b.World.reduceCurrentHp(99999,a.World,null);Check(!b.World.isDead()&&b.World.getCurrentHp()==1&&b.World.isAllSkillsDisabled(),"beaten, not dead");b.World.reduceCurrentHp(50,a.World,null);Same(1,(int)b.World.getCurrentHp(),"left alone");
             Pass(t,2000,a,b);Pass(t,5000,a,b);Check(!a.World.isInDuel()&&!b.World.isInDuel()&&Said(b,SystemMessageId.C1_HAS_WON_THE_DUEL)&&a.GotEx(ServerPackets.EX_DUEL_END),"over");
-            Same(hp,(int)b.World.getCurrentHp(),"as before");Check(cursed&&!b.World.Effects.isAffectedBySkill(1160),"curses lifted");Check(!b.World.isAllSkillsDisabled()&&b.World.getTeam()==Team.NONE&&!b.World.isAutoAttackable(a.World),"free again");
+            /* fighters recover before and after a duel, as everybody does */Check((int)b.World.getCurrentHp()>=hp&&(int)b.World.getCurrentHp()<=hp+b.World.getMaxHp()/20,$"as before: {hp}, now {b.World.getCurrentHp()}");Check(cursed&&!b.World.Effects.isAffectedBySkill(1160),"curses lifted");Check(!b.World.isAllSkillsDisabled()&&b.World.getTeam()==Team.NONE&&!b.World.isAutoAttackable(a.World),"free again");
         });
         Add("Duels","surrender, distance, strangers and the clock end a duel",()=>
         {

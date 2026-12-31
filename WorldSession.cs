@@ -59,7 +59,7 @@ internal sealed partial class Adventure:W.IWorldSession
         avatar.Heading=W.LocationUtil.calculateHeadingFrom(from.X,from.Y,x,y);
         shared!.Broadcast(avatar,Packet(47,from.Id,x,y,z,from.X,from.Y,from.Z));
     }
-    public bool Bound=>avatar is {} a&&(a.isMovementDisabled()||a.isCastingNow()||a.Sitting||a.Stall!=null||a.Vessel!=null);
+    public bool Bound=>avatar is {} a&&(a.Feigning||a.isMovementDisabled()||a.isCastingNow()||a.Sitting||a.Stall!=null||a.Vessel!=null);
 
     // What scripts of the shared world read and change on this character
     int W.IWorldSession.Hp
@@ -84,6 +84,7 @@ internal sealed partial class Adventure:W.IWorldSession
     }
     int W.IWorldSession.MaxHp=>TopHp;
     int W.IWorldSession.MaxMp=>TopMp;
+    bool W.IWorldSession.Moving=>way!=null;
     double W.IWorldSession.BaseStat(string stat)
     {
         long now=Environment.TickCount64;double value=Sheet.Value(stat);
@@ -367,6 +368,11 @@ internal sealed partial class Adventure:W.IWorldSession
                     Stop();target=null;avatar.Target=avatar;
                     avatar.Post(Packet(185,id,(short)0,0));avatar.Post(Health(id,hp,TopHp));shared!.Broadcast(avatar,Packet(35,h.Id,id,h.X,h.Y,h.Z,0));return true;
                 }
+                if(thing==null&&Carcass(id) is {} body)
+                {
+                    Stop();target=null;avatar.Target=body;
+                    avatar.Post(Packet(185,id,(short)0,0));avatar.Post(Packet(35,h.Id,id,h.X,h.Y,h.Z,0));return true;
+                }
                 if(thing==null||thing==avatar||!avatar.Visible.ContainsKey(thing))return id>=SharedIds?Refuse():Leave();
                 if(thing is W.Summon own&&own==avatar.Beast&&avatar.Target==own){avatar.Post(Packet((int)ServerPackets.PET_STATUS_SHOW,own.Type));return Refuse();}
                 if(thing is W.DroppedItem loot)
@@ -404,7 +410,7 @@ internal sealed partial class Adventure:W.IWorldSession
             case ClientPackets.REQUEST_MAGIC_SKILL_USE when avatar.Sitting||avatar.Stall!=null:avatar.sendPacket(SystemMessageId.YOU_CANNOT_MOVE_WHILE_SITTING);return Refuse("sitting or keeping a store");
             case ClientPackets.REQUEST_MAGIC_SKILL_USE:
                 int spell=r.ReadInt32();bool force=r.BaseStream.Length-r.BaseStream.Position>=4&&r.ReadInt32()!=0;
-                if(avatar.Target==null&&spell is 3 or 254 or 1177 or 1216 or 844 or 845 or 847)return Leave();
+                if(spell is 844 or 845 or 847||avatar.Target==null&&spell is 3 or 254 or 1177 or 1216)return Leave();
                 var skill=avatar.getKnownSkill(spell)??(spell==254&&CanSpoil(h)?W.SkillData.getInstance().getSkill(254,1):null);
                 if(skill==null)return Leave();
                 if(skill.isPassive()||now<cast||player.isAffectedBySkill(6148))return Refuse(now<cast?$"own skill still busy for {cast-now} ms":"passive skill or sealed");
@@ -412,14 +418,15 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(skill.isToggle()&&avatar.isAffectedBySkill(spell)){avatar.getEffectList().stopSkillEffects(spell);return true;}
                 if(spell==3&&player.getActiveWeaponInstance()?.getItemType() is not (WeaponType.SWORD or WeaponType.BLUNT))return Refuse("needs a sword or blunt weapon");
                 // Skills reach the monsters of the character's own field through their view in the shared world.
-                bool field=avatar.Target==null&&AsPrey(target) is {};if(field)avatar.Target=AsPrey(target);
+                // The client still has the monster it has just killed for a target.
+                bool field=avatar.Target==null&&(AsPrey(target)??(skill.Target=="NPC_BODY"||skill.Has("Sweeper")?Carcass(lastFallen):null)) is {};if(field)avatar.Target=AsPrey(target)??Carcass(lastFallen);
                 try{
                 if(!W.SkillCaster.CanReach(avatar,skill,force)){avatar.sendPacket(SystemMessageId.THAT_IS_AN_INCORRECT_TARGET);return Refuse("incorrect target");}
                 if(!skill.TargetsSelf&&skill.getCastRange()>0&&avatar.Target is W.Creature aim&&avatar.calculateDistance2D(aim)>skill.getCastRange()+avatar.getCollisionRadius()+aim.getCollisionRadius())
                 {
                     if(!W.SkillCaster.checkUseConditions(avatar,skill))return Refuse("cannot be used now");
                     double reach=skill.getCastRange()+avatar.getCollisionRadius()+aim.getCollisionRadius();
-                    var place=field&&target is {} prey?Place(prey):Place(aim);
+                    var place=field&&target is {} prey?Place(prey):Place(aim,aim.isDead());
                     if(Pursue(h,new(aim.ObjectId,place,reach-5,skill.getCastRange(),Repeat(op,spell,force?1:0)),now)){SkillLog.Note(h.Id,"RUNS to the target");return true;}
                     avatar.sendPacket(SystemMessageId.YOUR_TARGET_IS_OUT_OF_RANGE);return Refuse("target out of range");
                 }

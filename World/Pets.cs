@@ -58,7 +58,6 @@ internal abstract class Summon:Npc
     public override void addDamageHate(Creature? who,long damage,long threat){}
     internal void Fought(){lastFight=GameWorld.Now;Owner.FightUntil=Math.Max(Owner.FightUntil,GameWorld.Now+15000);}
     internal double Resistance(string basic)=>basic switch{"STR"=>T.Str,"DEX"=>T.Dex,"CON"=>T.Con,"INT"=>T.Int,"WIT"=>T.Wit,"MEN"=>T.Men,_=>0};
-    public override double BaseStat(string stat)=>stat=="critRate"?T.Critical*10*GearData.Bonus("DEX",T.Dex):base.BaseStat(stat);
     /// <summary>What accuracy and evasion are worth before anything improves them.</summary>
     internal int Aim=>(int)(Math.Sqrt(T.Dex)*6+getLevel());
 

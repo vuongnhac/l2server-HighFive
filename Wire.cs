@@ -25,6 +25,7 @@ internal static class Wire
                 case string x: w.Write(Encoding.Unicode.GetBytes(x + "\0")); break;
                 case byte[] x: w.Write(x); break;
                 case int[] xs: foreach (var x in xs) w.Write(x); break;
+                case short[] ws: foreach (var x in ws) w.Write(x); break;
                 default: throw new ArgumentException(field.GetType().Name);
             }
         return ms.ToArray();

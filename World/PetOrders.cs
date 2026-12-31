@@ -73,7 +73,7 @@ internal static class PetCalls
         if(p.isMounted()||p.isFlyingMounted())return false;
         if(p.isInAirShip())return No(p,M.A_SERVITOR_OR_PET_CANNOT_BE_SUMMONED_WHILE_ON_AN_AIRSHIP);
         if(p.hasSummon())return No(p,M.YOU_MAY_NOT_USE_MULTIPLE_PETS_OR_SERVITORS_AT_THE_SAME_TIME);
-        if(!skill.Conditions.Contains("CanSummonSiegeGolem"))return true;
+        if(!skill.Conditions.Any(c=>c.Name=="CanSummonSiegeGolem"))return true;
         if(p.getClan() is not {} clan)return No(p,M.INVALID_TARGET);
         bool castle=CastleManager.getInstance().getCastles().Any(c=>c.getSiege().isInProgress()&&c.getSiege().checkIsAttacker(clan)),fort=FortManager.getInstance().getForts().Any(f=>f.getSiege().isInProgress()&&f.getSiege().checkIsAttacker(clan));
         if(!castle&&!fort||!p.isInsideZone(ZoneId.SIEGE))return No(p,M.INVALID_TARGET);

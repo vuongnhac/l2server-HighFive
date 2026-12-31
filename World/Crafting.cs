@@ -39,7 +39,7 @@ internal static class Crafting
         if(Barter.Asked(p)){p.sendMessage("You may not alter your recipe book while trading.");return true;}
         Book(p,dwarven);return true;
     }
-    static void Book(Player p,bool dwarven)
+    internal static void Book(Player p,bool dwarven)
     {
         var known=Known(p,dwarven);
         p.Post(Packet((int)ServerPackets.RECIPE_BOOK_ITEM_LIST,[dwarven?0:1,p.getMaxMp(),known.Length,..known.SelectMany((r,i)=>new object[]{r.Id,i+1})]));

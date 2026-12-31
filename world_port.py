@@ -147,7 +147,7 @@ def generate(data):
     residences(data)
     out=Path('Data')
     for name,where in (('skills','stats/skills'),('instances','instances'),('routes','routes'),('zones','zones'),('multisell','multisell'),('buylists','buylists'),
-                       ('teleporters','teleporters'),('skillTrees','stats/players/skillTrees'),('mapregion','mapregion'),('pets','stats/pets')):
+                       ('teleporters','teleporters'),('skillTrees','stats/players/skillTrees'),('mapregion','mapregion'),('pets','stats/pets'),('cubics','stats/cubics')):
         mirror(data/where,out/name,'*.xml')
     mirror(data/'html',out/'world/html')
     for name in ('Seeds.xml','InstanceNames.xml','SkillLearn.xml','PetSkillData.xml','BoatData.xml','EnchantSkillGroups.xml','ItemAuctions.xml','PrimeShop.xml','CursedWeapons.xml','stats/players/classList.xml'):shutil.copyfile(data/name,out/Path(name).name)

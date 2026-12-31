@@ -12,7 +12,15 @@ internal sealed class FieldPrey:W.Npc
     {
         Mob=mob;this.home=home;ObjectId=mob.Id;Present=true;ready=true;Sync(seenBy);
     }
-    internal void Sync(W.Player by){X=Mob.X;Y=Mob.Y;Z=Mob.Z;Heading=Mob.Home.Heading;InstanceId=by.InstanceId;Present=Mob.Hp>0;setUndying(Mob.Undying);}
+    internal void Sync(W.Player by)
+    {
+        X=Mob.X;Y=Mob.Y;Z=Mob.Z;InstanceId=by.InstanceId;Present=Mob.Hp>0||home.CorpseLeft(Mob)>0;setUndying(Mob.Undying);
+        // It turns to whomever it fights.
+        Heading=Mob.Aggro&&Mob.Hp>0&&(X!=by.X||Y!=by.Y)?calculateHeadingTo(by):Mob.Aggro?Heading:Mob.Home.Heading;
+    }
+    internal override (int Id,long Count)[]? Sweep {get=>Mob.Sweep;set=>Mob.Sweep=value;}
+    internal override bool Unlocked {get=>Mob.Unlocked;set=>Mob.Unlocked=value;}
+    internal override long CorpseLeft=>home.CorpseLeft(Mob);
     internal override bool ShownTo(W.Player p)=>false;
     internal override IEnumerable<byte[]> Appearance(W.Player viewer)=>[];
     public override double getCurrentHp()=>ready?Mob.Hp:base.getCurrentHp();
@@ -28,12 +36,15 @@ internal sealed class FieldPrey:W.Npc
     public override bool isAutoAttackable(W.Creature? by)=>Mob.T.Hostile&&by is not W.Npc{} or W.Summon;
     public override bool isInCombat()=>Mob.Aggro;
     public override bool isMovementDisabled()=>true;
-    public override double BaseStat(string stat)=>ready&&stat is "pDef" or "pAtk"?Mob.Auras.Modify(stat,base.BaseStat(stat),Environment.TickCount64):base.BaseStat(stat);
+    public override double BaseStat(string stat)=>ready&&stat is "pDef" or "pAtk"?Mob.Auras.Modify(stat,stat=="pAtk"?Mob.AttackPower(home.Clock):base.BaseStat(stat),home.Clock):base.BaseStat(stat);
     public override void setXYZ(int x,int y,int z){X=Mob.X=x;Y=Mob.Y=y;Z=Mob.Z=z;}
     public override void teleToLocation(int x,int y,int z,int heading,int offset)=>setXYZ(x,y,z);
     public override void broadcastPacket(W.ServerPacket packet)=>home.Avatar?.Post(packet.Encode());
     public override void broadcastPacket(W.ServerPacket packet,int radius)=>broadcastPacket(packet);
-    public override void addDamageHate(W.Creature? who,long damage,long threat){if(who!=null)home.Provoke(Mob,who is W.Summon,damage);}
+    public override void addDamageHate(W.Creature? who,long damage,long threat){if(who!=null)home.Provoke(Mob,who is W.Summon,damage+threat*(getLevel()+7)/100);}
+    public override long getHating(W.Creature? who)=>who==null||!Mob.Aggro?0:who is W.Summon?Mob.CompanionHarm:who==home.Avatar?Math.Max(1,Mob.OwnHarm):0;
+    public override void stopHating(W.Creature? who){if(who!=null&&Mob.Aggro)home.Calm(Mob,who is not W.Summon,who is W.Summon);}
+    public override void clearAggroList(){base.clearAggroList();if(ready&&Mob.Aggro)home.Calm(Mob,true,true);}
     internal override void ReduceHp(double amount,W.Creature? attacker,W.Skill? skill,bool overTime)
     {
         if(isDead()||Mob.Invulnerable||amount<=0)return;
@@ -41,7 +52,7 @@ internal sealed class FieldPrey:W.Npc
         home.Wound(Mob,Math.Max(1,(int)amount),attacker,skill,overTime);
     }
     public override bool doDie(W.Creature? killer){if(isDead())return false;home.Wound(Mob,Mob.Hp,killer,null,false);return true;}
-    public override void onDecay(){}
+    public override void onDecay()=>home.Vanish(Mob);
     public override bool deleteMe(){home.Dismiss(Mob);return true;}
 }
 
@@ -60,7 +71,8 @@ internal sealed partial class Adventure
     }
     W.Creature? W.IWorldSession.Prey()=>AsPrey(target);
     IEnumerable<W.Creature> W.IWorldSession.Field(W.WorldObject around,int range)=>avatar==null||around.InstanceId!=avatar.InstanceId?[]:
-        nearby.Values.Where(m=>m.Hp>0&&m.T.Hostile&&m!=(around as FieldPrey)?.Mob&&double.Hypot((double)m.X-around.X,(double)m.Y-around.Y)<=range+m.T.Radius).Select(AsPrey).OfType<W.Creature>().ToArray();
+        nearby.Values.Where(m=>m.Hp>0&&m.T.Hostile&&m!=(around as FieldPrey)?.Mob&&double.Hypot((double)m.X-around.X,(double)m.Y-around.Y)<=range+m.T.Radius).Select(AsPrey)
+            .Concat(carcasses.Keys.Select(Carcass).Where(c=>c!=null&&c!=around&&c.calculateDistance2D(around)<=range+c.T.Radius)).OfType<W.Creature>().ToArray();
     /// <summary>A skill of the shared book was used; quest creatures of the field may have been waiting for it.</summary>
     void W.IWorldSession.Used(W.Skill skill,W.Creature on)=>SkillSeen((on as FieldPrey)?.Mob,skill.getId(),skill.getLevel());
     internal void Provoke(Mob m,bool byCompanion,long damage)
@@ -69,6 +81,14 @@ internal sealed partial class Adventure
         if(byCompanion)m.CompanionHarm+=Math.Max(1,damage);else m.OwnHarm+=Math.Max(1,damage);
         if(m.Aggro)return;
         m.Aggro=true;m.Next=scene.Now+700;player.Outbox.Enqueue(Packet(37,m.Id));Alert(m,scene.Now).GetAwaiter().GetResult();
+    }
+    internal long Clock=>scene.Now;
+    /// <summary>A monster forgets the character, its companion or both, and gives up when nobody is left.</summary>
+    internal void Calm(Mob m,bool own,bool companion)
+    {
+        if(own)m.OwnHarm=0;if(companion)m.CompanionHarm=0;
+        if(!m.Aggro||m.OwnHarm+m.CompanionHarm>0)return;
+        m.Aggro=false;m.Next=scene.Now+3000;player.Outbox.Enqueue(Packet(38,m.Id));
     }
     internal void Dismiss(Mob m){scene.Wrap(m).deleteMe();FlushScene().GetAwaiter().GetResult();}
     internal void Wound(Mob m,int damage,W.Creature? from,W.Skill? skill,bool overTime)
@@ -111,7 +131,7 @@ internal sealed partial class Adventure
             if(!prey.Effects.isEmpty())prey.Effects.Tick(W.GameWorld.Now);
         }
     }
-    bool Held(Mob m,out bool rooted){var prey=preys.GetValueOrDefault(m);rooted=prey?.isRooted()==true;return prey!=null&&(prey.isControlBlocked()||prey.isAfraid());}
+    bool Held(Mob m,out bool rooted){var prey=preys.GetValueOrDefault(m);rooted=prey?.isRooted()==true;return prey!=null&&(prey.isControlBlocked()||prey.isAfraid()||prey.Effects.Has(W.EffectFlag.PASSIVE));}
 
     // The companion as the character's own quests know it
     void W.IWorldSession.Companion(W.Summon s,string what,W.Creature? by)

@@ -11,6 +11,7 @@ internal sealed partial class Species
     internal int[] SuicideOrPrimary=[];
     internal XElement? RawParameters;
     public int Str,Int,Dex,Wit,Con,Men;
+    internal int Attribute(string name)=>name switch{"STR"=>Str,"DEX"=>Dex,"CON"=>Con,"INT"=>Int,"WIT"=>Wit,"MEN"=>Men,_=>0};
     /// <summary>Beast shots one blow or spell takes.</summary>
     public int Soulshots=1,Spiritshots=1;
     HighFiveQuests.WeaponType attackType;
