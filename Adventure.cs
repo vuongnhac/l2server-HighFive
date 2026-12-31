@@ -108,9 +108,10 @@ internal sealed partial class Adventure
     byte[]? toldSelf;
     async Task ShowSelf(Hero h,bool always=true)
     {
-        var info=Info(h,hp,mp,slowUntil!=0,Side,avatar);
-        if(!always&&toldSelf is {} last&&last.AsSpan().SequenceEqual(info))return;
-        toldSelf=info;await send(info);
+        // Health and mana have a small packet of their own; they alone are no reason to describe the whole character again.
+        var rest=Info(h,0,0,slowUntil!=0,Side,avatar);
+        if(!always&&toldSelf is {} last&&last.AsSpan().SequenceEqual(rest))return;
+        toldSelf=rest;await send(Info(h,hp,mp,slowUntil!=0,Side,avatar));
     }
     /// <summary>Tells the client the state of its character. A mere look after a script's timer leaves out what the client has already.</summary>
     async Task Update(Hero h,int oldLevel,bool changed=true)

@@ -11,7 +11,7 @@ using W=HighFiveWorld;
 /// </summary>
 internal sealed partial class Adventure:W.IWorldSession
 {
-    const int SharedIds=0x60000000,PickUpRange=60;
+    const int SharedIds=0x60000000,PickUpRange=36;
     W.GameWorld? shared;
     W.Player? avatar;
     /// <summary>Static spawns the shared world already shows, so the session leaves them out.</summary>
@@ -372,7 +372,7 @@ internal sealed partial class Adventure:W.IWorldSession
                 if(thing is W.DroppedItem loot)
                 {
                     if(avatar.calculateDistance3D(loot)<=PickUpRange){Collect(h,loot);return Refuse();}
-                    return Pursue(h,new(id,Place(loot),PickUpRange-10,20,(at,_)=>{Collect(at,loot);return Task.CompletedTask;}),now)||Refuse();
+                    return Pursue(h,new(id,Place(loot),PickUpRange-6,10,(at,_)=>{Collect(at,loot);return Task.CompletedTask;}),now)||Refuse();
                 }
                 if(thing is not W.Creature on||on is W.Npc {T.Targetable:false})return Refuse();
                 bool again=avatar.Target==on,enemy=Hostile(on);

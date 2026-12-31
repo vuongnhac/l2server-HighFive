@@ -169,7 +169,8 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                 w.Snapshot(hero!);
                 packets=w.Actor.Outbox.ToArray();w.Actor.Outbox.Clear();
             }
-            foreach(var packet in packets){await Send(packet);SkillLog.Sent(hero!.Id,packet);}
+            await s.SendAll(packets,ct);
+            foreach(var packet in packets)SkillLog.Sent(hero!.Id,packet);
             // Shown the door by the staff: the character is saved on the way out.
             if(world!.Avatar?.Kicked==true)throw new EndOfStreamException();
             return handled;
@@ -194,22 +195,40 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
             await Characters();
             using var timer=new PeriodicTimer(TimeSpan.FromMilliseconds(BeatLength));int beats=0;
             Task<bool> tick=timer.WaitForNextTickAsync(ct).AsTask();
+            Task<byte[]>? read=null;
+            // The step or skill asked for in the middle of a swing or cast; the last one counts.
+            byte[]? later=null;
+            // What the client says about its own place comes with several requests.
+            void Sync(byte[] body,int from)
+            {
+                if(body.Length<from+12)return;
+                int I(int n)=>BitConverter.ToInt32(body,from+n*4);
+                lock(realm.gate)if(world!.Sync(hero!,I(0),I(1),I(2),Environment.TickCount64) is {} at)hero=hero! with {X=at.X,Y=at.Y,Z=at.Z};
+            }
             while(true)
             {
                 timeout.CancelAfter(TimeSpan.FromMinutes(15));
-                var read=s.Receive(ct);
+                read??=s.Receive(ct);byte[]? bytes=null;
                 while(world!=null && await Task.WhenAny(read,tick)==tick)
                 {
                     if(!await tick)return;
                     tick=timer.WaitForNextTickAsync(ct).AsTask();
                     bool full=++beats%BeatsPerTick==0;
                     await Dispatch(w=>full?w.Tick(hero!,Environment.TickCount64):w.Beat(hero!,Environment.TickCount64));
+                    if(later!=null&&!world.Occupied(Environment.TickCount64)){bytes=later;later=null;break;}
                 }
-                byte[] bytes=await read;
+                if(bytes==null){bytes=await read;read=null;}
                 using var r=new BinaryReader(new MemoryStream(bytes));
                 var op=(ClientPackets)r.ReadByte();
                 if(op==ClientPackets.LOGOUT){await Send([132]);return;}
                 if(!Network.CanDispatch(bytes,state)){await Send([31]);continue;}
+                if(world!=null&&hero!=null&&op is ClientPackets.MOVE_TO_LOCATION or ClientPackets.REQUEST_MAGIC_SKILL_USE or ClientPackets.ACTION or ClientPackets.ATTACK or ClientPackets.ATTACK_REQUEST or ClientPackets.REQUEST_TARGET_CANCELD)
+                {
+                    later=null;
+                    if(op is ClientPackets.MOVE_TO_LOCATION or ClientPackets.REQUEST_MAGIC_SKILL_USE&&world!.Occupied(Environment.TickCount64)){later=bytes;await Send([31]);continue;}
+                    if(op==ClientPackets.MOVE_TO_LOCATION)Sync(bytes,13);
+                    else if(op is ClientPackets.ACTION or ClientPackets.ATTACK or ClientPackets.ATTACK_REQUEST)Sync(bytes,5);
+                }
                 if(world!=null && hero!=null && await Dispatch(_=>Task.CompletedTask,op,r))
                 {
                     continue;
@@ -273,7 +292,7 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                         Console.WriteLine($"EnterWorld {hero.Name} protocol {revision}");
                         break;
                     case ClientPackets.REQUEST_RESTART when hero!=null:
-                        Leave();realm.SavePosition(name,hero);hero=null;
+                        Leave();realm.SavePosition(name,hero);hero=null;later=null;
                         state=State.AUTHENTICATED;
                         await Send(Packet(113,1));await Characters();break;
                     case ClientPackets.REQUEST_ITEM_LIST when hero!=null:await Send(Items(hero));break;
@@ -283,14 +302,15 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                         int x=r.ReadInt32(),y=r.ReadInt32(),z=r.ReadInt32();
                         if(world.Avatar is {Leaps:>0} staff){await Dispatch(w=>{if(staff.Leaps==1)staff.Leaps=0;staff.teleToLocation(x,y,z);return Task.CompletedTask;});break;}
                         world.Stop();
-                        if(bytes.Length<29||Math.Abs((long)x-hero.X)>world.StepLimit||
-                            Math.Abs((long)y-hero.Y)>world.StepLimit||Math.Abs((long)z-hero.Z)>500)
+                        if(bytes.Length<29||Math.Abs((long)x-hero.X)>world.WalkLimit||
+                            Math.Abs((long)y-hero.Y)>world.WalkLimit||Math.Abs((long)z-hero.Z)>world.ClimbLimit)
                         {await Send([31]);break;}
                         world.Face(x-hero.X,y-hero.Y);
                         var origin=hero;
                         await Send(Packet(47,hero.Id,x,y,z,hero.X,hero.Y,hero.Z));
                         if(!Adventure.Instant){await Dispatch(w=>{w.Walk(hero,x,y,z,Environment.TickCount64);w.Stepped(origin,x,y,z);return Task.CompletedTask;});break;}
                         hero=hero with {X=x,Y=y,Z=z};await Dispatch(w=>{w.Stepped(origin,x,y,z);return w.Refresh(hero);});break;
+                    case ClientPackets.VALIDATE_POSITION when world!=null&&hero!=null:Sync(bytes,1);break;
                     case ClientPackets.VALIDATE_POSITION:
                     case ClientPackets.NET_PING:break;
                     default:await Send([31]);break;

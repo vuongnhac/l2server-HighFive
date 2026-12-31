@@ -47,6 +47,20 @@ internal static class Wire
         bytes.CopyTo(frame,2);
         await stream.WriteAsync(frame, ct);
     }
+    /// <summary>Everything one turn has to say, in a single write.</summary>
+    public static async Task SendAll(this Stream stream, byte[][] packets, CancellationToken ct)
+    {
+        if(packets.Length==0)return;
+        var all = new byte[packets.Sum(p=>p.Length+2)];
+        int at = 0;
+        foreach(var p in packets)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(all.AsSpan(at), checked((ushort)(p.Length+2)));
+            p.CopyTo(all,at+2);
+            at += p.Length+2;
+        }
+        await stream.WriteAsync(all, ct);
+    }
     public static async Task<byte[]> Receive(this Stream stream, CancellationToken ct)
     {
         var header = new byte[2];

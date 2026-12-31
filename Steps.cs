@@ -20,12 +20,38 @@ internal sealed partial class Adventure
     /// <param name="Near">The distance the client is told to keep.</param>
     sealed record Pursuit(int Id,Func<Location?> Where,double Reach,int Near,Func<Hero,long,Task> Act){internal Location? Seen;internal long Again;}
     Way? way;
+    (int,int,int) spot;
+    long settle;
     Pursuit? pursuit;
     long nextLook;
     sealed record Blow(Mob On,int Damage,long Due,int Weapon);
     Blow? blow;
     readonly Dictionary<int,long> corpses=[];
 
+    /// <summary>How far one click may lead.</summary>
+    public int WalkLimit=>Instant?StepLimit:9900;
+    public int ClimbLimit=>Instant?500:3000;
+    /// <summary>
+    /// In the middle of a cast, or of a swing that has not hurt yet. Java keeps the next step or skill until that is over;
+    /// carried out at once it would cut the animation short, and dropped it would look as if the click was lost.
+    /// </summary>
+    public bool Occupied(long now)=>!Dead&&(CastingNow||blow!=null||avatar is {} a&&a.isAttackingNow()&&a.AttackEnds-W.GameWorld.Now>250000/Math.Max(1,a.getPAtkSpd()));
+    /// <summary>
+    /// The client tells where it shows the character. The server follows it while the two are close, above all in height,
+    /// for it knows no ground of its own. Reports from before a teleport are far off, or come too early, and are left out.
+    /// </summary>
+    public Location? Sync(Hero h,int x,int y,int z,long now)
+    {
+        if(Instant||Dead||Rooted||Bound||avatar?.Watching!=null)return null;
+        if(way==null&&spot!=(h.X,h.Y,h.Z)){spot=(h.X,h.Y,h.Z);settle=now+1500;return null;}
+        double off=double.Hypot((double)x-h.X,(double)y-h.Y);
+        MoveLog.Note(h,x,y,z,off,way!=null);
+        if(now<settle||off>600||Math.Abs((long)z-h.Z)>1500)return null;
+        // Standing, a small difference is only the client coming to rest a little later.
+        var to=way!=null||off>60?new Location(x,y,z):new Location(h.X,h.Y,z);
+        if(way is {} w){w.X=x;w.Y=y;w.Z=z;w.At=now;w.Last=(x,y,z);}
+        spot=(to.X,to.Y,to.Z);return spot==(h.X,h.Y,h.Z)?null:to;
+    }
     double Pace
     {
         get
@@ -44,7 +70,7 @@ internal sealed partial class Adventure
         if(Dead){way=null;return null;}
         if(Rooted||Bound){Halt(h);return null;}
         double dx=w.To.X-w.X,dy=w.To.Y-w.Y,left=double.Hypot(dx,dy),step=Pace*Math.Max(0,now-w.At)/1000;w.At=now;
-        if(left<=step+.5){way=null;return (h.X,h.Y,h.Z)==(w.To.X,w.To.Y,w.To.Z)?null:w.To;}
+        if(left<=step+.5){way=null;spot=(w.To.X,w.To.Y,w.To.Z);return (h.X,h.Y,h.Z)==(w.To.X,w.To.Y,w.To.Z)?null:w.To;}
         w.X+=dx*step/left;w.Y+=dy*step/left;w.Z+=(w.To.Z-w.Z)*step/left;
         var at=((int)w.X,(int)w.Y,(int)w.Z);if(at==w.Last)return null;
         w.Last=at;return new(at.Item1,at.Item2,at.Item3);
@@ -55,7 +81,7 @@ internal sealed partial class Adventure
     void Halt(Hero h)
     {
         if(way==null)return;
-        way=null;var stand=Packet((int)ServerPackets.STOP_MOVE,h.Id,h.X,h.Y,h.Z,avatar?.Heading??0);
+        way=null;spot=(h.X,h.Y,h.Z);var stand=Packet((int)ServerPackets.STOP_MOVE,h.Id,h.X,h.Y,h.Z,avatar?.Heading??0);
         player.Outbox.Enqueue(stand);if(avatar!=null)shared!.Broadcast(avatar,stand);
     }
     static double Off(Hero h,Location at)=>double.Hypot((double)h.X-at.X,(double)h.Y-at.Y);
@@ -103,4 +129,16 @@ internal sealed partial class Adventure
     async Task Bury(long now){foreach(var (id,due) in corpses.ToArray())if(now>=due){corpses.Remove(id);await send(Packet(8,id,0));}}
     /// <summary>Shows a monster, whose corpse may still be lying there.</summary>
     async Task Appear(Mob m){if(corpses.Remove(m.Id))await send(Packet(8,m.Id,0));await send(m.Info());}
+}
+/// <summary>Differences between the place the client shows and the one the server knows, written to HF_MOVE_LOG ("1" for move-log.txt).</summary>
+internal static class MoveLog
+{
+    static readonly object gate=new();
+    static readonly string? file=Environment.GetEnvironmentVariable("HF_MOVE_LOG") switch{null or "" or "0"=>null,"1"=>Path.GetFullPath("move-log.txt"),var path=>Path.GetFullPath(path)};
+    internal static void Note(Hero h,int x,int y,int z,double off,bool walking)
+    {
+        if(file==null)return;
+        try{lock(gate)File.AppendAllText(file,$"{DateTime.Now:HH:mm:ss.fff} char={h.Id} {(walking?"walks":"stands")} client={x},{y},{z} server={h.X},{h.Y},{h.Z} off={off:F0} height={z-h.Z}{Environment.NewLine}");}
+        catch(IOException e){Console.Error.WriteLine($"Move log: {e.Message}");}
+    }
 }
