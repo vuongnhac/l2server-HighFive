@@ -438,6 +438,22 @@ internal static class UserCommands
                     p.sendMessage($"Members: {party.getMemberCount()}/9");
                 }
                 p.sendPacket(M.EMPTY_3);return true;
+            case 61:return p.isMounted()||PetRides.Toggle(p);
+            case 88 or 89 or 90:return SlashReports.Wars(p,id);
+            case 93:
+                if(p.Q.Group?.Channel is not {} mine||mine.Teams[0]!=p.Q.Group||!p.Q.Group.isLeader(p.Q))return false;
+                foreach(var m in mine.Teams.SelectMany(t=>t.Members))m.Post(new SystemMessage(M.THE_COMMAND_CHANNEL_HAS_BEEN_DISBANDED).Encode());
+                foreach(var team in mine.Teams.ToArray())mine.Leave(team);
+                return true;
+            case 97:
+                if(p.Q.Group?.Channel is not {} all)return false;
+                p.Post(WorldPackets.Extended(ServerPackets.EX_MULTI_PARTY_COMMAND_CHANNEL_INFO,[all.Teams[0].getLeader().Name,0,all.getMemberCount(),all.Teams.Count,
+                    ..all.Teams.SelectMany(t=>new object[]{t.getLeader().Name,t.getLeaderObjectId(),t.getMemberCount()})]));
+                return true;
+            case 99:return SlashReports.Sieges(p);
+            case 100:return SlashReports.Penalties(p);
+            case 114:return SlashReports.Zones(p);
+            case 126:return SlashReports.Birthday(p);
             case 96:
                 if(p.Q.Group?.isLeader(p.Q)!=true){p.sendPacket(M.ONLY_A_PARTY_LEADER_CAN_LEAVE_A_COMMAND_CHANNEL);return false;}
                 if(p.Q.Group.Channel is not {} channel)return false;

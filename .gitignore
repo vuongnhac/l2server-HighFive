@@ -11,3 +11,6 @@ __pycache__/
 *.pyc
 /skill-log*.txt
 /move-log*.txt
+
+# Geodata: about 800 MB, made by tools/geodata.py
+/Data/geodata/*.l2j

@@ -83,6 +83,23 @@ internal static class Combat
         if(Pvp(from,to))def*=to.Effects.Modify(skill==null?"pvpPhysDef":"pvpPhysSkillsDef",1);
         return Math.Max(1,def);
     }
+    static readonly Dictionary<string,double[]> gaps=[];
+    static double[] Rows(string key,string usual)
+    {
+        lock(gaps)return gaps.TryGetValue(key,out var row)?row:gaps[key]=[..Settings.Text("NPC.ini",key,usual).Split(',').Select(v=>double.Parse(v.Trim(),System.Globalization.CultureInfo.InvariantCulture))];
+    }
+    /// <summary>Monsters of 78 and above are hard on whoever is well below them (the ...ForLvLDifferences rows of NPC.ini).</summary>
+    static double Gap(Creature from,Creature to,string row,string usual,bool resist=false)
+    {
+        int near=resist?3:2;
+        if(to is not Npc prey||!prey.isAttackable()||prey.isRaid()||prey.isRaidMinion()||from.asPlayer() is not {} hunter)return 1;
+        int gap=to.getLevel()-hunter.getLevel();
+        if(gap<near||to.getLevel()<Rows(resist?"MinNPCLevelForMagicPenalty":"MinNPCLevelForDmgPenalty","78")[0])return 1;
+        // As in Java the first entry is skipped for damage: two levels take the second one.
+        var steps=Rows(row,usual);return steps[Math.Min(gap-near+1,steps.Length-1)];
+    }
+    internal static double BlowGap(Creature from,Creature to,bool critical)=>critical?Gap(from,to,"CritDmgPenaltyForLvLDifferences","0.75, 0.65, 0.6, 0.58"):Gap(from,to,"DmgPenaltyForLvLDifferences","0.7, 0.6, 0.6, 0.55");
+    static double SkillGap(Creature from,Creature to)=>Gap(from,to,"SkillDmgPenaltyForLvLDifferences","0.8, 0.7, 0.65, 0.62");
     internal static double Physical(Creature from,Creature to,Skill? skill,bool critical,int shield=0)
     {
         if(shield==2)return 1;
@@ -97,6 +114,7 @@ internal static class Combat
         damage*=Traits.Blow(from,to)*Spread();
         if(skill!=null)damage*=from.Effects.Modify("physicalSkillPower",1);
         if(Pvp(from,to))damage*=from.Effects.Modify(skill==null?"pvpPhysDmg":"pvpPhysSkillsDmg",1);
+        damage*=skill!=null?SkillGap(from,to):BlowGap(from,to,critical);
         return Math.Max(1,damage*Attribute(from,to,skill));
     }
     /// <summary>Blows fed by energy charges carry their own power; the charges they burn add a fifth each after the first.</summary>
@@ -104,7 +122,7 @@ internal static class Combat
     {
         int shield=Shield(from,to,false);if(shield==2)return 1;
         double damage=(from.getPAtk()+power)*(from.Boost.Soul?2:1)*(1+Math.Max(0,skill.Charges-1)*.2)*77/Armour(from,to,skill,shield)*Attribute(from,to,skill)*Traits.Blow(from,to);
-        return Math.Max(1,damage*(Pvp(from,to)?from.Effects.Modify("pvpPhysSkillsDmg",1):1));
+        return Math.Max(1,damage*(Pvp(from,to)?from.Effects.Modify("pvpPhysSkillsDmg",1):1)*SkillGap(from,to));
     }
     /// <summary>Whether a deadly blow finds its mark: dexterity and standing behind the target help.</summary>
     internal static bool BlowLands(Creature from,Creature to,Skill skill)
@@ -123,7 +141,7 @@ internal static class Combat
         double damage=77*power/def*sharp*Near(side)*(Pvp(from,to)?from.Effects.Modify("pvpPhysSkillsDmg",1):1)
             +from.Effects.Modify("critDmgAdd",0)*6.1*77/def+to.Effects.Modify("defCritDamageAdd",0);
         if(!backstab)damage*=Traits.OfWeapon(from,to);
-        return Math.Max(1,damage*Traits.General(from,to,skill.Trait,false)*Attribute(from,to,skill)*Spread());
+        return Math.Max(1,damage*Traits.General(from,to,skill.Trait,false)*Attribute(from,to,skill)*Spread()*SkillGap(from,to));
     }
     /// <summary>Whether a blow, or a skill of the body with a rate of its own, strikes a weak point.</summary>
     internal static bool Critical(Creature from,Creature to,Skill? skill)
@@ -136,7 +154,7 @@ internal static class Combat
     /// <summary>Whether a spell or a heal is a critical one; never more than one in five.</summary>
     internal static bool MagicCritical(Creature from)=>Math.Min(PlayerConfig.MAX_MCRIT_RATE,(int)from.Effects.Modify("mCritRate",from.BaseStat("mCritRate")/10)*10)>Rnd.get(1000);
     static bool Takes(Creature from,Creature to,Skill skill)=>skill.ActivateRate>99||
-        Rnd.get(100)<100-(int)Math.Round(Math.Pow(1.3,to.getLevel()-(skill.getMagicLevel()>0?skill.getMagicLevel():from.getLevel()))*to.Effects.Modify("magicSuccRes",1));
+        Rnd.get(100)<100-(int)Math.Round(Math.Pow(1.3,to.getLevel()-(skill.getMagicLevel()>0?skill.getMagicLevel():from.getLevel()))*to.Effects.Modify("magicSuccRes",1)*Gap(from,to,"SkillChancePenaltyForLvLDifferences","2.5, 3.0, 3.25, 3.5",true));
     /// <summary>The spell of a cubic: its own power counts in full and the strength of its owner not at all.</summary>
     internal static double Cubed(Creature owner,Creature to,Skill skill,int power,bool critical)=>Spell(owner,to,skill,power,critical,true);
     internal static double Magical(Creature from,Creature to,Skill skill,bool critical)=>Spell(from,to,skill,from.getMAtk(),critical);
@@ -159,7 +177,7 @@ internal static class Combat
         }
         else if(critical)damage*=(from.isPlayer()&&to.isPlayer()?2.5:3)*from.Effects.Modify("mCritPower",1);
         if(pvp)damage*=from.Effects.Modify(magic?"pvpMagicalDmg":"pvpPhysSkillsDmg",1);
-        return Math.Max(1,damage*Attribute(from,to,skill));
+        return Math.Max(1,damage*Attribute(from,to,skill)*SkillGap(from,to));
     }
     /// <summary>What an attribute of the blow makes of it, against the resistance to that attribute.</summary>
     internal static double Attribute(Creature from,Creature to,Skill? skill)
@@ -214,7 +232,7 @@ internal static class Combat
             from.reduceCurrentHp(back,to,skill);if(critical)from.reduceCurrentHp(back,to,skill);
         }
         Break(to,amount);
-        (from as Summon)?.Report(to,(int)amount,critical);
+        (from as Summon)?.Report(to,Java.Int(amount),critical);
         from.Effects.OnDamageDealt(to,amount,critical,skill);
         to.reduceCurrentHp(amount,from,skill);
     }
@@ -236,10 +254,10 @@ internal static class Combat
     {
         bool bow=Traits.Arm(from) is "BOW" or "CROSSBOW";
         if(!bow&&!from.isInvul()&&to.Effects.Modify("reflectDam",0) is >0 and var thorns)
-            from.reduceCurrentHp(Math.Min((int)(thorns/100*damage),to.getMaxHp()),to,true,false,null);
+            from.reduceCurrentHp(Math.Min(Java.Int(thorns/100*damage),to.getMaxHp()),to,true,false,null);
         if(bow||from.isDead())return;
-        if(from.Effects.Modify("absorbDam",0) is >0 and var thirst&&(int)(thirst/100*damage) is >0 and var blood)from.setCurrentHp(from.getCurrentHp()+blood);
-        if(from.Effects.Modify("absorbDamMana",0) is >0 and var hunger&&(int)(hunger/100*damage) is >0 and var spirit)from.setCurrentMp(from.getCurrentMp()+spirit);
+        if(from.Effects.Modify("absorbDam",0) is >0 and var thirst&&Java.Int(thirst/100*damage) is >0 and var blood)from.setCurrentHp(from.getCurrentHp()+blood);
+        if(from.Effects.Modify("absorbDamMana",0) is >0 and var hunger&&Java.Int(hunger/100*damage) is >0 and var spirit)from.setCurrentMp(from.getCurrentMp()+spirit);
     }
     /// <summary>One ordinary blow worked out: what it takes, whether it is critical, missed or caught by the shield.</summary>
     internal static (int Damage,bool Critical,int Mark) Swing(Creature from,Creature to)
@@ -251,11 +269,13 @@ internal static class Combat
             return (0,false,MISSED);
         }
         bool critical=Critical(from,to,null);int shield=Shield(from,to,critical);
-        return ((int)Physical(from,to,null,critical,shield),critical,(critical?32:0)|(shield>0?SHIELDED:0));
+        return (Java.Int(Physical(from,to,null,critical,shield)),critical,(critical?32:0)|(shield>0?SHIELDED:0));
     }
     internal static void AutoAttack(Creature from,Creature to)
     {
         if(from.Effects.Has(EffectFlag.ATTACK_MUTED|EffectFlag.PASSIVE))return;
+        // The blow on its way will do: a second one would only hit a corpse.
+        if(from.isPlayable()&&to is Npc&&to.Coming>=to.getCurrentHp())return;
         var player=from as Player;
         if(!GeoEngine.getInstance().canSeeTarget(from,to)){if(player!=null){player.sendPacket(SystemMessageId.CANNOT_SEE_TARGET);player.Session.Halt();}return;}
         if(player!=null&&!Shots.Draw(player)){player.Session.Halt();return;}
@@ -278,8 +298,10 @@ internal static class Combat
         soul&=hits.Any(b=>b.Mark!=MISSED);
         if(soul){if(player!=null)Shots.Spend(player,Shots.SOUL);else BeastShots.Spend(summon!,Shots.SOUL);Shots.ReadyAfter(from,interval);}
         from.broadcastPacket(new RawPacket(Shown(from.ObjectId,to.ObjectId,hits,!soul?0:player==null?16:Shots.Mark(player,true),(from.X,from.Y,from.Z),(to.X,to.Y,to.Z))));
+        foreach(var hit in hits)to.Coming+=hit.Damage;
         foreach(var ((damage,critical,mark),after) in hits.Zip(times))ThreadPool.schedule(()=>
         {
+            to.Coming-=damage;
             if(from.isDead()||!from.Present||to.isDead()||!to.Present||from.InstanceId!=to.InstanceId)return;
             if(mark==MISSED){to.Effects.OnAvoided(from);if(to is Npc missed)missed.addDamageHate(from,0,1);return;}
             from.Effects.OnDamageDealt(to,damage,critical);

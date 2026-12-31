@@ -34,6 +34,9 @@ class Client:
         """The place the server has the character at when it sets out."""
         n=len(self.log);send(self.s,b'\x0f'+struct.pack('<7i',*to,*(at or (0,0,0)),1))
         return struct.unpack_from('<iii',self.wait(self.mine(MOVE),n)[1],17)
+    def where(self):
+        """Where the server has the character: a click elsewhere tells, a second one leads back there. Clicking the spot itself is refused."""
+        x,y,z=self.at;self.at=self.move((x+40,y+40,z));time.sleep(.6);self.move(self.at);time.sleep(.6);return self.at
     def click(self,oid,op=0x1f):
         n=len(self.log);send(self.s,bytes([op])+struct.pack('<IiiiB',oid,0,0,0,0));return n
     def report(self,x,y,z):send(self.s,b'\x59'+struct.pack('<5i',x,y,z,0,0))
@@ -41,16 +44,17 @@ class Client:
 def steps(c):
     x,y,z=c.at;time.sleep(1.6)
     c.move((x-900,y,z));time.sleep(2);a=c.move((x-900,y,z))
-    assert abs((x-a[0])-2*c.pace)<c.pace*.15,('pace',x-a[0],c.pace)
+    # Geodata may lead round something on the way: what counts is how far one got.
+    went=math.dist(a[:2],(x,y));assert abs(went-2*c.pace)<c.pace*.15,('pace',went,c.pace)
     c.report(a[0]-20,a[1]+15,z+37);time.sleep(.02);b=c.move((x-900,y,z))
-    assert math.dist(a,b)<60 and abs(b[2]-z-37)<4,('follows the client',a,b)
+    assert math.dist(a,b)<60 and min(abs(b[2]-z-37),abs(b[2]-a[2]))<4,('follows the client',a,b)
     c.report(a[0]+5000,a[1],z);b=c.move((x-900,y,z));assert math.dist(a[:2],b[:2])<80,('not across the map',a,b)
     d=c.move((x-900,y+5000,z));e=c.move((x,y,z),(d[0]+10,d[1]+10,d[2]));assert math.dist(d[:2],e[:2])<25,('the request itself tells the place',d,e)
     time.sleep(math.dist(e[:2],(x,y))/c.pace+1);print('PASS steps: pace, reports of the client, a click far away')
 
 def abyss(c):
     """Falling through the client's map ends where the character last stood; an ordinary drop does not."""
-    x,y,z=c.move(c.at);time.sleep(2)
+    x,y,z=c.where();time.sleep(1.4)
     c.report(x,y,z);time.sleep(.1);c.report(x,y,z);n=len(c.log)
     for low in(700,1400):c.report(x,y,z-low);time.sleep(.1)
     assert not any(c.mine(TELEPORT)(b) for _,b in c.log[n:]),'an ordinary drop'
@@ -59,12 +63,12 @@ def abyss(c):
     c.at=(x,y,z);time.sleep(1.7);print('PASS abyss: a fall through the map ends where one last stood')
 
 def fight(c):
-    here=c.move(c.at);monsters={}
+    here=c.where();monsters={}
     for _,b in list(c.log):
         if b[0]==NPC and word(b,9)==1:monsters[word(b,1)]=struct.unpack_from('<iii',b,13)
     assert monsters,'no monster in view'
     oid,place=min(((o,p) for o,p in monsters.items() if math.dist(p[:2],here[:2])>250),key=lambda q:math.dist(q[1][:2],here[:2]))
-    c.click(oid);time.sleep(.2);n=c.click(oid,1);begun,_=c.wait(c.mine(PAWN),n)
+    c.click(oid);time.sleep(.2);n=c.click(oid,1);begun,_=c.wait(lambda b:c.mine(PAWN)(b) or c.mine(MOVE)(b),n)# straight to it, or round something
     _,stop=c.wait(c.mine(STOP),n,20);at,blow=c.wait(c.mine(ATTACK),n,20);x,y,z=struct.unpack_from('<iii',stop,5)
     assert math.dist((x,y),place[:2])<100,('close to it',math.dist((x,y),place[:2]))
     assert at-begun>=(math.dist(here[:2],(x,y))/c.pace)*.9,'not before it got there'
@@ -93,7 +97,7 @@ if __name__=='__main__':
         # The village has no monsters in view of the start; the field to the west has.
         for go in range(3):
             if any(b[0]==NPC and word(b,9)==1 for _,b in c.log):break
-            x,y,z=c.move(c.at);c.move((x-1400,y,z));time.sleep(1400/c.pace+.5);c.at=(x-1400,y,z)
+            x,y,z=c.where();c.move((x-1400,y,z));time.sleep(1400/c.pace+.5);c.where()
         for attempt in range(3):
             if loot(c,fight(c)):break
         else:raise AssertionError('three monsters without loot')

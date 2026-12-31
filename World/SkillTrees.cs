@@ -289,6 +289,9 @@ internal static class NpcLinks
             case "buy" when int.TryParse(rest,out int list):npc.showBuyWindow(p,list);return true;
             case "skilllist":SkillLists.Show(p,npc);return true;
             case "itemauction":return ItemAuctions.Own.Link(p,npc,rest);
+            case "supportmagic" or "supportmagicservitor":return Novices.Bless(p,npc,verb=="supportmagicservitor");
+            case "giveblessing":return Novices.Protect(p,npc);
+            case "questlist" when npc.T.Kind=="Adventurer":p.Post(WorldPackets.Extended(ServerPackets.EX_SHOW_QUEST_INFO));return true;
             case "receivepremium":return Extras.Parcels(p);
             case "teleport":
                 var f=rest.Split(' ');

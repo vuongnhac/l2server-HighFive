@@ -217,6 +217,9 @@ internal static class NpcConfig
 internal static class PlayerConfig
 {
     static PlayerConfig(){Settings.Fill(typeof(PlayerConfig));if(MAX_SP<0)MAX_SP=long.MaxValue;}
+    public static int BUFFS_MAX_AMOUNT=20;
+    public static int TRIGGERED_BUFFS_MAX_AMOUNT=12;
+    public static int DANCES_MAX_AMOUNT=12;
     public static double HP_REGEN_MULTIPLIER=1.0;
     public static double MP_REGEN_MULTIPLIER=1.0;
     public static double CP_REGEN_MULTIPLIER=1.0;

@@ -84,7 +84,7 @@ Gói tin mới thêm vào World/Requests.cs. Clan, liên minh và công thành �
 | Phụ bản | Ports/, danh sách INSTANCES trong tools/world_port.py | Tests/WorldPortStories.cs, Tests/WorldPortFrost.cs, Tests/WorldPortCaverns.cs, Tests/WorldPortDepths.cs, Tests/WorldPortFields.cs |
 | Clan hall | World/Halls.cs, World/Stewards.cs | Tests/WorldPortHalls.cs |
 | Cấu hình .ini | World/Config.cs, settings() trong tools/world_port.py | Tests/WorldPortSettings.cs |
-| Geodata | World/Geo.cs, World/AdminGeo.cs, Session/Steps.cs | Tests/WorldPortGeo.cs |
+| Geodata | World/Geo.cs, World/AdminGeo.cs, Session/Steps.cs | Tests/WorldPortGeo.cs, Tests/WorldPortLand.cs |
 | Quái dùng chung | World/GameWorld.cs, World/Spawns.cs, Ports/Field/ | Tests/WorldPortFields.cs |
 | Bình chọn, điểm boss, đấu giá, gói lẻ | World/Esteem.cs, World/ItemAuctions.cs, World/Extras.cs | Tests/WorldPortExtras.cs |
 
@@ -92,5 +92,5 @@ Gói tin mới thêm vào World/Requests.cs. Clan, liên minh và công thành �
 
 - Một script ngoài đồng có thể có hai bản: bản dùng chung trong Ports/Field và bản cũ trong phiên. Bản cũ tự dừng khi vào thế giới chung và chỉ phục vụ quái do quest gọi ra. Sửa hành vi ngoài đồng thì sửa trong Ports/Field.
 - Script ngoài đồng có trang HTML phải có tên trong danh sách FIELD của tools/world_port.py.
-- Bộ nguồn không kèm geodata. Chưa đo tải nhiều người dùng thật.
-- Chưa thử với client High Five có đồ họa.
+- Geodata không nằm trong git, sinh bằng tools/geodata.py. Chưa đo tải nhiều người dùng thật.
+- Mới thử một phần với client High Five có đồ họa.

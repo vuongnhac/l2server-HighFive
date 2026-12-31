@@ -107,6 +107,7 @@ internal sealed class Skill
     internal bool Flies=>FlyRadius>0||fields.ContainsKey("flyType");
     internal bool ShotBoost=>Flag("soulshotPowerBoost");
     internal bool Dance=>Int("isMagic")==3;
+    internal bool Triggered=>Flag("isTriggeredSkill");
     internal bool FixedReuse=>Flag("staticReuse")||isStatic();
     internal int LeastChance=>Int("minChance",10);
     internal int MostChance=>Int("maxChance",90);
@@ -396,11 +397,23 @@ internal sealed class EffectList(Creature owner)
         else if(active.Find(b=>b.getSkill().getId()==skill.getId()) is {} repeat)Drop(repeat);
         info.Flags=SkillEffects.FlagsOf(info.Effects);
         foreach(var e in info.Effects)if(SkillEffects.IsPeriodic(e.Name))info.Ticks[e]=GameWorld.Now+SkillEffects.Period(e);
-        active.Add(info);GameWorld.Current?.Affected(owner);
+        Crowd(skill);active.Add(info);GameWorld.Current?.Affected(owner);
         if((info.Flags&(EffectFlag.STUNNED|EffectFlag.PARALYZED|EffectFlag.SLEEP|EffectFlag.ROOTED))!=0)owner.Halt();
         if((info.Flags&(EffectFlag.STUNNED|EffectFlag.PARALYZED|EffectFlag.SLEEP|EffectFlag.MUTED|EffectFlag.FEAR))!=0)owner.abortCast();
         MoreEffects.Began(info);
         Publish();
+    }
+    const int DIVINE_INSPIRATION=1405;
+    /// <summary>What a skill counts as among the effects somebody carries (Skill.getBuffType). Toggles and healing potions do not count.</summary>
+    internal static string? Shelf(Skill s)=>s.Triggered?"TRIGGER":s.isToggle()?null:s.Dance?"DANCE":s.isDebuff()?"DEBUFF":s.HasAbnormalType&&s.getAbnormalType()==AbnormalType.HP_RECOVER?null:"BUFF";
+    internal int BuffLimit=>PlayerConfig.BUFFS_MAX_AMOUNT+(owner is Player p?p.getSkillLevel(DIVINE_INSPIRATION) is >0 and var more?more:0:0);
+    /// <summary>Makes room for one more: the oldest of the same kind go once the most allowed is reached.</summary>
+    void Crowd(Skill next)
+    {
+        if(Shelf(next) is not {} kind)return;
+        int most=kind switch{"TRIGGER"=>PlayerConfig.TRIGGERED_BUFFS_MAX_AMOUNT,"DANCE"=>PlayerConfig.DANCES_MAX_AMOUNT,"DEBUFF"=>24,_=>BuffLimit};
+        var like=active.Where(b=>Shelf(b.getSkill())==kind).ToArray();
+        foreach(var old in like.Take(like.Length+1-most))Drop(old);
     }
     /// <summary>Running and passive effects of one kind.</summary>
     internal IEnumerable<EffectDef> Working(string name)
@@ -538,7 +551,7 @@ internal static class SkillEffects
     {
         double angle=Math.Atan2(on.Y-from.Y,on.X-from.X);
         int x=on.X+(int)(500*Math.Cos(angle)),y=on.Y+(int)(500*Math.Sin(angle));
-        var end=Route.End(on,x,y,on.Z);(x,y)=(end.getX(),end.getY());int z=end.getZ();
+        var end=Route.End(on,x,y,on.Z);(x,y)=(end.getX(),end.getY());int z=on.Settle(x,y,end.getZ());
         if(on is Npc){on.setRunning();on.MoveTo(x,y,z);}
         else if(on is Player p)
         {
@@ -570,7 +583,7 @@ internal static class SkillEffects
         int stat=to is Npc unit?unit.T.Attribute(skill.Basic):(int)to.BaseStat(skill.Basic);
         double rate=(magic-to.getLevel()+3)*skill.LevelBonus+skill.ActivateRate+30-stat;
         rate*=trait*Combat.Attribute(from,to,skill)*(1+to.Effects.Modify("debuffVuln",1)/100);
-        if(skill.isMagic())rate*=Math.Sqrt(Math.Max(1,from.getMAtk())*(from.Boost.Spirit==4?4:1))/to.getMDef()*11;
+        if(skill.isMagic())rate*=Math.Sqrt(Math.Max(1.0,from.getMAtk())*(from.Boost.Spirit==4?4:1))/to.getMDef()*11;
         return Math.Clamp(rate,skill.LeastChance,skill.MostChance)>Rnd.get(100);
     }
     /// <summary>Applies instant effects and, when the skill lasts, starts its continuous part.</summary>
@@ -648,7 +661,7 @@ internal static class SkillEffects
                 double taken=Combat.Magical(from,to,skill,false);
                 double before=to.getCurrentHp();Damage(taken);
                 from.setCurrentHp(from.getCurrentHp()+Math.Min(before,taken)*power);break;
-            case "MagicalDamageMp":to.setCurrentMp(to.getCurrentMp()-Math.Sqrt(from.getMAtk()*from.Boost.Spirit)*skill.getPower()*(to.getMaxMp()/97.0)/to.getMDef());break;
+            case "MagicalDamageMp":to.setCurrentMp(to.getCurrentMp()-Math.Sqrt((double)from.getMAtk()*from.Boost.Spirit)*skill.getPower()*(to.getMaxMp()/97.0)/to.getMDef());break;
             case "Lethal":
                 if(to is Npc n&&!n.isRaid()&&!n.isRaidMinion()&&!n.isInvul()&&n.Lethalable)
                 {
@@ -696,7 +709,7 @@ internal static class SkillEffects
             case "ThrowUp":
                 double angle=Math.Atan2(to.Y-from.Y,to.X-from.X);
                 int x=to.X+(int)(300*Math.Cos(angle)),y=to.Y+(int)(300*Math.Sin(angle));
-                var landing=Route.End(to,x,y,to.Z);(x,y)=(landing.getX(),landing.getY());int height=landing.getZ();
+                var landing=Route.End(to,x,y,to.Z);(x,y)=(landing.getX(),landing.getY());int height=to.Settle(x,y,landing.getZ());
                 to.broadcastPacket(new FlyToLocation(to,x,y,height,0));
                 if(to is Player flown)flown.Session.Shift(new(x,y,height,to.Heading));else to.setXYZ(x,y,height);
                 break;

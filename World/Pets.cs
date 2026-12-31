@@ -66,7 +66,7 @@ internal abstract class Summon:Npc
     {
         // Never inside a wall.
         var at=GeoEngine.getInstance().getValidLocation(Owner.X,Owner.Y,Owner.Z,x,y,z,Owner.InstanceId);
-        X=at.getX();Y=at.getY();Z=at.getZ();InstanceId=Owner.InstanceId;Heading=Owner.Heading;SpawnTime=GameWorld.Now;
+        X=at.getX();Y=at.getY();InstanceId=Owner.InstanceId;Z=Settle(X,Y,at.getZ()+Beside(Owner)-Owner.Z);Heading=Owner.Heading;SpawnTime=GameWorld.Now;
         Owner.Beast=this;
         GameWorld.Current.Add(this);
         Owner.Post(PetPackets.Info(this,true));
@@ -87,7 +87,7 @@ internal abstract class Summon:Npc
         abortCast();abortAttack();Destination=null;
         GameWorld.Current.Remove(this);
         var at=GeoEngine.getInstance().getValidLocation(Owner.X,Owner.Y,Owner.Z,Owner.X+Rnd.get(-60,60),Owner.Y+Rnd.get(-60,60),Owner.Z,Owner.InstanceId);
-        X=at.getX();Y=at.getY();Z=at.getZ();InstanceId=Owner.InstanceId;
+        X=at.getX();Y=at.getY();InstanceId=Owner.InstanceId;Z=Settle(X,Y,at.getZ()+Beside(Owner)-Owner.Z);
         GameWorld.Current.Add(this);AI.setIntentionActive();
     }
     public override void teleToLocation(int x,int y,int z,int heading,int offset)
@@ -145,7 +145,7 @@ internal abstract class Summon:Npc
         if(target==Owner)return;
         if(critical)Owner.sendPacket(Type==1?M.SUMMONED_MONSTER_S_CRITICAL_HIT:M.PET_S_CRITICAL_HIT);
         if(target.isInvul())Owner.sendPacket(M.THE_ATTACK_HAS_BEEN_BLOCKED);
-        else Owner.sendPacket(new SystemMessage(M.C1_HAS_DONE_S3_POINTS_OF_DAMAGE_TO_C2).addNpcName(this).addString(target.getName()).addInt((int)damage));
+        else Owner.sendPacket(new SystemMessage(M.C1_HAS_DONE_S3_POINTS_OF_DAMAGE_TO_C2).addNpcName(this).addString(target.getName()).addInt(Java.Int(damage)));
     }
 
     // What the client is told

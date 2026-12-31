@@ -79,12 +79,23 @@ internal sealed partial class Player
         var (state,side)=SiegeRole();var (theirs,where)=other.SiegeRole();
         return state!=0&&theirs!=0&&(TerritoryWarManager.getInstance().isTWInProgress()?side!=where:side==where&&state!=theirs);
     }
+    /// <summary>The same side of the same siege. Attackers fall out with each other once one of them has taken the castle.</summary>
+    internal bool isSiegeFriend(Player other)
+    {
+        var (state,side)=SiegeRole();var (theirs,where)=other.SiegeRole();
+        if(state==0||other==this||!isInsideZone(ZoneId.SIEGE)||where!=side||theirs!=state||CastleManager.getInstance().getCastleById(side) is not {} castle)return false;
+        return state!=1||!castle.getSiege().isFirstMidVictory()||castle.getOwner()==null;
+    }
     /// <summary>What becomes of a character that killed another, or another's creature.</summary>
     internal void onKillUpdatePvPKarma(Creature victim)
     {
         if(!victim.isPlayable()||victim.asPlayer() is not {} dead||dead==this||isCursedWeaponEquipped())return;
         if(InOlympiad||dead.InOlympiad||DuelId!=0&&dead.DuelId!=0)return;
-        if(victim is Player&&(isInsideZone(ZoneId.SIEGE)&&dead.isInsideZone(ZoneId.SIEGE)||isSiegeEnemy(dead)))return;
+        if(victim is Player&&(isInsideZone(ZoneId.SIEGE)&&dead.isInsideZone(ZoneId.SIEGE)||isSiegeEnemy(dead)))
+        {
+            if(!isSiegeFriend(dead)&&getClan() is {} ours&&dead.getClan() is {} theirs){ours.SiegeKills++;theirs.SiegeDeaths++;}
+            return;
+        }
         if(isInsideZone(ZoneId.PVP)||victim.isInsideZone(ZoneId.PVP))return;
         if(checkIfPvP(victim)||AtWar(this,dead)){Victory(victim);return;}
         if(dead.getKarma()>0){if(PvpConfig.KARMA_AWARD_PK_KILL)Victory(victim);}

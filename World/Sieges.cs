@@ -34,6 +34,9 @@ internal sealed partial class Siege
     static readonly int[] marks=[3600,600,300,10];
     bool planned,battle;
     int first,next;
+    bool shifted;
+    /// <summary>Whether the castle has changed hands since this siege began.</summary>
+    internal bool isFirstMidVictory()=>battle&&(shifted|=castle.getOwnerId()!=first);
     readonly List<Npc> towers=[],flames=[],wrecks=[];
     readonly Dictionary<Npc,List<SpawnPoint>> garrisons=[];
     readonly Dictionary<int,List<Npc>> camps=[];
@@ -110,7 +113,7 @@ internal sealed partial class Siege
             Everyone(new SystemMessage(castle.getOwner()==null?M.THE_SIEGE_OF_S1_HAS_BEEN_CANCELED_DUE_TO_LACK_OF_INTEREST:M.S1_S_SIEGE_WAS_CANCELED_BECAUSE_THERE_WERE_NO_CLANS_THAT_PARTICIPATED).addCastleId(castle.getResidenceId()));
             Clear();return;
         }
-        battle=true;next=0;first=castle.getOwnerId();engraved.Clear();fighters.Clear();Inner.EndsAt=GameWorld.Now+LENGTH;
+        battle=true;shifted=false;next=0;first=castle.getOwnerId();engraved.Clear();fighters.Clear();Inner.EndsAt=GameWorld.Now+LENGTH;
         Watch();
     }
     void Clear()
@@ -125,6 +128,7 @@ internal sealed partial class Siege
     void Begin()
     {
         foreach(var p in castle.Zone.getPlayersInside())if(p.getClan()==null||p.getClanId()!=castle.getOwnerId())p.teleToLocation(TeleportWhereType.TOWN);
+        foreach(var c in DefendingClans.Concat(Inner.Attackers).Select(ClanTable.getInstance().getClan))if(c!=null)c.SiegeKills=c.SiegeDeaths=0;
         RaiseTowers();RestoreDoors(false);
         foreach(var guard in guards)
             if(towers.MinBy(t=>t.calculateDistance3D(new Location(guard.getX(),guard.getY(),guard.getZ()))) is {} near)

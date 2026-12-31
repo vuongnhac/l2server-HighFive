@@ -13,7 +13,9 @@ internal static partial class WorldPortChecks
 
     internal static int Run(int part,int parts,string only="")
     {
-        Bosses();Terrains();Fields();Dungeons();Areas();Services();Bridge();Items();Clans();Sieges();SkillWork();Pets();Parties();Ships();Olympics();Pages();Admins();Extra();Casts();Effects();OutlawRules();RewardRules();Stories();Frost();Depths();Caverns();Residences();Tunings();
+        Bosses();Terrains();Fields();Dungeons();Areas();Services();Bridge();Items();Clans();Sieges();SkillWork();Pets();Parties();Ships();Olympics();Pages();Admins();Extra();Casts();Effects();OutlawRules();RewardRules();Stories();Frost();Depths();Caverns();Residences();Tunings();Limits();RealLands();
+        // The places of these checks are made up: open ground, unless a check brings its own or takes the real files (RealLand).
+        GeoEngine.Usual="no-geodata";GeoEngine.Use(null);
         int failures=0,index=0;
         foreach(var c in cases)
         {

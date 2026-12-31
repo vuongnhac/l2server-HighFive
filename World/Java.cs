@@ -10,6 +10,8 @@ internal static class Java
     public static T[] Each<T>(IEnumerable<T>? source)=>source?.ToArray()??[];
     public static readonly WorldLog LOGGER=new();
     public const int MaxInt=int.MaxValue;
+    /// <summary>A whole number as Java makes it: what is too large ends at the limit. A cast in .NET 8 would turn it negative.</summary>
+    public static int Int(double v)=>double.IsNaN(v)?0:v>=int.MaxValue?int.MaxValue:v<=int.MinValue?int.MinValue:(int)v;
 
     public static bool add<T>(this ICollection<T> c,T item){if(c is ISet<T> s)return s.Add(item);c.Add(item);return true;}
     public static void add<T>(this List<T> c,int index,T item)=>c.Insert(index,item);

@@ -11,7 +11,7 @@ internal sealed partial class Player
     internal const int MOST_VITALITY=20000;
     // Combat points. A full pool until something is taken from it, whatever equipment does to its size.
     double? cp;
-    public int getMaxCp()=>Math.Max(0,(int)Stat("maxCp"));
+    public int getMaxCp()=>Math.Max(0,Java.Int(Stat("maxCp")));
     public double getCurrentCp()=>Math.Min(cp??getMaxCp(),getMaxCp());
     public void setCurrentCp(double v)
     {

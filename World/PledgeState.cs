@@ -16,6 +16,8 @@ internal sealed partial class Clan
     /// <summary>Unix seconds until which nobody may join after a member was sent away.</summary>
     public long NoMembersUntil {get;set;}
     public AllyBan AllianceBan {get;set;}
+    /// <summary>Enemies killed and members lost in the siege being fought.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] internal int SiegeKills,SiegeDeaths;
     internal int RankOf(int id,Progress p)=>id==Founder?0:p.AcademyMember?STUDENT:p.ClanRank>0?p.ClanRank:NEWCOMER;
     const int EVERYTHING=(1<<(int)ClanAccess.CASTLE_MANAGE_FUNCTIONS+1)-1;
     internal int PowersOf(int id,Progress p)=>id==Founder?EVERYTHING:Powers.GetValueOrDefault(RankOf(id,p));

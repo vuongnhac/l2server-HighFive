@@ -56,7 +56,7 @@ internal static class StaffView
     static byte[] Status(Player p)
     {
         var h=p.Session.Self;var clan=p.getClan();var sheet=new GearSheet(p.P,Realm.Jobs[h.Job],p.Effects.Modify);
-        int V(string stat)=>(int)sheet.Total(stat);
+        int V(string stat)=>Java.Int(sheet.Total(stat));
         int run=(int)sheet.BarePace("runSpd"),walk=(int)sheet.BarePace("walkSpd");var haste=sheet.Haste(p.getRunSpeed(),p.getPAtkSpd());var (element,power)=sheet.Attack;
         return Packet((int)ServerPackets.GM_VIEW_CHARACTER_INFO,[p.X,p.Y,p.Z,p.Heading,p.ObjectId,p.getName(),Realm.Jobs[h.Job].Race,h.Sex,p.getClassId(),p.getLevel(),p.getExp(),h.Ratio,
             V("STR"),V("DEX"),V("CON"),V("INT"),V("WIT"),V("MEN"),p.getMaxHp(),(int)p.getCurrentHp(),p.getMaxMp(),(int)p.getCurrentMp(),p.getSp(),(int)Math.Min(int.MaxValue,p.P.Bag.Weight),p.getMaxLoad(),p.getPkKills(),

@@ -109,14 +109,15 @@ internal sealed partial class Adventure
     /// <summary>Whether the ground decides where this character can go: not in the air or in deep water.</summary>
     bool Grounded=>avatar is {Vessel:null} a&&!a.isFlying()&&(!a.isInsideZone(W.ZoneId.WATER)||a.isInsideZone(W.ZoneId.CASTLE))&&W.GeoEngine.getInstance().Files>0;
     List<W.Location>? Plan(Hero h,int x,int y,int z)
-        =>Grounded&&W.GeoEngine.getInstance().Finding?W.Route.Plan(h.X,h.Y,h.Z,x,y,z,avatar!.InstanceId,true,true):[new(x,y,z)];
+        =>Grounded&&W.GeoEngine.getInstance().Finding?W.Route.Plan(h.X,h.Y,h.Z,x,y,z,avatar!.InstanceId,true,true)?.ConvertAll(p=>new W.Location(p.getX(),p.getY(),avatar.Settle(p.getX(),p.getY(),p.getZ()))):[new(x,y,z)];
     /// <summary>Walks where the player pointed, round what is in the way or as far as it goes.</summary>
     public void Click(Hero h,int x,int y,int z,long now)
     {
         // The click is on the ground, the place of a character is its middle.
+        if(avatar is {} porter&&GearSheet.Burden(player.P)==4&&player.P.Bag.Weight>porter.getMaxLoad()){avatar.sendPacket(SystemMessageId.YOU_CANNOT_MOVE_YOU_ARE_TOO_ENCUMBERED);player.Outbox.Enqueue([31]);return;}
         int middle=z+(int)(avatar?.getCollisionHeight()??0);
         if(avatar!=null&&W.GeoEngine.getInstance().Blocked(x,y,z)||Plan(h,x,y,middle) is not {} path){Halt(h);player.Outbox.Enqueue([31]);return;}
-        var first=path[0];int shown=first.getZ()==middle?z:first.getZ();
+        var first=path[0];int shown=first.getZ()-(middle-z);
         player.Outbox.Enqueue(Packet(47,h.Id,first.getX(),first.getY(),shown,h.X,h.Y,h.Z));
         Follow(h,path,now);Stepped(h,first.getX(),first.getY(),shown);
     }
@@ -138,7 +139,7 @@ internal sealed partial class Adventure
         if(!Grounded||!W.GeoEngine.getInstance().hasGeo(to.X,to.Y))return to;
         var at=W.GeoEngine.getInstance().getValidLocation(h.X,h.Y,h.Z,to.X,to.Y,to.Z,avatar!.InstanceId);
         if(h.Z-at.getZ()>100)Fall(h,h.Z-at.getZ());
-        return new(at.getX(),at.getY(),at.getZ());
+        return new(at.getX(),at.getY(),avatar.Settle(at.getX(),at.getY(),at.getZ()));
     }
     void Fall(Hero h,int height)
     {

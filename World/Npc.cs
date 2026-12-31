@@ -342,7 +342,7 @@ internal class Npc:Creature
         ResetState();Point=at;
         X=at.getX();Y=at.getY();Z=at.getZ();Heading=heading;InstanceId=at.getInstanceId();
         // Monsters stand on the ground, unless it lies far from where they were put.
-        if(isMonster()&&!T.Flying&&GeoEngine.getInstance().hasGeo(X,Y)&&!ZoneManager.getInstance().InWater(X,Y,Z)&&GeoEngine.getInstance().getHeight(X,Y,Z) is var ground&&Math.Abs(ground-Z)<300)Z=ground;
+        if(isMonster())Z=Settle(X,Y,Z,24);// the data places most of them well enough
     }
     public void returnHome()
     {
@@ -390,7 +390,9 @@ internal class Npc:Creature
     public Fort getFort()=>FortManager.getInstance().Of(this);
     public ClanHall? getConquerableHall()=>ClanHallTable.getInstance().Contested(X,Y,10000);
     public bool isMyLord(Player p)=>p.isClanLeader()&&(p.getClan()!.getCastleId()>0&&p.getClan()!.getCastleId()==getCastle().getResidenceId()||p.getClan()!.getFortId()>0&&p.getClan()!.getFortId()==getFort().getResidenceId());
-    public bool canInteract(Player p)=>!p.isDead()&&isInsideRadius3D(p,250)&&p.InstanceId==InstanceId;
+    /// <summary>How far one can talk to somebody.</summary>
+    internal const int TALK=250;
+    public bool canInteract(Player p)=>!p.isDead()&&isInsideRadius3D(p,TALK)&&p.InstanceId==InstanceId;
     /// <summary>How many times faster than its template it moves and strikes; the client speeds its animations up by them.</summary>
     internal double MoveHaste=>T.Run>0?getRunSpeed()/T.Run:1;
     internal double AttackHaste=>T.AttackHaste(getPAtkSpd());

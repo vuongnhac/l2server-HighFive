@@ -378,9 +378,20 @@ internal sealed partial class Adventure:W.IWorldSession
     /// <summary>The player struck with Ctrl held, who is not fair game otherwise.</summary>
     W.Creature? forced;
     bool Strikes(W.Creature t)=>!W.Outlaws.Shielded(avatar!,t)&&(Hostile(t)||forced==t&&W.Outlaws.MayForce(avatar!,t,true));
+    const int STANCE=15000;
+    bool posed;
+    /// <summary>
+    /// The fighting stance as others see it. It lasts fifteen seconds after the last blow (Java AttackStanceTaskManager). Ending it
+    /// as soon as a monster falls takes the arrow on its way, and the light of the shot on the monster, from the client.
+    /// </summary>
+    void Pose(Hero h)
+    {
+        if(avatar==null||W.GameWorld.Now<avatar.FightUntil==posed)return;
+        posed=!posed;var pose=Packet(posed?37:38,h.Id);player.Outbox.Enqueue(pose);shared?.Broadcast(avatar,pose);
+    }
     void Swing()
     {
-        if(avatar?.Target is not W.Creature t||t.isDead()||!t.Present||t.InstanceId!=avatar.InstanceId||!Strikes(t)||!InReach(t)){Stop();player.Outbox.Enqueue(Packet(38,self.Id));return;}
+        if(avatar?.Target is not W.Creature t||t.isDead()||!t.Present||t.InstanceId!=avatar.InstanceId||!Strikes(t)||!InReach(t)){Stop();return;}
         avatar.FightUntil=W.GameWorld.Now+15000;
         if(avatar.isAttackingNow()||avatar.isCastingNow()||avatar.isAttackingDisabled())return;
         W.Combat.AutoAttack(avatar,t);
@@ -449,7 +460,7 @@ internal sealed partial class Adventure:W.IWorldSession
                     if(avatar.calculateDistance2D(on)>Arm(on.getCollisionRadius()))return Pursue(h,new(id,Place(on),Arm(on.getCollisionRadius())-5,W.Shots.Reach(player.P),Repeat(ClientPackets.ATTACK,id)),now)||Refuse();
                     if(!InReach(on))return Refuse();
                     Halt(h);
-                    attacking=true;var fight=Packet(37,h.Id);player.Outbox.Enqueue(fight);shared!.Broadcast(avatar,fight);Swing();return true;
+                    attacking=true;avatar.FightUntil=W.GameWorld.Now+STANCE;Pose(h);Swing();return true;
                 }
                 if(on is W.Door gate&&W.Stewards.Keeps(avatar,gate))
                 {
@@ -457,7 +468,12 @@ internal sealed partial class Adventure:W.IWorldSession
                     W.Stewards.Knock(avatar,gate);return Refuse();
                 }
                 if(on is W.Player {Stall:not null} keeper)return W.Stores.Visit(avatar,keeper)||Refuse();
-                if(on is W.Npc folk&&!folk.isDead()&&!folk.IsEnemy){Meet(h,folk);return true;}
+                if(on is W.Npc folk&&!folk.isDead()&&!folk.IsEnemy)
+                {
+                    // Too far away to talk: goes there first, as in the original.
+                    if(!folk.canInteract(avatar)&&Pursue(h,new(id,Place(folk),W.Npc.TALK-30,36,Repeat(ClientPackets.ACTION,id)),now))return true;
+                    Meet(h,folk);return true;
+                }
                 return Refuse();
             case ClientPackets.REQUEST_TARGET_CANCELD:
                 avatar.Target=null;

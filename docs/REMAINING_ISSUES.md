@@ -13,39 +13,39 @@ Con số 846/846 chỉ đếm hai thư mục `ai` (299) và `quests` (547) của
 
 ## Chưa kiểm chứng
 
-- **Chưa thử với client High Five.** Mọi kết quả đến từ kiểm thử tự động và client TCP mô phỏng. Mọi cửa sổ, kể cả pet, tàu, Olympiad, bảng cộng đồng và lệnh GM, chưa được hiển thị trên client thật.
+- **Mới thử một phần với client High Five.** Người dùng đang chạy client thật: đi lại, đánh quái, quest, thú và lệnh GM cơ bản. Pet, tàu, Olympiad, bảng cộng đồng, công thành và phần lớn cửa sổ khác chưa được nhìn trên client.
 - **Animation kỹ năng.** Thứ tự và thời điểm gói đã khớp Java trong kiểm thử, chưa được xác nhận bằng mắt trên client. Khi dùng kỹ năng lúc đang chạy, Java gửi StopMove, máy chủ này thì chưa.
 - **Điều kiện và hiệu ứng kỹ năng.** Mỗi kỹ năng chủ động ở cấp cao nhất đã được áp thử lên người và quái mà không phát sinh lỗi. Phép thử đó không chứng minh con số nào cũng khớp Java. Hình cubic, bẫy và xác quái chưa được nhìn trên client.
 - **Chưa đo tải.** Một thế giới đủ quái có khoảng 46.000 đối tượng. Khi không có người chơi, 10 phút mô phỏng mất khoảng 6 giây trên máy phát triển. Chưa đo với nhiều người chơi cùng lúc. Mọi phiên dùng chung một khóa.
-- **Geodata thật.** Bài thử dùng địa hình tự tạo theo định dạng `.l2j`. Chưa chạy với bộ geodata đầy đủ.
+- **Geodata thật.** Tệp sinh từ bản đồ client đã chạy trong nhóm bài thử RealLand, RealFight, RealTalk. Chưa được người chơi thử trên client.
 
 ## Hệ thống chưa có hoặc còn giản lược
 
 | Phần | Hiện trạng | Ảnh hưởng |
 |---|---|---|
-| Geodata | Đã đọc tệp `.l2j`. Bộ nguồn không kèm tệp nào. Vùng thiếu tệp coi như đất phẳng, không vật cản, giống Java | Không có tệp thì chỉ cửa đóng mới chặn đường |
+| Geodata | Data/geodata sinh bằng tools/geodata.py từ bản đồ client, không nằm trong git. Vùng thiếu tệp coi như đất phẳng, không vật cản, giống Java | Máy khác phải tự sinh tệp |
 | Tìm đường | Dùng cách tìm theo ô. Tệp pathnode (PathFinding 1 và 3) chưa đọc, hai giá trị đó cũng dùng cách theo ô | Đường đi có thể khác Java khi có nhiều đường dài bằng nhau |
 | Tên bắn | Tầm nhìn chỉ được xét khi bắt đầu đánh, không xét lại khi tên tới nơi | Mục tiêu nấp kịp vẫn trúng đòn |
 | Hàng rào GM, hiển thị lưới geodata | Chưa có | Lệnh addfence và geogrid không tồn tại |
 | Quái do quest gọi ra ở ngoài đồng | Vẫn nằm trong phiên riêng. Trong phụ bản dùng chung thì mọi người cùng thấy | Người khác không thấy quái quest của bạn |
 | NPC hội thoại không thuộc script dùng chung | Mỗi phiên có một bản, giống hệt nhau, đứng yên | Không ảnh hưởng lối chơi |
 | Krateis Cube, Cabal Buffer, Warpgate | Còn chạy trong phiên riêng | Đấu trường Krateis chưa có nhiều người |
-| Tiếp cận mục tiêu | Chưa tự chạy tới khi nói chuyện với NPC và với kỹ năng ném xuống đất | Người chơi phải tự đi tới |
+| Tiếp cận mục tiêu | Kỹ năng ném xuống đất chưa tự chạy tới | Người chơi phải tự đi tới khi dùng loại kỹ năng này |
 | Vũ khí | Kỹ năng nay xét đúng vũ khí đang cầm. Một phần quest cũ vẫn dùng cách tính riêng của phiên | Sát thương của vài quest có thể lệch |
 | Chiếm pháo đài bằng cờ | Kỹ năng cắm cờ đã đổi được chủ pháo đài. Chưa có nơi nào trao lá cờ chiến đấu 9819 sau khi hạ các chỉ huy | Trong trận thật chưa ai lấy được cờ, nên trận thường vẫn kết thúc sau 60 phút |
 | Hiệu ứng kỹ năng | Fishing, Pumping, Reeling, ChangeFishingMastery chưa có mã, vì chưa có câu cá. OutpostCreate, OutpostDestroy, TakeTerritoryFlag đi qua mã tiền đồn và cờ lãnh địa riêng. Lucky và Debuff chỉ là dấu hiệu | 5 trong 1.173 kỹ năng học được còn thiếu tác dụng |
-| Công thức chiến đấu | Chưa có mức giảm sát thương theo chênh lệch cấp với quái và hệ số cân bằng theo nghề | Sát thương còn lệch Java ở các trường hợp này |
+| Công thức chiến đấu | Chưa có hệ số cân bằng theo nghề | Sát thương còn lệch Java nếu bật các hệ số này |
 | Cubic, bẫy, tích năng lượng | Đã có. Không được lưu khi thoát game. Cubic và bẫy chỉ đánh người chơi khi luật hiện có cho phép | Đăng nhập lại phải gọi lại |
 | Decoy | Chưa có | Kỹ năng gọi hình nhân không có tác dụng |
 | Kỹ năng gọi dấu ấn xuống đất (Symbol of Noise, Day of Doom, Anti-Summoning Field) | Dấu ấn hiện đúng chỗ nhưng không tác động quanh nó | Kỹ năng gần như vô dụng |
-| PvP và karma | Có cờ PvP, karma, rơi đồ, mất kinh nghiệm. Chưa có AntiFeed, thông báo và phần thưởng PvP tùy chỉnh, bộ đếm hạ người trong công thành. Sự kiện ON_PLAYER_KARMA_CHANGED và ON_PLAYER_PVP_KILL chưa được phát | Các phần này tắt theo cấu hình gốc, trừ bộ đếm công thành |
+| PvP và karma | Có cờ PvP, karma, rơi đồ, mất kinh nghiệm, bộ đếm công thành. Chưa có AntiFeed, thông báo và phần thưởng PvP tùy chỉnh. Sự kiện ON_PLAYER_KARMA_CHANGED và ON_PLAYER_PVP_KILL chưa được phát | Các phần này tắt theo cấu hình gốc |
+| Đua quái (Monster Race) | Chưa có | Nhà quản lý trường đua không có tác dụng |
 | Công thành clan hall | Chưa có trận đánh. Đấu giá, tiền thuê, chức năng, cửa và trang quản lý đã có | Hall tranh đoạt không đổi chủ |
 | Câu cá, Festival of Darkness, vũ khí nguyền rủa | Chưa có | Cửa sổ xếp hạng câu cá không có tên ai, điểm lễ hội luôn là 0, không vũ khí nguyền rủa nào xuất hiện |
 | Thương nhân Mammon | Chưa được sinh ra | Không gặp được |
 | Underground Coliseum, Loto | Chưa có | Bấm vào không có phản hồi |
 | Nevit's Advent Blessing | Chưa có. Vitality đã cộng kinh nghiệm | Không có thời gian ban phước |
 | Chỉ số chưa nơi nào đọc | weightPenalty, breath, atkCountMax, skillMastery, movementVuln, bowMpConsumeRate, fishingExpertise | 23 kỹ năng học được thiếu một phần tác dụng |
-| Quá tải | Chưa bị chậm khi mang nặng | Mang bao nhiêu cũng chạy như thường |
 | Dimensional Rift, cưới, bán hàng khi thoát, tự chơi, lính đánh thuê lâu đài, tiếp tế pháo đài | Chưa có | Không dùng được |
 | Quái champion, premium, PC Cafe | Chưa có, tắt theo cấu hình gốc | Không có |
 | Đánh tàu khi đang ở trên tàu | Trận bị dừng | Không đánh được từ trên khí cầu |

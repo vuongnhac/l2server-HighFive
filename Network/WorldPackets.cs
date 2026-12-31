@@ -53,7 +53,7 @@ internal static class WorldPackets
         var t=Realm.Jobs[h.Job];var sheet=new GearSheet(h.Progress,t);
         var s=t.Stats;
         return Packet(11,h.Name,h.Id,"",key,0,0,h.Sex,t.Race,h.Profession,1,h.X,h.Y,h.Z,
-            (double)(int)sheet.Total("maxHp"),(double)(int)sheet.Total("maxMp"),h.Progress.Sp,h.Progress.Xp,h.Level,h.Progress.Karma,h.Progress.PkKills,s[3],s[0],s[2],s[5],s[1],s[4],
+            (double)HighFiveWorld.Java.Int(sheet.Total("maxHp")),(double)HighFiveWorld.Java.Int(sheet.Total("maxMp")),h.Progress.Sp,h.Progress.Xp,h.Level,h.Progress.Karma,h.Progress.PkKills,s[3],s[0],s[2],s[5],s[1],s[4],
             720,0,h.Profession,new int[4],new byte[64],0);
     }
     public static byte[] Info(Hero h,int? currentHp=null,int? currentMp=null,bool slow=false,byte team=0,HighFiveWorld.Player? seen=null)
@@ -62,7 +62,7 @@ internal static class WorldPackets
         var shape=t.Static.Element(h.Sex==0?"collisionMale":"collisionFemale")!;
         Inventory(h);var p=h.Progress;
         var sheet=new GearSheet(p,t,seen==null?null:seen.Effects.Modify);
-        int V(string stat)=>(int)sheet.Total(stat);
+        int V(string stat)=>HighFiveWorld.Java.Int(sheet.Total(stat));
         int hp=V("maxHp"),mp=V("maxMp"),cp=V("maxCp");
         double slowed=slow?.7:1;var clan=seen?.getClan();
         var (element,power)=sheet.Attack;var haste=sheet.Haste(sheet.Total("runSpd")*slowed,V("pAtkSpd"));

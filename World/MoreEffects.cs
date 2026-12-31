@@ -27,7 +27,7 @@ internal static class MoreEffects
     static void Tell(Creature from,Creature to,M own,M by,double amount)
     {
         if(to is not Player p)return;
-        p.sendPacket(from!=to?new SystemMessage(by).addString(from.getName()).addInt((int)amount):new SystemMessage(own).addInt((int)amount));
+        p.sendPacket(from!=to?new SystemMessage(by).addString(from.getName()).addInt(Java.Int(amount)):new SystemMessage(own).addInt(Java.Int(amount)));
     }
     internal static void Heal(Creature from,Creature to,double amount,Skill? skill)
     {
@@ -107,7 +107,7 @@ internal static class MoreEffects
     // Moving people
     static void Fly(Creature who,int x,int y,int z,FlyType type)
     {
-        who.abortAttack();var end=Route.End(who,x,y,z);(x,y,z)=(end.getX(),end.getY(),end.getZ());
+        who.abortAttack();var end=Route.End(who,x,y,z);(x,y,z)=(end.getX(),end.getY(),who.Settle(end.getX(),end.getY(),end.getZ()));
         who.broadcastPacket(new FlyToLocation(who,x,y,z,type));
         if(who is Player p)p.Session.Shift(new(x,y,z,p.Heading));else who.setXYZ(x,y,z);
         who.broadcastPacket(new RawPacket(Packet((int)ServerPackets.VALIDATE_LOCATION,who.ObjectId,x,y,z,who.Heading)));

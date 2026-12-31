@@ -53,7 +53,8 @@ internal sealed class Realm
         var island=Globals.Island(users.Values.SelectMany(a=>a.Heroes).Select(h=>h.Progress.Hellbound));
         foreach(var h in users.Values.SelectMany(a=>a.Heroes))h.Progress.Hellbound=island;
         foreach(var h in users.Values.SelectMany(a=>a.Heroes))Signs.Register(h.Id,h.Progress);
-        foreach(var h in users.Values.SelectMany(a=>a.Heroes)){h.Progress.Outfit(h.Job);if(h.Progress is {LeftAt:0,Vitality:0})h.Progress.Vitality=FirstVitality;}
+        // Characters made before the day was kept count from the first start that keeps it.
+        foreach(var h in users.Values.SelectMany(a=>a.Heroes)){h.Progress.Outfit(h.Job);if(h.Progress.BornAt==0)h.Progress.BornAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();if(h.Progress is {LeftAt:0,Vitality:0})h.Progress.Vitality=FirstVitality;}
         Clans.Load(users.Values.SelectMany(a=>a.Heroes));
         Clans.ScheduleBattle(Globals,DateTime.Now);
     }
@@ -241,7 +242,7 @@ internal sealed class Realm
             var made=new Hero(id,name,sex,job,hair,color,face,(int)spawn.Attribute("x")!,
                 (int)spawn.Attribute("y")!,(int)spawn.Attribute("z")!);
             made.Progress.Vitality=FirstVitality;
-            made.Progress.LeftAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();made.Progress.Outfit(job);list.Add(made);
+            made.Progress.BornAt=made.Progress.LeftAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();made.Progress.Outfit(job);list.Add(made);
             Save();
             return -1;
         }

@@ -211,13 +211,21 @@ internal sealed class GeoRegion:Region,IDisposable
 internal sealed class GeoEngine
 {
     const int WORLD_X=-655360,WORLD_Y=-589824,REGIONS=32,NONE=int.MinValue;
-    static GeoEngine instance=new(GeoEngineConfig.DataPath);
+    /// <summary>
+    /// MapExtractor lets a body as high as a human woman's (half of it is 23.5) down to every floor and writes where its middle comes to rest.
+    /// </summary>
+    const double BODY=23.5;
+    /// <summary>How much higher than geodata tells the middle of a body of another size is.</summary>
+    internal static int Taller(double body)=>(int)Math.Round(body-BODY);
+    /// <summary>The folder in use unless another one is asked for.</summary>
+    internal static string Usual=GeoEngineConfig.DataPath;
+    static GeoEngine instance=new(Usual);
     public static GeoEngine getInstance()=>instance;
     /// <summary>Takes the files of another folder. Null puts the configured one back.</summary>
     internal static void Use(string? folder)
     {
         foreach(var r in instance.regions)(r as IDisposable)?.Dispose();
-        instance=new(folder??GeoEngineConfig.DataPath);
+        instance=new(folder??Usual);
     }
     readonly string folder;
     /// <summary>Null for a region whose file has not been opened yet.</summary>

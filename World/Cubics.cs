@@ -110,7 +110,7 @@ internal sealed class Cubic
             bool critical=Combat.MagicCritical(owner);double damage=Combat.Cubed(owner,on,skill,power,critical);
             if(skill.hasEffectType(EffectType.HP_DRAIN))owner.setCurrentHp(Math.Min(owner.getMaxHp(),owner.getCurrentHp()+.4*damage));
             else if(on.Effects.Modify("vengeanceMdam",0)>Rnd.get(100))return true;
-            Combat.Break(on,damage);on.reduceCurrentHp((int)damage,owner,skill);
+            Combat.Break(on,damage);on.reduceCurrentHp(Java.Int(damage),owner,skill);
         }
         else if(skill.hasEffectType(EffectType.STUN,EffectType.ROOT,EffectType.PARALYZE)){if(Lands(on,skill))SkillEffects.Apply(skill,owner,on,0,true);}
         else if(skill.hasEffectType(EffectType.AGGRESSION))

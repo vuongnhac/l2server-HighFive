@@ -32,6 +32,8 @@ internal sealed partial class Progress
 {
     public Dictionary<int,List<int>> Symbols {get;set;}=[];
     public Dictionary<int,long> InstanceLocks {get;set;}=[];
+    /// <summary>When the character was made, in Unix milliseconds.</summary>
+    public long BornAt {get;set;}
     public int PenitentLevel {get;set;}
     public long PenitentXp {get;set;}
     public int DeathPenaltyLevel {get;set;}

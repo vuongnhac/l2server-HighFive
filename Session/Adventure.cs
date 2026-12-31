@@ -107,7 +107,7 @@ internal sealed partial class Adventure
     static byte[] Hit(int from,int to,int damage,bool crit,int x,int y,int z,int tx,int ty,int tz)=>
         Packet(51,from,to,damage,(byte)(crit?32:0),x,y,z,(short)0,tx,ty,tz);
     static int Damage(double attack,double defense,bool crit)=>
-        Math.Max(1,(int)(76*attack/Math.Max(1,defense)*(crit?2:1)*(.9+Random.Shared.NextDouble()*.2)));
+        Math.Max(1,W.Java.Int(76*attack/Math.Max(1,defense)*(crit?2:1)*(.9+Random.Shared.NextDouble()*.2)));
     byte[]? toldJournal;
     byte[]? toldSelf;
     async Task ShowSelf(Hero h,bool always=true)
@@ -170,7 +170,7 @@ internal sealed partial class Adventure
         if(preys.GetValueOrDefault(m)?.Spoiler is >0 and var who&&m.Spoiler==0)m.Spoiler=who;
         m.Sweep=avatar!=null&&m.Spoiler!=0?W.Leavings.Spoil(m.T,new(m.T.Kind=="RaidBoss",m.T.Level,avatar,h.Level)):null;
         await send(Packet(0,m.Id,0,0,0,0,m.Sweep==null?0:1,0,0));
-        if(mine)await send(Packet(38,h.Id));
+        if(mine)await Lower(h);
         var p=h.Progress;
         p.Hellbound.Kill(m.T.Id);
         scene.Seed.Kill(m.T.Id);
@@ -200,6 +200,8 @@ internal sealed partial class Adventure
 
         await Update(h,level);
     }
+    /// <summary>Without the shared world nothing else watches the stance.</summary>
+    Task Lower(Hero h)=>avatar==null?send(Packet(38,h.Id)):Task.CompletedTask;
     async Task Strike(Hero h,Mob m,long now,bool magic=false,bool powerStrike=false,bool ordinary=false)
     {
         if(!magic&&!powerStrike&&m.T.Id is >=27185 and <=27188&&avatar?.Beast==null&&player.hasSummon()&&player.Summon!.Id is >=12311 and <=12313&&player.P.Stages.GetValueOrDefault(421)==2)
@@ -208,10 +210,10 @@ internal sealed partial class Adventure
             await FlushScene();return;
         }
         bool crit=magic?Random.Shared.Next(100)<3:W.Shots.Critical(Sheet.Total("critRate"));
-        if(ordinary&&avatar!=null)W.Shots.Ready(avatar);
+        if(ordinary&&avatar!=null){avatar.FightUntil=W.GameWorld.Now+STANCE;W.Shots.Ready(avatar);}
         bool soul=!magic&&avatar!=null&&W.Shots.Charged(avatar,W.Shots.SOUL);
         int spirit=!magic||avatar==null?1:W.Shots.Spend(avatar,W.Shots.BLESSED)?4:W.Shots.Spend(avatar,W.Shots.SPIRIT)?2:1;
-        int damage=magic?Math.Max(1,(int)(91*Math.Sqrt(Sheet.Total("mAtk")*spirit)*12/Math.Max(1,m.T.MagicDefense)*(crit?2:1))):
+        int damage=magic?Math.Max(1,W.Java.Int(91*Math.Sqrt(Sheet.Total("mAtk")*spirit)*12/Math.Max(1,m.T.MagicDefense)*(crit?2:1))):
             Damage(player.Auras.Modify("pAtk",Sheet.Total("pAtk")*(soul?2:1)+(powerStrike?30:0),now),m.Auras.Modify("pDef",m.T.Defense,now),crit);
         int mark=crit?32:0;var opponent=magic||powerStrike?null:AsPrey(m);
         if(opponent!=null&&avatar!=null)
@@ -223,7 +225,7 @@ internal sealed partial class Adventure
         {
             double own=Sheet.Total("pAtk");avatar!.Boost=(soul,1);
             var (hurt,critical,how)=W.Combat.Swing(avatar,opponent!);avatar.Boost=(false,1);
-            return ((int)(hurt*player.Auras.Modify("pAtk",own,now)/Math.Max(1,own)),critical,how);
+            return (W.Java.Int(hurt*player.Auras.Modify("pAtk",own,now)/Math.Max(1,own)),critical,how);
         }
         bool astray=mark==W.Combat.MISSED;
         if(!magic&&!astray)damage+=player.TrialPower(m.T.Id);
@@ -328,18 +330,18 @@ internal sealed partial class Adventure
         await FlushScene();
         if(fired||player.Dirty){bool changed=player.Dirty;player.Dirty=false;await Update(h,previous,changed);}
         if(!Dead&&attacking&&target==null)Swing();
-        if(!Dead && attacking && target is {Hp:>0} t && now>=swing && !CastingNow)
+        if(!Dead && attacking && target is {Hp:>0} t && now>=swing && !CastingNow && blows.Where(b=>b.On==t&&b.Damage>0).Sum(b=>(long)b.Damage)<t.Hp)
         {
-            if(avatar!=null&&(avatar.Sitting||avatar.Stall!=null)){Stop();await send(Packet(38,h.Id));}
+            if(avatar!=null&&(avatar.Sitting||avatar.Stall!=null)){Stop();await Lower(h);}
             else if(t.Distance(h)<=Range+t.T.Radius)
             {
                 // Counted from when it was due, or every blow of a fast fighter would lose the rest of a beat.
                 swing=(now-swing<=60?swing:now)+(Math.Clamp((int)(500000/Math.Max(1,Sheet.Total("pAtkSpd"))),200,5000) is var one&&avatar!=null?Math.Max(one,W.Shots.Pause(avatar)):one);
-                if(avatar==null||W.Shots.Draw(avatar))await Strike(h,t,now,ordinary:true);else {Stop();await send(Packet(38,h.Id));}
+                if(avatar==null||W.Shots.Draw(avatar))await Strike(h,t,now,ordinary:true);else {Stop();await Lower(h);}
             }
-            else {Stop();await send(Packet(38,h.Id));}
+            else {Stop();await Lower(h);}
         }
-        TickPreys(now);
+        TickPreys(now);Pose(h);
         if(slowUntil!=0&&now>=slowUntil){slowUntil=0;await ShowSelf(h);}
         foreach(var m in nearby.Values.ToArray())
         {
@@ -595,7 +597,7 @@ internal sealed partial class Adventure
                 break;
             case ClientPackets.REQUEST_QUEST_LIST:await send(Journal(h));break;
             case ClientPackets.REQUEST_TARGET_CANCELD:
-                Stop();target=null;await send(Packet(38,h.Id));await send(Packet(36,h.Id,h.X,h.Y,h.Z,0));break;
+                Stop();target=null;await Lower(h);await send(Packet(36,h.Id,h.X,h.Y,h.Z,0));break;
             case ClientPackets.REQUEST_BYPASS_TO_SERVER:
                 if(target!=null)await Talk(h,target,r.Text(512));else await send([31]);
                 break;
@@ -616,7 +618,7 @@ internal sealed partial class Adventure
                 if(Math.Abs(h.Z-m.Z)>180){await send([31]);break;}
                 if(avatar is {} eyes&&!W.GeoEngine.getInstance().canSeeTarget(h.X,h.Y,h.Z,m.X,m.Y,m.Z,eyes.InstanceId)){eyes.sendPacket(SystemMessageId.CANNOT_SEE_TARGET);await send([31]);break;}
                 Halt(h);
-                attacking=true;await send(Packet(37,h.Id));await Tick(h,now);break;
+                attacking=true;if(avatar==null)await send(Packet(37,h.Id));else{avatar.FightUntil=W.GameWorld.Now+STANCE;Pose(h);}await Tick(h,now);break;
             case ClientPackets.REQUEST_MAGIC_SKILL_USE:
                 if(player.isAffectedBySkill(6148)){await send([31]);return true;}
                 int id=r.ReadInt32();SkillLog.Note(h.Id,"FLOW session");

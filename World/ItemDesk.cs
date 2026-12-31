@@ -568,9 +568,9 @@ internal static class Shots
     internal static double Healing(Player p,Skill skill)
     {
         int spirit=p.Boost.Spirit;
-        if(spirit>1&&p.isMageClass())return skill.getMpConsume()*(spirit==4?2.4:1)+Math.Sqrt(spirit*p.getMAtk());
+        if(spirit>1&&p.isMageClass())return skill.getMpConsume()*(spirit==4?2.4:1)+Math.Sqrt((double)spirit*p.getMAtk());
         int grade=Weapon(p)?.T!.GradeLevel switch{7=>4,6=>2,_=>1};
-        return Math.Sqrt((spirit==4?grade*4:Weapon(p)==null&&spirit==1?1:grade+(spirit==2?1:0))*p.getMAtk());
+        return Math.Sqrt((spirit==4?grade*4:Weapon(p)==null&&spirit==1?1:grade+(spirit==2?1:0))*(double)p.getMAtk());
     }
 
     // Bows
@@ -599,8 +599,8 @@ internal static class Shots
     }
     /// <summary>How long a bow or crossbow needs from one shot to the next; the swing itself may take longer.</summary>
     internal static int Pause(Player p)=>Weapon(p)?.T is {} t&&t.GearType is "BOW" or "CROSSBOW"?(int)(Weapon(p)!.T!.Field("reuse_delay")*333.0/Math.Max(1,p.getPAtkSpd())):0;
-    /// <summary>What the attack packet shows: whether shots were used and of which grade.</summary>
-    internal static byte Mark(Player p,bool used)=>used?(byte)(16|Math.Min(6,Weapon(p)?.T!.GradeLevel??0)):(byte)0;
+    /// <summary>What the attack packet shows: whether shots were used and of which grade. S80 and S84 count as S (Java getCrystalTypePlus): the client has no light for higher numbers.</summary>
+    internal static byte Mark(Player p,bool used)=>used?(byte)(16|Math.Min(5,Weapon(p)?.T!.GradeLevel??0)):(byte)0;
 
     // Skills that weapons and augmentations set off
     static IEnumerable<(Skill Skill,double Chance,string When)> Triggers(Player p)

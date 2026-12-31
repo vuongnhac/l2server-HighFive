@@ -214,3 +214,18 @@ python Tests/Tcp/party_test.py
 ```
 
 Ba bài Python cần gói pycryptodome.
+
+## Tràn số, geodata thật, giới hạn buff và lệnh gạch chéo (31/12/2026)
+
+- **P.Atk âm.** Vũ khí +50000 cộng buff tốc độ GM (7029) vượt giới hạn int. .NET đổi số quá lớn thành -2147483648, Java giữ ở mức lớn nhất. `Java.Int` làm như Java, dùng cho chỉ số, sát thương và cửa sổ trạng thái.
+- **Geodata.** tools/geodata.py chạy MapExtractor của Java và thêm điểm dò từ vị trí NPC, vì bản gốc bỏ sót vài gian nhà (ví dụ hai tiệm ở Giran). Tệp ghi giữa thân người (23,5 trên sàn, bậc 8), nên `GeoEngine.Taller` và `Creature.Settle` cộng trừ theo cỡ thân. NPC cố định lệch dưới 24 giữ vị trí trong dữ liệu.
+- **Tư thế chiến đấu.** Trước đây AUTO_ATTACK_STOP được gửi ngay khi quái chết. Nay kéo dài 15 giây sau đòn cuối, như AttackStanceTaskManager (`Pose` trong WorldSession.cs). 
+- **Ánh soulshot trên quái.** Gói Attack gửi hạng 6 cho vũ khí S80 và S84, trong khi Java gửi 5 (S) cho cả ba hạng. Người dùng thấy vũ khí hạng S có ánh sáng, vũ khí S84 thì không. `Shots.Mark` nay giới hạn ở 5, chờ xác nhận trên client.
+- **Không bắn vào quái sắp chết.** Khi đòn đang bay đủ giết mục tiêu thì chưa ra đòn tiếp (`Creature.Coming`). Đây là khác biệt có chủ ý so với Java, cần thiết vì đòn cung nỏ ở đây trúng muộn hơn.
+- **Buff.** Tối đa 20 buff (thêm theo Divine Inspiration), 12 dance/song, 12 hiệu ứng kích hoạt, 24 debuff; cái cũ nhất bị thay.
+- **Chênh lệch cấp.** Quái từ cấp 78 giảm sát thương và tăng tỉ lệ kháng với người thấp cấp hơn, theo NPC.ini. Boss và lính của boss không áp dụng.
+- **Newbie Guide.** Buff tân thủ cho người và servitor, Blessing of Protection (`World/Novices.cs`).
+- **Mang nặng.** Vượt 100% thì không đi được. Mức chậm theo tải đã có từ trước.
+- **Nói chuyện từ xa.** Bấm vào NPC ngoài 250 đơn vị thì nhân vật tự chạy tới.
+- **Lệnh người chơi.** 61 mount, 88–90 chiến tranh clan, 93 và 97 kênh chỉ huy, 99 tình trạng công thành, 100 án phạt, 114 phụ bản, 126 sinh nhật (`World/SlashReports.cs`). Nhân vật có trước bản này không lưu ngày tạo, nên sinh nhật tính từ lần chạy đầu tiên của bản mới.
+- **Kiểm thử.** Bài mới: Limits, RealLand, RealFight, RealTalk. Các bài khác chạy trên đất trống, kể cả khi máy có tệp geodata, vì vị trí của chúng là giả định. Trong `WorldPortGeo.cs`, bài về sói đổi giá trị mong đợi vì sói thấp hơn người 14 đơn vị.

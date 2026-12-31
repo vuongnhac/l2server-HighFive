@@ -171,16 +171,18 @@ internal abstract class Creature:WorldObject
     public virtual double getCollisionHeight()=>20;
     /// <summary>Base value after passive skills, buffs and debuffs.</summary>
     public double Stat(string stat)=>Effects.Modify(stat,BaseStat(stat));
-    public int getMaxHp()=>Math.Max(1,(int)Stat("maxHp"));
-    public int getMaxMp()=>Math.Max(0,(int)Stat("maxMp"));
+    public int getMaxHp()=>Math.Max(1,Java.Int(Stat("maxHp")));
+    public int getMaxMp()=>Math.Max(0,Java.Int(Stat("maxMp")));
     /// <summary>What charged shots do to the blow or spell being worked out: soulshots double, spiritshots multiply magic power by 2 or 4.</summary>
     internal (bool Soul,int Spirit) Boost=(false,1);
-    public int getPAtk()=>(int)Stat("pAtk");
-    public int getMAtk()=>(int)Stat("mAtk");
-    public int getPDef()=>Math.Max(1,(int)Stat("pDef"));
-    public int getMDef()=>Math.Max(1,(int)Stat("mDef"));
-    public int getPAtkSpd()=>Math.Max(1,(int)StatCaps.Of("pAtkSpd",Stat("pAtkSpd"),isPlayer(),isGM()));
-    public int getMAtkSpd()=>Math.Max(1,(int)StatCaps.Of("mAtkSpd",Stat("mAtkSpd"),isPlayer(),isGM()));
+    /// <summary>The harm of blows that are struck but have not landed yet.</summary>
+    internal long Coming;
+    public int getPAtk()=>Java.Int(Stat("pAtk"));
+    public int getMAtk()=>Java.Int(Stat("mAtk"));
+    public int getPDef()=>Math.Max(1,Java.Int(Stat("pDef")));
+    public int getMDef()=>Math.Max(1,Java.Int(Stat("mDef")));
+    public int getPAtkSpd()=>Math.Max(1,Java.Int(StatCaps.Of("pAtkSpd",Stat("pAtkSpd"),isPlayer(),isGM())));
+    public int getMAtkSpd()=>Math.Max(1,Java.Int(StatCaps.Of("mAtkSpd",Stat("mAtkSpd"),isPlayer(),isGM())));
     public double getRunSpeed()=>StatCaps.Of("runSpd",Stat("runSpd"),isPlayer(),isGM());
     /// <summary>Whatever changes the speed changes it for running and walking alike (Java MOVE_SPEED).</summary>
     public double getWalkSpeed()=>StatCaps.Of("runSpd",Effects.Modify("runSpd",BaseStat("walkSpd")),isPlayer(),isGM());
@@ -331,6 +333,19 @@ internal abstract class Creature:WorldObject
     (int X,int Y) trailEnd;
     /// <summary>The height at which this creature is on the same floor as another one. A place is the middle of the body.</summary>
     internal int Beside(WorldObject other)=>other is not Creature near||GeoEngine.getInstance().hasGeo(other.X,other.Y)?other.Z:other.Z+(int)Math.Round(getCollisionHeight()-near.getCollisionHeight());
+    /// <summary>
+    /// The height on the floor at a place, by geodata. Without geodata, and far from any floor, the height stays. Geodata gives where
+    /// the middle of a human body is, in steps of eight; whoever is larger or smaller stands that much higher or lower. A height
+    /// within one step is left alone, for it is known better than geodata tells.
+    /// </summary>
+    const int STEP=8;
+    internal int Settle(int x,int y,int z,int near=STEP)
+    {
+        var geo=GeoEngine.getInstance();
+        if(!geo.hasGeo(x,y)||this is Npc{T.Flying:true} or Vessel or Player{Flies:true}||isInsideZone(ZoneId.WATER)&&!isInsideZone(ZoneId.CASTLE)||ZoneManager.getInstance().InWater(x,y,z))return z;
+        int taller=GeoEngine.Taller(getCollisionHeight()),stands=geo.getHeight(x,y,z-taller)+taller;
+        return Math.Abs((long)stands-z) is var gap&&gap>near&&gap<300?stands:z;
+    }
     internal void MoveTo(WorldObject to,int offset=0)=>MoveTo(to.X,to.Y,Beside(to),offset);
     internal void MoveTo(int x,int y,int z,int offset=0)
     {
@@ -361,6 +376,7 @@ internal abstract class Creature:WorldObject
     }
     void Start(int x,int y,int z)
     {
+        z=Settle(x,y,z);
         Heading=LocationUtil.calculateHeadingFrom((double)x-X,(double)y-Y);
         Destination=new(x,y,z,Heading);StepX=X;StepY=Y;MovedAt=GameWorld.Now;if(this is Npc walker)GameWorld.Current.Wake(walker);
         broadcastPacket(new RawPacket(Packets.MoveToLocation(ObjectId,x,y,z,X,Y,Z)));
@@ -389,7 +405,7 @@ internal abstract class Creature:WorldObject
         }
         StepX+=dx*step/left;StepY+=dy*step/left;
         double from=StepX-dx*step/left,back=StepY-dy*step/left;int z=Z+(int)((goal.getZ()-Z)*step/left);
-        if(this is not (Vessel or Npc{T.Flying:true} or Player{Flies:true})&&!isInsideZone(ZoneId.WATER))z=(int)Land.Along(from,back,Z,StepX,StepY,z,goal,getCollisionHeight());
+        if(this is not (Vessel or Npc{T.Flying:true} or Player{Flies:true})&&!isInsideZone(ZoneId.WATER))z=(int)Land.Along(from,back,Z,StepX,StepY,z,goal,getCollisionHeight());z=Settle((int)StepX,(int)StepY,z);
         setXYZ((int)StepX,(int)StepY,z);
     }
     public virtual void teleToLocation(IPositionable at)=>teleToLocation(at.getX(),at.getY(),at.getZ(),at.getHeading());
@@ -410,11 +426,11 @@ internal abstract class Creature:WorldObject
     {
         var geo=GeoEngine.getInstance();bool flies=this is Npc{T.Flying:true} or Player{Flies:true};
         if(!flies)z=geo.getHeight(x,y,z);
-        if(offset<=0)return (x,y,z);
+        if(offset<=0)return (x,y,Settle(x,y,z));
         static int Aside(int at,int offset)=>(int)Math.Clamp((long)at+Rnd.get(-offset,offset),int.MinValue,int.MaxValue);
         int tx=Aside(x,offset),ty=Aside(y,offset);
         if(flies)return (tx,ty,z);
-        var at=geo.getValidLocation(x,y,z,tx,ty,z,InstanceId);return (at.getX(),at.getY(),at.getZ());
+        var at=geo.getValidLocation(x,y,z,tx,ty,z,InstanceId);return (at.getX(),at.getY(),Settle(at.getX(),at.getY(),at.getZ()));
     }
     public void teleToLocation(IPositionable at,int offset)=>teleToLocation(at.getX(),at.getY(),at.getZ(),at.getHeading(),offset);
     public void teleToLocation(IPositionable at,bool randomOffset)=>teleToLocation(at,randomOffset?PlayerConfig.MAX_OFFSET_ON_TELEPORT:0);

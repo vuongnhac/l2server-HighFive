@@ -21,7 +21,7 @@ Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng cl
 
 - **Quái thường:** mọi quái, boss, rương và lính gác ngoài đồng nằm trong thế giới chung. Mọi người thấy cùng một con, cùng vết thương, cùng xác và một lần rơi đồ. Core, Queen Ant, Orfen và Etis chỉ có một bản. Quái ban ngày và ban đêm thay nhau.
 - **Script ngoài đồng:** khoảng 118 script trong Ports/Field phản ứng với quái dùng chung. Bản cũ trong phiên chỉ còn phục vụ quái của quest.
-- **Geodata:** chép tệp `XX_YY.l2j` vào Data/geodata trước khi build. Có tầm nhìn, tìm đường, vật cản, độ cao, sát thương khi ngã, cửa đóng và các lệnh GM về địa hình. Bộ nguồn không kèm tệp geodata nào.
+- **Geodata:** tệp `XX_YY.l2j` nằm trong Data/geodata (khoảng 800 MB, không đưa vào git). Sinh lại bằng `python -X utf8 tools/geodata.py <client> <thư mục java của L2J> <bin của JDK 25>`. Có tầm nhìn, tìm đường, vật cản, độ cao, sát thương khi ngã, cửa đóng và các lệnh GM về địa hình.
 - **Mặt đất khi không có geodata:** `Data/ground.tsv`, tạo lại bằng `python -X utf8 tools/ground.py <thư mục client>` (cần numpy, chỉ đọc client).
 - **Chết và PvP:** mất kinh nghiệm, cờ PvP, karma, rơi đồ, vitality.
 - **Phụ bản:** Seven Signs, Jinia, Freya, Kamaloka, Rim Kamaloka, Zaken, Crystal Caverns, Chambers of Delusion, Dark Cloud Mansion, Mithril Mine, Nornil's Garden và ngục lâu đài.

@@ -196,7 +196,7 @@ internal sealed class NpcSpawnTemplate
         {
             // Another floor of the same building is not part of the territory.
             for(int i=0;i<100&&geo.getHeight(point) is var h&&(h<ground.Low||h>ground.High||banned.Any(b=>b.Contains(point.getX(),point.getY())));i++)point=ground.RandomPoint();
-            point.setZ(Math.Clamp(geo.getHeight(point),ground.Low,ground.High));
+            point.setZ(Math.Clamp(geo.getHeight(point),ground.Low,ground.High)+(NpcData.getInstance().getTemplate(id) is {} one?GeoEngine.Taller(one.Height):0));
         }
         point.setHeading(-1);return point;
     }
@@ -509,7 +509,7 @@ internal sealed class MinionList(Npc master)
         m.Effects.stopAllEffects();m.setLeader(master);m.InstanceId=master.InstanceId;
         var (x,y)=Around(master);var at=master.T.Flying?new Location(x,y,master.Z):GeoEngine.getInstance().getValidLocation(master.X,master.Y,master.Z,x,y,master.Z,master.InstanceId);
         m.ResetState();
-        m.X=at.getX();m.Y=at.getY();m.Z=at.getZ()+m.Beside(master)-master.Z;m.Heading=master.Heading;
+        m.X=at.getX();m.Y=at.getY();m.Z=m.Settle(m.X,m.Y,at.getZ()+m.Beside(master)-master.Z);m.Heading=master.Heading;
         m.setRandomWalking(false);m.setIsRaidMinion(master.isRaid());
         master.getMinionList().onMinionSpawn(m);
         m.Appear();

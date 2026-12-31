@@ -23,6 +23,7 @@ internal static class Ground
             else areas[cells[1]]=[..cells[2].Split(' ').Select(Read)];
         }
     }
+    internal static IReadOnlyDictionary<(int X,int Y,int Z),int> Spots=>spots;
     static int Number(string text)=>int.Parse(text,CultureInfo.InvariantCulture);
     internal static string Key(int low,int high,IEnumerable<(int X,int Y)> corners)
         =>string.Create(CultureInfo.InvariantCulture,$"{low},{high},")+string.Join(',',corners.Select(c=>string.Create(CultureInfo.InvariantCulture,$"{c.X},{c.Y}")));
@@ -34,7 +35,7 @@ internal static class Ground
     /// </summary>
     internal static int Height(Species? who,int x,int y,int z)
     {
-        if(who==null||!spots.TryGetValue((x,y,z),out int floor)||GeoEngine.getInstance().hasGeo(x,y))return z;
+        if(who==null||!spots.TryGetValue((x,y,z),out int floor))return z;
         int stands=On(floor,who.Height);if(z<stands)return stands;
         return who.Kind is "Monster" or "RaidBoss" or "GrandBoss" or "Chest"&&!who.Flying&&!ZoneManager.Wet(x,y,z)?stands:z;
     }

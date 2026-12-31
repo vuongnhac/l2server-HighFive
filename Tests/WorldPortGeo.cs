@@ -165,7 +165,7 @@ internal static partial class WorldPortChecks
             var land=new Terrain(Steppe).Ground(-10,-10,10,10,64).Wall(14,-20,14,20);
             land.Under(_=>
             {
-                var t=TestWorld.With();var wolf=Put(t,20120,land.At(0,0,150));Same(land.Level+64,wolf.getZ(),"wolf");Same(land.Level+600,Put(t,20120,land.At(0,0,600)).getZ(),"too far off to be meant");
+                var t=TestWorld.With();var wolf=Put(t,20120,land.At(0,0,150));Same(land.Level+64+GeoEngine.Taller(wolf.T.Height),wolf.getZ(),"wolf, smaller than a human");Same(land.Level+600,Put(t,20120,land.At(0,0,600)).getZ(),"too far off to be meant");
                 var s=new Seat(t,"Anna",80,land.At(0,0,64));Pass(t,500,s);s.World.teleToLocation(land.At(30,0,200));Pass(t,500,s);Same(land.Level,s.World.getZ(),"set down");
                 for(int i=0;i<60;i++){var d=new DroppedItem(Put(t,20120,land.At(12,0)),57,1,null,false);Check(d.getX()<land.At(14,0).getX(),"loot stays on this side");}
                 for(int i=0;i<30;i++){s.World.teleToLocation(land.At(12,0),200);Pass(t,100,s);Check(s.World.getX()<land.At(14,0).getX(),"beside the place but not behind the wall");}
