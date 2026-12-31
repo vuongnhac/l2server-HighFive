@@ -53,18 +53,23 @@ internal static class Esteem
     /// <summary>Starts the hour of the bonus again with what is left of it.</summary>
     internal static void Wind(Player p)
     {
+        if(p.EsteemHeld>=0){p.EsteemHeld=Math.Max(0,p.P.EsteemTime);Tell(p);return;}
         long end=p.EsteemEnds=GameWorld.Now+Math.Max(0,p.P.EsteemTime);
         if(p.P.EsteemTime>0)ThreadPool.schedule(()=>{if(p.Present&&p.EsteemEnds==end){p.P.EsteemTime=0;Tell(p);}},p.P.EsteemTime);
         Tell(p);
     }
-    internal static void Left(Player p)=>p.P.EsteemTime=Math.Max(0,p.EsteemEnds-GameWorld.Now);
+    /// <summary>The bonus goes on while a skill keeps its time from running out.</summary>
+    internal static void Hold(Player p){if(p.EsteemHeld>=0)return;p.EsteemHeld=Remaining(p);p.EsteemEnds=0;Tell(p);}
+    internal static void Release(Player p){if(p.EsteemHeld<0)return;p.P.EsteemTime=p.EsteemHeld;p.EsteemHeld=-1;Wind(p);}
+    static long Remaining(Player p)=>p.EsteemHeld>=0?p.EsteemHeld:Math.Max(0,p.EsteemEnds-GameWorld.Now);
+    internal static void Left(Player p)=>p.P.EsteemTime=Remaining(p);
     static void Gain(Player p,int count)
     {
         p.P.EsteemLeft=Math.Min(MOST,p.P.EsteemLeft+count);p.sendPacket(new SystemMessage(M.YOU_OBTAINED_S1_RECOMMENDATION_S).addInt(count));p.Changed();
     }
-    static int Seconds(Player p)=>(int)Math.Max(0,(p.EsteemEnds-GameWorld.Now)/1000);
+    static int Seconds(Player p)=>(int)(Remaining(p)/1000);
     /// <summary>Percent of additional experience while the hourglass runs.</summary>
-    internal static int Percent(Player p)=>p.P.Esteem==0||p.EsteemEnds<=GameWorld.Now?0:bonus[Math.Min(bonus.Length-1,p.getLevel()/10)][(Math.Min(100,p.P.Esteem)-1)/10];
+    internal static int Percent(Player p)=>p.P.Esteem==0||Remaining(p)<=0?0:bonus[Math.Min(bonus.Length-1,p.getLevel()/10)][(Math.Min(100,p.P.Esteem)-1)/10];
     internal static double Rate(Player? p)=>p==null?1:1+Percent(p)/100.0;
     internal static void Tell(Player p){int left=Seconds(p);p.Post(WorldPackets.Extended(ServerPackets.EX_VOTE_SYSTEM_INFO,p.P.EsteemLeft,p.P.Esteem,left,Percent(p),left>0?0:10));}
     internal static void Set(Player p,int have){p.P.Esteem=Math.Clamp(have,0,MOST);p.broadcastUserInfo();Tell(p);}

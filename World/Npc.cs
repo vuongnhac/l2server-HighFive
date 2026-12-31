@@ -20,6 +20,13 @@ internal class Npc:Creature
     internal long LastDamaged,SpawnTime;
     internal int KillDelay=5000;
     internal int Spoiler;
+    /// <summary>What the spoiled corpse still holds.</summary>
+    internal virtual (int Id,long Count)[]? Sweep {get;set;}
+    /// <summary>A chest opened with a key gives its treasure and no experience.</summary>
+    internal virtual bool Unlocked {get;set;}
+    long rots;
+    /// <summary>Milliseconds until the corpse vanishes.</summary>
+    internal virtual long CorpseLeft=>rots-GameWorld.Now;
     /// <summary>The seed someone tries to sow here, who does, whether it took root and the fruit it bears.</summary>
     internal Seed? Seed;
     internal int Seeder;
@@ -106,7 +113,9 @@ internal class Npc:Creature
     public override double BaseStat(string stat)=>stat switch
     {
         "maxHp"=>T.Hp,"maxMp"=>T.MaxMp,"pAtk"=>T.Power,"mAtk"=>T.MagicPower,"pDef"=>T.Defense,"mDef"=>T.MagicDefense,
-        "pAtkSpd"=>T.Speed,"mAtkSpd"=>T.CastSpeed,"runSpd"=>T.Run,"walkSpd"=>T.Walk,"regHp"=>T.HpRegen,"regMp"=>T.MpRegen,_=>0
+        "pAtkSpd"=>T.Speed,"mAtkSpd"=>T.CastSpeed,"runSpd"=>T.Run,"walkSpd"=>T.Walk,"regHp"=>T.HpRegen,"regMp"=>T.MpRegen,
+        "accCombat"=>Math.Sqrt(T.Dex)*6+T.Level+Math.Max(0,T.Level-77)+Math.Max(0,T.Level-69),"rEvas"=>Math.Sqrt(T.Dex)*6+T.Level+(T.Level>=70?(T.Level-69)*(T.Level>=78?1.2:1):0),
+        "critRate"=>T.Critical*10*GearData.Bonus("DEX",T.Dex),"mCritRate"=>10*GearData.Bonus("WIT",T.Wit),_=>0
     };
     public override bool isNpc()=>true;
     public override bool isAttackable()=>T.Hostile||T.Kind is "FriendlyMob" or "Guard" or "Defender" or "FortCommander" or "FeedableBeast" or "TamedBeast" or "L2Monster" or "Block";
@@ -193,7 +202,7 @@ internal class Npc:Creature
         }
         if(getAI().getIntention()==Intention.IDLE)getAI().setIntentionActive();
     }
-    public long getHating(Creature? who)=>who==null?0:Hate.GetValueOrDefault(who)?.Hate??0;
+    public virtual long getHating(Creature? who)=>who==null?0:Hate.GetValueOrDefault(who)?.Hate??0;
     /// <summary>Java forgets a target outside the 2048-wide map regions around the unit; without it a boss would chase someone across the world.</summary>
     bool InSurroundingRegion(Creature c)=>Math.Abs((X>>11)-(c.X>>11))<=1&&Math.Abs((Y>>11)-(c.Y>>11))<=1;
     public Creature? getMostHated()
@@ -201,7 +210,7 @@ internal class Npc:Creature
         foreach(var gone in Hate.Keys.Where(c=>c.isDead()||!c.Present||c.InstanceId!=InstanceId||!InSurroundingRegion(c)).ToArray())Hate[gone].Hate=0;
         return Hate.Values.Where(i=>i.Hate>0).MaxBy(i=>i.Hate)?.getAttacker();
     }
-    public void stopHating(Creature? who){if(who!=null&&Hate.TryGetValue(who,out var info))info.Hate=0;}
+    public virtual void stopHating(Creature? who){if(who!=null&&Hate.TryGetValue(who,out var info))info.Hate=0;}
     public void reduceHate(Creature? who,long amount)
     {
         if(who==null){foreach(var i in Hate.Values)i.Hate+=amount;}
@@ -211,7 +220,7 @@ internal class Npc:Creature
             if(getAI() is NpcAI calm)calm.GlobalAggro=-25;clearAggroList();getAI().setIntentionActive();setWalking();
         }
     }
-    public void clearAggroList(){Hate.Clear();Overhit=0;}
+    public virtual void clearAggroList(){Hate.Clear();Overhit=0;}
 
     internal override void ReduceHp(double amount,Creature? attacker,Skill? skill,bool overTime)
     {
@@ -239,11 +248,12 @@ internal class Npc:Creature
     {
         if(isDead()||T.Kind=="Block")return false;
         var player=killer?.asPlayer();
+        if(Spoiler!=0)Sweep=Rewards.Spoil(T);
         base.doDie(killer);
         getAI().Dead();Fallen?.Invoke();
         cancelDespawn();
         if(isRaid()&&!isRaidMinion()&&killer?.asPlayer() is {} slayer)RaidFame.Won(slayer,this);
-        if(isAttackable()&&killer!=null&&!noReward)Rewards.Distribute(this,killer);
+        if(Unlocked)Rewards.Roll(this,player);else if(isAttackable()&&killer!=null&&!noReward)Rewards.Distribute(this,killer);
         if(player!=null&&isAttackable())
         {
             bool summon=killer!.isSummon();
@@ -255,7 +265,7 @@ internal class Npc:Creature
         leader?.getMinionList().onMinionDie(this,NpcConfig.MINIONS_RESPAWN_TIME.TryGetValue(getId(),out int back)?back*1000:-1);
         minions?.onMasterDie(false);
         long corpse=(T.CorpseTime+(Spoiler!=0?NpcConfig.SPOILED_CORPSE_EXTEND_TIME:0))*1000L;
-        DecayTask=ThreadPool.schedule(()=>onDecay(),Math.Max(1,corpse));
+        rots=GameWorld.Now+corpse;DecayTask=ThreadPool.schedule(()=>onDecay(),Math.Max(1,corpse));
         return true;
     }
     public virtual void onDecay()
@@ -309,7 +319,7 @@ internal class Npc:Creature
     /// <summary>Everything a unit forgets when it comes back.</summary>
     internal void ResetState()
     {
-        Effects.stopAllEffects();Hate.Clear();Seen.Clear();Overhit=0;Spoiler=0;Seed=null;Seeder=0;Sown=false;Crop=null;KillDelay=5000;Target=null;
+        Effects.stopAllEffects();Hate.Clear();Seen.Clear();Overhit=0;Spoiler=0;Sweep=null;Unlocked=false;Seed=null;Seeder=0;Sown=false;Crop=null;KillDelay=5000;Target=null;
         variables.Clear();QuestVars.Clear();QuestHelpers.Clear();coreDisabled=false;canReturn=true;seesSilent=false;setInvul(false);setInvisible(false);base.setImmobilized(false);
         randomWalk=T.RandomWalk&&T.CanMove;setUndying(T.Undying);scriptValue=0;displayEffect=0;radius=height=null;Running=false;
         enableAllSkills();ParalyzedUntil=0;summoner=null;summoned.Clear();

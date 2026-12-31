@@ -7,7 +7,7 @@ internal sealed class DoorTemplate
     internal readonly int Id,X,Y,Z,Low,High,Level,Child,Emitter,Hall,OpenTime,CloseTime,RandomTime,ReopenTime,Hp,PDef,MDef,MasterOpen,MasterClose;
     internal readonly string Name;
     internal readonly string? Group,Method;
-    internal readonly bool Open,Targetable,ShowHp,Wall;
+    internal readonly bool Open,Targetable,ShowHp,Wall,Stealth;
     internal DoorTemplate(XElement e)
     {
         int I(string? part,string key,int fallback)=>(int)((double?)(part==null?e:e.Element(part))?.Attribute(key)??fallback);
@@ -15,7 +15,7 @@ internal sealed class DoorTemplate
         Low=I("nodes","nodeZ",0);X=I("location","x",0);Y=I("location","y",0);Z=Math.Min(I("location","z",0),Low);High=Low+I("location","height",0);
         Hp=I("stats","baseHpMax",1);PDef=I("stats","basePDef",1);MDef=I("stats","baseMDef",1);
         var status=e.Element("status");
-        Targetable=(bool?)status?.Attribute("targetable")??true;ShowHp=(bool?)status?.Attribute("showHp")??true;Wall=(bool?)status?.Attribute("isWall")==true;
+        Targetable=(bool?)status?.Attribute("targetable")??true;ShowHp=(bool?)status?.Attribute("showHp")??true;Wall=(bool?)status?.Attribute("isWall")==true;Stealth=(bool?)status?.Attribute("isStealth")==true;
         var open=e.Element("openStatus");
         Open=(string?)open?.Attribute("default")=="open";Method=(string?)open?.Attribute("openMethod");
         OpenTime=I("openStatus","openTime",0);CloseTime=I("openStatus","closeTime",-1);RandomTime=I("openStatus","randomTime",-1);ReopenTime=I("openStatus","reopenTime",0);
@@ -61,6 +61,9 @@ internal sealed class Door:Creature
     public void setTargetable(bool v){targetable=v;broadcastStatusUpdate();}
     public bool isShowHp()=>t.ShowHp;
     public bool isWall()=>t.Wall;
+    internal bool Stealthy=>t.Stealth;
+    /// <summary>A hidden door shows itself to whoever searches for it.</summary>
+    internal void Reveal(){if(!t.Stealth)return;mesh=1;setTargetable(t.Method is not (null or "NONE"));}
     public int getMeshIndex()=>mesh;
     public void setMeshIndex(int v)=>mesh=v;
     public int getEmitter()=>t.Emitter;

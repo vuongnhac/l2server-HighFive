@@ -152,11 +152,11 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
     }
     bool Hostile(Creature c)
     {
-        if(c.isDead()||c.isInvul()&&c is Npc||c.isInvisible()||c==npc)return false;
+        if(c.isDead()||c.isInvul()&&c is Npc||c.isInvisible()||c==npc||c is Player{Feigning:true}||npc.Effects.Has(EffectFlag.PASSIVE))return false;
         if(Math.Abs(npc.Z-c.Z)>400)return false;
         if(c is Player p)
         {
-            if(!npc.isSeeThroughSilentMove()&&!npc.isRaid()&&p.isAffectedBySkill(221))return false;
+            if(!npc.isSeeThroughSilentMove()&&!npc.isRaid()&&(p.isAffectedBySkill(221)||p.Effects.Has(EffectFlag.SILENT_MOVE)))return false;
             if(npc.T.Kind is "Guard" or "FriendlyMob" or "Defender" or "FortCommander")return npc.T.Kind=="Defender"&&p.IsBesieger(npc)||p.getKarma()>0;
             return npc.isAggressive();
         }
@@ -365,48 +365,3 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
     bool SkillChance()=>Rnd.get(100)<Rnd.get(npc.T.MinSkillChance,npc.T.MaxSkillChance);
 }
 
-/// <summary>Physical and magical damage, following Formulas.java for template stats.</summary>
-internal static class Combat
-{
-    internal static double Physical(Creature from,Creature to,Skill? skill,bool critical)
-    {
-        double facing=from.isBehind(to)?1.2:1;
-        double power=from.getPAtk()*(from.Boost.Soul?2:1)+(skill?.getPower()??0);
-        double damage=critical?2*power*77/to.getPDef():76*power*facing/to.getPDef();
-        damage*=Attribute(from,to,skill)*(1+(Rnd.nextDouble()*2-1)*.1);
-        return Math.Max(1,damage);
-    }
-    /// <summary>Blows fed by energy charges carry their own power; the charges they burn add a fifth each after the first.</summary>
-    internal static double Energy(Creature from,Creature to,Skill skill,double power)=>
-        Math.Max(1,(from.getPAtk()+power)*(from.Boost.Soul?2:1)*(1+Math.Max(0,skill.Charges-1)*.2)*77/to.getPDef()*Attribute(from,to,skill));
-    internal static double Magical(Creature from,Creature to,Skill skill,bool critical)
-    {
-        double damage=91*Math.Sqrt(Math.Max(1,from.getMAtk())*from.Boost.Spirit)/to.getMDef()*skill.getPower();
-        if(critical)damage*=from.isPlayer()&&to.isPlayer()?2.5:3;
-        return Math.Max(1,damage*Attribute(from,to,skill));
-    }
-    static double Attribute(Creature from,Creature to,Skill? skill)=>skill==null||skill.AttributeType=="NONE"?1:
-        Math.Clamp(1+(skill.AttributeValue-to.Stat(skill.AttributeType.ToLowerInvariant()+"Res"))/500.0,.7,1.7);
-    internal static void AutoAttack(Creature from,Creature to)
-    {
-        var player=from as Player;
-        if(player!=null&&!Shots.Draw(player)){player.Session.Halt();return;}
-        int interval=(int)Math.Clamp(500000.0/from.getPAtkSpd(),200,5000);
-        from.AttackEnds=GameWorld.Now+interval+(player==null?0:Shots.Pause(player));
-        from.Heading=from.calculateHeadingTo(to);
-        var summon=from as Summon;
-        bool critical=player==null&&summon==null?Rnd.get(100)<4:Shots.Critical(from.Stat("critRate"));
-        bool soul=player!=null?Shots.Spend(player,Shots.SOUL):summon!=null&&BeastShots.Spend(summon,Shots.SOUL);
-        from.Boost=(soul,1);int damage=(int)Physical(from,to,null,critical);from.Boost=(false,1);
-        from.broadcastPacket(new RawPacket(Packet(51,from.ObjectId,to.ObjectId,damage,(byte)((critical?32:0)|(player==null?soul?16:0:Shots.Mark(player,soul))),from.X,from.Y,from.Z,(short)0,to.X,to.Y,to.Z)));
-        ThreadPool.schedule(()=>
-        {
-            if(from.isDead()||!from.Present||to.isDead()||!to.Present||from.InstanceId!=to.InstanceId)return;
-            from.Effects.OnDamageDealt(to,damage);
-            summon?.Report(to,damage,critical);
-            to.reduceCurrentHp(damage,from,null);
-            if(player!=null)Shots.Struck(player,to,critical);
-        },interval/2);
-        if(player!=null)Shots.Recharge(player,true,false);else if(summon!=null)BeastShots.Recharge(summon.Owner,true,false);
-    }
-}

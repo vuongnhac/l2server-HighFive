@@ -84,7 +84,39 @@ internal static class Rewards
         if(amount<=0||ItemData.getInstance().getTemplate(item)==null)return null;
         return new(npc,item,amount,to,npc.isRaid());
     }
-    internal static void Roll(Npc npc,Player? to)=>Roll(npc,npc.T,to);
+    internal static void Roll(Npc npc,Player? to)=>Roll(npc,Table(npc.T,npc.Unlocked),to);
+    /// <summary>A treasure chest that was broken open instead of unlocked holds poorer things.</summary>
+    internal static Species Table(Species chest,bool unlocked)
+    {
+        if(chest.Kind!="Chest"||unlocked)return chest;
+        int other=chest.Id switch
+        {
+            >=18265 and <=18286=>chest.Id+3536,18287 or 18288=>21671,18289 or 18290=>21694,18291 or 18292=>21717,18293 or 18294=>21740,18295 or 18296=>21763,18297 or 18298=>21786,_=>chest.Id
+        };
+        return Zone.Types.GetValueOrDefault(other)??chest;
+    }
+    /// <summary>What a spoiled monster leaves for the one who searches it, null when there is nothing.</summary>
+    internal static (int Id,long Count)[]? Spoil(Species of)
+    {
+        var all=of.Spoils.Where(l=>Rnd.nextDouble()*100<l.Probability).Select(l=>(l.Id,(long)Rnd.get(l.Min,l.Max))).Where(l=>l.Item2>0).ToArray();
+        return all.Length>0?all:null;
+    }
+    /// <summary>Whether a player may search a corpse: who spoiled it may, and the party.</summary>
+    internal static bool Spoiled(Player p,Npc corpse,bool tell)
+    {
+        if(corpse.Spoiler==p.ObjectId||p.Q.Group is {} group&&group.Members.Any(m=>m.getObjectId()==corpse.Spoiler))return true;
+        if(tell)p.sendPacket(SystemMessageId.THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER);
+        return false;
+    }
+    internal static bool Room(Player p,(int Id,long Count)[] loot,bool tell)
+    {
+        var bag=p.getInventory();
+        SystemMessageId? why=!bag.validateCapacity((int)loot.Sum(l=>!ItemStack.Stackable(l.Id)?l.Count:p.P.Bag.GetValueOrDefault(l.Id)==0?1:0))?SystemMessageId.YOUR_INVENTORY_IS_FULL
+            :!bag.validateWeight(loot.Sum(l=>(ItemData.getInstance().getTemplate(l.Id)?.getWeight()??0)*l.Count))?SystemMessageId.YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT:null;
+        if(why is {} said&&tell)p.sendPacket(said);
+        return why==null;
+    }
+    internal static void Hand(Player p,int id,long count,WorldObject from){if(!PartyLoot.Share(p,id,count,null,from))p.addItem(ItemProcessType.LOOT,id,count,from,true);}
     internal static void Roll(Npc npc,Species table,Player? to)
     {
         if(to==null)return;

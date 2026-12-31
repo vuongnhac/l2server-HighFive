@@ -56,6 +56,13 @@ def report(name,skill,me,out):
     assert hit-LEAD-SLACK/3<=wait<=hit-LEAD+SLACK,(name,'launched after',wait,'of',hit)
     assert not any(b[0] in (0,8) and word(b,1)==word(use[0][1],5) for t,b in out if t<launch[0][0]),(name,'target gone before the launch')
 
+RHAND=5
+def items(node):
+    """Every item stack written anywhere in a saved character."""
+    for v in node.values() if isinstance(node,dict) else node if isinstance(node,list) else ():
+        if isinstance(v,dict) and 'Oid' in v:yield v
+        yield from items(v)
+
 def main(folder):
     accounts=Path(folder)/'accounts.json'
     with host(folder) as ports, game(ports[1],273) as s:
@@ -70,6 +77,10 @@ def main(folder):
     data=json.loads(accounts.read_text('utf-8'))
     for hero in data['tester']['Heroes']:
         hero['Progress'].update({'Learned':{'100':1,'78':1} if hero['Job']==0 else {'1068':1,'1184':1},'PowerStrike':hero['Job']==0,'Xp':1000000})
+        # A stunning blow needs a blunt weapon: a club (4) takes the place of what the fighter starts with.
+        if hero['Job']==0:
+            for i in items(hero['Progress']):
+                if i.get('Slot')==RHAND:i['Id']=4
     accounts.write_text(json.dumps(data),'utf-8')
     with host(folder) as ports, game(ports[1],273) as s:
         send(s,login(ports));recv(s,9)

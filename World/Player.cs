@@ -18,6 +18,8 @@ internal interface IWorldSession
     void Used(Skill skill,Creature on);
     int Hp {get;set;}
     int Mp {get;set;}
+    /// <summary>Whether the character is on its way somewhere.</summary>
+    bool Moving {get;}
     int MaxHp {get;}
     /// <summary>The farthest single step the client may take.</summary>
     int Reach {get;}
@@ -70,7 +72,7 @@ internal sealed class Item(ItemStack stack)
     public EtcItem getTemplate()=>new(stack.Id);
     public string getItemType()=>new HighFiveQuests.Item(stack.Id).getItemType().ToString();
 }
-internal sealed class Player:Creature
+internal sealed partial class Player:Creature
 {
     internal readonly HighFiveQuests.Player Q;
     internal IWorldSession Session;
@@ -84,6 +86,8 @@ internal sealed class Player:Creature
     internal bool Leaving;
     /// <summary>When the bonus for recommendations runs out.</summary>
     internal long EsteemEnds;
+    /// <summary>What is left of the hourglass while a skill holds it, -1 while it runs.</summary>
+    internal long EsteemHeld=-1;
     /// <summary>The film the client is showing.</summary>
     internal int Film {get=>Q.Film;set=>Q.Film=value;}
     /// <summary>The place a skill is thrown at.</summary>
@@ -133,12 +137,13 @@ internal sealed class Player:Creature
     internal Npc? Folk;
     internal bool Sitting {get;private set;}
     internal bool Walking {get;private set;}
-    internal void SitDown()
+    /// <param name="bySkill">The skill that makes one sit is still being cast at that moment.</param>
+    internal void SitDown(bool bySkill=false)
     {
-        if(Sitting||isDead()||isCastingNow())return;
+        if(Sitting||isDead()||!bySkill&&isCastingNow())return;
         Sitting=true;Session.Halt();Target=null;Pose(0);
     }
-    internal void StandUp(){if(!Sitting)return;Sitting=false;Pose(1);}
+    internal void StandUp(){if(!Sitting)return;Sitting=false;Pose(1);Effects.OnStood();}
     void Pose(int type)=>broadcastPacket(new RawPacket(Packet((int)ServerPackets.CHANGE_WAIT_TYPE,ObjectId,type,X,Y,Z)));
     internal void Pace(bool walk){if(Walking==walk)return;Walking=walk;Running=!walk;broadcastPacket(new RawPacket(Packet((int)ServerPackets.CHANGE_MOVE_TYPE,ObjectId,walk?0:1,0)));Changed();}
     public int getMaxLoad()=>Math.Max(1,(int)Stat("weightLimit"));
@@ -235,6 +240,7 @@ internal sealed class Player:Creature
         if(by.asPlayer() is not {} other||other.Q.Group!=null&&other.Q.Group==Q.Group)return false;
         if(isOnEvent())return team!=other.team;
         if(isInsideZone(ZoneId.PEACE))return false;
+        if(Flagged)return true;
         if(getSiegeState() is >0 and var state&&isInSiege()&&other.isInSiege()&&(state!=other.getSiegeState()||state==1&&TerritoryWarManager.getInstance().isTWInProgress()))return true;
         if(getClan() is {} clan&&other.getClan() is {} theirs)
         {
@@ -255,11 +261,9 @@ internal sealed class Player:Creature
     public override double getCurrentMp()=>Session.Mp;
     public override void setCurrentHp(double v){Session.Hp=(int)Math.Clamp(v,0,Session.MaxHp);if(DuelId!=0)Duels.Show(this);}
     public override void setCurrentMp(double v){Session.Mp=(int)Math.Clamp(v,0,Session.MaxMp);if(DuelId!=0)Duels.Show(this);}
-    // Combat points are not tracked by the session, so there is nothing to refill.
-    public void setCurrentCp(double v){}
-    public int getMaxCp()=>0;
     public override bool isDead()=>Session.Hp<=0;
-    public bool isAlikeDead()=>isDead();
+    public bool isAlikeDead()=>isDead()||Feigning;
+    internal override string Gait=>Sitting?"SITTING":!Session.Moving?"STANDING":Walking?"WALKING":"RUNNING";
     public override bool isInCombat()=>Q.Fighting||GameWorld.Now<FightUntil;
     internal long FightUntil;
     public override void setInstanceId(int id)
@@ -337,7 +341,7 @@ internal sealed class Player:Creature
         Changed();return true;
     }
     public bool destroyItem(ItemProcessType process,Item item,WorldObject? source,bool message)=>destroyItem(process,item,item.getCount(),source,message);
-    public void addExpAndSp(double xp,double sp){P.Xp+=(long)xp;P.Sp+=(int)sp;Changed();}
+    public void addExpAndSp(double xp,double sp){P.Xp+=(long)xp;P.Sp+=(int)sp;Savour(xp,(Aim() as Npc)?.ObjectId??0);Changed();}
     public Item? getActiveWeaponInstance()=>P.Bag.Worn(Doll.RHAND) is {} held?new(held):Q.getActiveWeaponInstance() is {} w?new(w.Id,1L):null;
     public bool isInParty()=>Q.Group!=null;
     public Party? getParty()=>Q.Group is {} g?new(g):null;
@@ -479,8 +483,10 @@ internal sealed class Player:Creature
         }
         return fresh;
     }
-    public TrapNpc? getTrap()=>null;
-    public CubicList getCubicList()=>new();
+    internal TrapNpc? Trap;
+    public TrapNpc? getTrap()=>Trap;
+    CubicList? cubics;
+    public CubicList getCubicList()=>cubics??=new(this);
     public void stopAllEffectsNotStayOnSubclassChange()=>stopAllEffects();
 
     // Classes
@@ -526,6 +532,7 @@ internal sealed class Player:Creature
         if(isDead()||isInvul()||amount<=0||DuelId!=0&&!Duels.Struck(this,attacker)||!OlympiadRules.Struck(this,attacker,amount,overTime))return;
         FightUntil=GameWorld.Now+15000;
         if(!overTime)Effects.OnDamaged(attacker,amount);
+        amount=Spread(amount,attacker,overTime);
         double left=getCurrentHp()-amount;
         if(overTime&&left<1)left=1;
         if(DuelId!=0&&left<.5){Session.Hp=1;Duels.Beaten(this,attacker);Duels.Show(this);return;}
@@ -533,6 +540,7 @@ internal sealed class Player:Creature
         if(InOlympiad&&left<.5){Session.Hp=0;Session.Halt();abortCast();abortAttack();return;}
         Session.Hp=(int)Math.Max(0,left);
         if(DuelId!=0)Duels.Show(this);
+        if(Feigning)Arise();
         if(Sitting&&Stall==null)StandUp();
         foreach(var beast in TrainedBeasts.ToArray())beast.onOwnerGotAttacked(attacker);
         if(Session.Hp<=0)Fall(attacker);
@@ -546,7 +554,7 @@ internal sealed class Player:Creature
     internal void Fall(Creature? killer)
     {
         Barter.Cancel(this);Stores.Close(this);Sitting=false;Desk.EndEnchant();
-        DiedAt=GameWorld.Now;Effects.OnDeath();Target=null;
+        DiedAt=GameWorld.Now;Feigning=false;Effects.OnDeath();Target=null;setCurrentCp(0);
         Session.Defeated(killer);
         GameWorld.Current.Creatures.Raise(EventType.ON_CREATURE_DEATH,this,new OnCreatureDeath(killer,this));
         getWorldInstance()?.onDeath(this);
@@ -672,8 +680,6 @@ internal sealed class PlayerWarehouse(Player p)
     public Item? getItemByObjectId(int id)=>Bag.Find(id) is {} i?new(i):null;
     public Item? destroyItem(ItemProcessType process,Item? item,long count,Player owner,object? source)=>item!=null&&Bag.Take(item.Stack,count)!=null?item:null;
 }
-/// <summary>Cubics are not part of the session, so the list is always empty.</summary>
-internal sealed class CubicList:List<object>{public void stopAll()=>Clear();}
 internal sealed record Party(HighFiveQuests.Party Inner)
 {
     public List<Player> getMembers()=>Inner.Members.Select(GameWorld.Current.Of).OfType<Player>().ToList();

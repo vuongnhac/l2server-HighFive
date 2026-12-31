@@ -149,7 +149,9 @@ internal sealed partial class Adventure
         m.Aggro=false;m.Respawn=m.NoRespawn?long.MaxValue:now+HellboundSpawns.Delay(m.Home);
         bool mine=target==m;m.OwnHarm=m.CompanionHarm=0;
         if(mine){Stop();target=null;}
-        await send(Packet(0,m.Id,new int[7]));
+        if(preys.GetValueOrDefault(m)?.Spoiler is >0 and var who&&m.Spoiler==0)m.Spoiler=who;
+        m.Sweep=avatar!=null&&m.Spoiler!=0?W.Rewards.Spoil(m.T):null;
+        await send(Packet(0,m.Id,0,0,0,0,m.Sweep==null?0:1,0,0));
         if(mine)await send(Packet(38,h.Id));
         var p=h.Progress;
         p.Hellbound.Kill(m.T.Id);
@@ -157,10 +159,10 @@ internal sealed partial class Adventure
         if(m.T.Id==29163)scene.Globals.TiatDefeated(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         if(avatar!=null)
         {
-            var (xp,sp)=W.Rewards.Divide(avatar,Math.Max(0,m.T.Xp),Math.Max(0,m.T.Sp));p.Xp+=xp;p.Sp+=(int)sp;
+            var (xp,sp)=m.Unlocked?(0,0):W.Rewards.Divide(avatar,Math.Max(0,m.T.Xp),Math.Max(0,m.T.Sp));p.Xp+=xp;p.Sp+=(int)sp;avatar.Savour(xp,m.Id);
         }
         else {p.Xp+=DragonPet.Award(player,Penitent.Award(player,Math.Max(0,m.T.Xp)));p.Sp+=Math.Max(0,m.T.Sp);}
-        foreach(var group in m.T.Drops)
+        foreach(var group in W.Rewards.Table(m.T,m.Unlocked).Drops)
         {
             if(Random.Shared.NextDouble()*100>=group.Chance)continue;
             double roll=Random.Shared.NextDouble()*100;
@@ -176,7 +178,9 @@ internal sealed partial class Adventure
             }
         }
         // The corpse stays for a while, or the client has nothing left to show the last blow on.
-        corpses[m.Id]=now+(m.T.CorpseTime>0?m.T.CorpseTime:7)*1000L;
+        corpses[m.Id]=now+((m.T.CorpseTime>0?m.T.CorpseTime:7)+(m.Spoiler!=0?W.NpcConfig.SPOILED_CORPSE_EXTEND_TIME:0))*1000L;
+        Forget(m.Id);lastFallen=m.Id;
+        if(avatar!=null)carcasses[m.Id]=new(m,this,avatar){Spoiler=m.Spoiler};
         foreach(var q in scripts.Where(q=>q.Kills.Contains(m.T.Id)&&(Active(q)||q.Id is 457 or 508 or 509 or 510)))
             q.onKill(scene.Wrap(m),player,summon);
         if(player.Guild?.getLeader().Online is {} leader&&leader!=player)leader.Dirty=true;
@@ -199,16 +203,26 @@ internal sealed partial class Adventure
         int spirit=!magic||avatar==null?1:W.Shots.Spend(avatar,W.Shots.BLESSED)?4:W.Shots.Spend(avatar,W.Shots.SPIRIT)?2:1;
         int damage=magic?Math.Max(1,(int)(91*Math.Sqrt(Sheet.Total("mAtk")*spirit)*12/Math.Max(1,m.T.MagicDefense)*(crit?2:1))):
             Damage(player.Auras.Modify("pAtk",Sheet.Total("pAtk")*(soul?2:1)+(powerStrike?30:0),now),m.Auras.Modify("pDef",m.T.Defense,now),crit);
-        if(!magic)damage+=player.TrialPower(m.T.Id);
+        int mark=crit?32:0;var opponent=magic||powerStrike?null:AsPrey(m);
+        if(opponent!=null&&avatar!=null)
+        {
+            // An ordinary blow goes by the same rules as in the shared world; only what quests lend stays with the session.
+            double own=Sheet.Total("pAtk");avatar.Boost=(soul,1);
+            (damage,crit,mark)=W.Combat.Swing(avatar,opponent);avatar.Boost=(false,1);
+            damage=(int)(damage*player.Auras.Modify("pAtk",own,now)/Math.Max(1,own));
+        }
+        bool astray=mark==W.Combat.MISSED;
+        if(!magic&&!astray)damage+=player.TrialPower(m.T.Id);
         if(m.Invulnerable)damage=0;
         if(!magic&&m.ReflectUntil>now)
         {
             hp=Math.Max(1,hp-Math.Min(m.Hp,damage)/5);
             await send(Health(h.Id,hp,TopHp));
         }
-        if(!magic)await send(Packet(51,h.Id,m.Id,damage,(byte)((crit?32:0)|(avatar==null?0:W.Shots.Mark(avatar,soul))),h.X,h.Y,h.Z,(short)0,m.X,m.Y,m.Z));
+        if(!magic)await send(Packet(51,h.Id,m.Id,damage,(byte)(mark|(avatar==null?0:W.Shots.Mark(avatar,soul))),h.X,h.Y,h.Z,(short)0,m.X,m.Y,m.Z));
         if(avatar!=null)W.Shots.Recharge(avatar,!magic,magic);
-        if(wait>0){blow=new(m,damage,now+wait,h.Progress.QuestWeapon);return;}
+        if(wait>0){blow=new(m,astray?ASTRAY:damage,crit,now+wait,h.Progress.QuestWeapon);return;}
+        if(opponent!=null){await Meet(h,m,now,astray?ASTRAY:damage,crit,h.Progress.QuestWeapon);return;}
         await Harm(h,m,now,damage,magic?new Skill(1177,1):powerStrike?new Skill(3,1):null,false,powerStrike?Math.Max(0,damage-m.Hp):0,magic?0:h.Progress.QuestWeapon);
     }
     public async Task Tick(Hero h,long now)
@@ -306,7 +320,10 @@ internal sealed partial class Adventure
             var rival=m.Aggro?Rival(m):null;
             var (fx,fy,fz)=rival==null?(h.X,h.Y,h.Z):(rival.X,rival.Y,rival.Z);
             double distance=double.Hypot((double)m.X-fx,(double)m.Y-fy);
-            if(!m.Aggro && !Dead && (m.DetectSilent||!player.isAffectedBySkill(221)) && m.T.Aggro>0 && distance<m.T.Aggro && Math.Abs(h.Z-m.Z)<180)
+            // Nobody hunts what it takes for dead or cannot see.
+            bool lost=avatar!=null&&(avatar.Feigning||avatar.isInvisible());
+            if(lost&&m.Aggro&&rival==null){m.OwnHarm=0;m.Aggro=false;await send(Packet(38,m.Id));}
+            if(!m.Aggro && !lost && !Dead && (m.DetectSilent||avatar?.Effects.Has(W.EffectFlag.SILENT_MOVE)!=true) && (m.DetectSilent||!player.isAffectedBySkill(221)) && m.T.Aggro>0 && distance<m.T.Aggro && Math.Abs(h.Z-m.Z)<180)
             {
                 m.Aggro=true;m.Next=now+750;await send(Packet(37,m.Id));
             }
@@ -335,10 +352,21 @@ internal sealed partial class Adventure
                 bool crit=Random.Shared.Next(100)<4;
                 if(rival!=null)
                 {
-                    int bite=Damage(m.Auras.Modify("pAtk",m.AttackPower(now),now),rival.getPDef(),crit);
-                    await send(Hit(m.Id,rival.ObjectId,bite,crit,m.X,m.Y,m.Z,rival.X,rival.Y,rival.Z));
-                    if(AsPrey(m) is {} biter)rival.reduceCurrentHp(bite,biter,null);
+                    if(AsPrey(m) is not {} biter)continue;
+                    var (bite,_,how)=W.Combat.Swing(biter,rival);
+                    await send(Packet(51,m.Id,rival.ObjectId,bite,(byte)how,m.X,m.Y,m.Z,(short)0,rival.X,rival.Y,rival.Z));
+                    if(how!=W.Combat.MISSED){rival.reduceCurrentHp(bite,biter,null);W.Combat.Aftermath(biter,rival,bite);}
                     continue;
+                }
+                if(avatar!=null&&AsPrey(m) is {} hunter)
+                {
+                    var (hurt,_,how)=W.Combat.Swing(hunter,avatar);double guard=avatar.getPDef();
+                    hurt=(int)(hurt*guard/Math.Max(1,player.Auras.Modify("pDef",guard,now)*(1-0.1*player.TarLevel(now))));
+                    await send(Packet(51,m.Id,h.Id,hurt,(byte)how,m.X,m.Y,m.Z,(short)0,h.X,h.Y,h.Z));
+                    if(how==W.Combat.MISSED){avatar.Effects.OnAvoided(hunter);continue;}
+                    W.Combat.Break(avatar,hurt);avatar.reduceCurrentHp(hurt,hunter,null);W.Combat.Aftermath(hunter,avatar,hurt);
+                    if(h.Level<6&&hp>0&&hp<=TopHp*0.3)tutorial.Notify(player,256);
+                    await send(Health(h.Id,hp,TopHp));continue;
                 }
                 int damage=Damage(m.Auras.Modify("pAtk",m.AttackPower(now),now),player.Auras.Modify("pDef",Sheet.Total("pDef"),now)*(1-0.1*player.TarLevel(now)),crit);
                 hp=Math.Max(0,hp-damage);
@@ -348,7 +376,11 @@ internal sealed partial class Adventure
                 if(Dead){Stop();await send(Packet(0,h.Id,1,new int[6]));}
             }
         }
-        if(now>=regen&&!Dead&&!attacking&&avatar?.isInCombat()!=true&&!nearby.Values.Any(m=>m.Aggro))
+        if(avatar!=null)
+        {
+            if(now>=regen&&!Dead){regen=now+3000;avatar.Recover(player.Auras.Modify("regHp",3,now)-3,player.Auras.Modify("regMp",2,now)-2);}
+        }
+        else if(now>=regen&&!Dead&&!attacking&&avatar?.isInCombat()!=true&&!nearby.Values.Any(m=>m.Aggro))
         {
             regen=now+3000;
             int before=hp+mp;

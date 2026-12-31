@@ -22,9 +22,24 @@ internal sealed partial class Adventure
     Way? way;
     Pursuit? pursuit;
     long nextLook;
-    sealed record Blow(Mob On,int Damage,long Due,int Weapon);
+    sealed record Blow(Mob On,int Damage,bool Critical,long Due,int Weapon);
     Blow? blow;
     readonly Dictionary<int,long> corpses=[];
+    /// <summary>The shared world's view of those that still lie there, and the last one to fall.</summary>
+    readonly Dictionary<int,FieldPrey> carcasses=[];
+    int lastFallen;
+    FieldPrey? Carcass(int id)
+    {
+        if(avatar==null||!corpses.ContainsKey(id)||carcasses.GetValueOrDefault(id) is not {} body)return null;
+        body.Sync(avatar);return body.isDead()?body:null;
+    }
+    internal long CorpseLeft(Mob m)=>corpses.TryGetValue(m.Id,out long due)?due-scene.Now:0;
+    internal void Vanish(Mob m){if(corpses.ContainsKey(m.Id))corpses[m.Id]=0;}
+    void Forget(int id)
+    {
+        if(!carcasses.Remove(id,out var body))return;
+        body.Present=false;if(avatar?.Target==body)avatar.Target=null;
+    }
 
     double Pace
     {
@@ -60,7 +75,7 @@ internal sealed partial class Adventure
     }
     static double Off(Hero h,Location at)=>double.Hypot((double)h.X-at.X,(double)h.Y-at.Y);
     Func<Location?> Place(Mob m)=>()=>m.Hp>0&&nearby.GetValueOrDefault(m.Id)==m?new Location(m.X,m.Y,m.Z):null;
-    Func<Location?> Place(W.WorldObject o)=>()=>avatar!=null&&o.Present&&o.InstanceId==avatar.InstanceId&&(o as W.Creature)?.isDead()!=true?new Location(o.X,o.Y,o.Z):null;
+    Func<Location?> Place(W.WorldObject o,bool corpse=false)=>()=>avatar!=null&&o.Present&&o.InstanceId==avatar.InstanceId&&(corpse||(o as W.Creature)?.isDead()!=true)?new Location(o.X,o.Y,o.Z):null;
     /// <summary>How close the character goes to strike something of this size.</summary>
     double Arm(double radius)=>W.Shots.Reach(player.P)+radius+20;
     /// <summary>Runs to something out of reach and then acts on it. False if it cannot get there.</summary>
@@ -98,9 +113,20 @@ internal sealed partial class Adventure
     {
         if(blow is not {} b||now<b.Due)return;
         blow=null;if(Dead||b.On.Hp<=0||nearby.GetValueOrDefault(b.On.Id)!=b.On)return;
-        await Harm(h,b.On,now,b.Damage,null,false,0,b.Weapon);
+        await Meet(h,b.On,now,b.Damage,b.Critical,b.Weapon);
     }
-    async Task Bury(long now){foreach(var (id,due) in corpses.ToArray())if(now>=due){corpses.Remove(id);await send(Packet(8,id,0));}}
+    const int ASTRAY=-1;
+    /// <summary>An ordinary blow reaches a field monster, with all that such a blow brings about.</summary>
+    async Task Meet(Hero h,Mob m,long now,int damage,bool critical,int weapon)
+    {
+        var prey=AsPrey(m);
+        if(damage==ASTRAY){Provoke(m,false,0);if(prey!=null&&avatar!=null)prey.Effects.OnAvoided(avatar);await FlushScene();return;}
+        await Harm(h,m,now,damage,null,false,0,weapon);
+        if(prey==null||avatar==null||damage<=0)return;
+        if(m.Hp>0)avatar.Effects.OnDamageDealt(prey,damage,critical);
+        W.Combat.Aftermath(avatar,prey,damage);
+    }
+    async Task Bury(long now){foreach(var (id,due) in corpses.ToArray())if(now>=due){corpses.Remove(id);Forget(id);await send(Packet(8,id,0));}}
     /// <summary>Shows a monster, whose corpse may still be lying there.</summary>
-    async Task Appear(Mob m){if(corpses.Remove(m.Id))await send(Packet(8,m.Id,0));await send(m.Info());}
+    async Task Appear(Mob m){if(corpses.Remove(m.Id)){Forget(m.Id);await send(Packet(8,m.Id,0));}await send(m.Info());}
 }

@@ -83,7 +83,7 @@ internal static partial class WorldPortChecks
         Add("SkillPackets","shared skills: blow, spell and buff are launched before the bar is full and work when it is",()=>
         {
             var t=TestWorld.With();var (a,prey)=Hunter(t,80);
-            foreach(int id in new[]{100,1184,1068}){a.World.addSkill(SkillData.getInstance().getSkill(id,1)!,true);}
+            a.World.P.Bag.Wear(a.World.P.Bag.Add(4,1));/* a stunning blow needs a weapon in hand */foreach(int id in new[]{100,1184,1068}){a.World.addSkill(SkillData.getInstance().getSkill(id,1)!,true);}
             foreach(int id in new[]{100,1184})
             {
                 a.Send(ClientPackets.REQUEST_TARGET_CANCELD,(short)1);prey.Mob.Undying=true;prey.Mob.Hp=prey.Mob.T.Hp;a.World.setCurrentMp(9999);a.Walk(At(prey.X+30,prey.Y,prey.Z));a.Send(ClientPackets.ACTION,prey.ObjectId,0,0,0,(byte)0);

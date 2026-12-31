@@ -25,6 +25,10 @@ internal sealed partial class Species
     }
     public double Power,Defense,Radius,Height,MagicDefense;
     public DropGroup[] Drops;
+    /// <summary>What a spoiled corpse may hold, each with a chance of its own.</summary>
+    public Loot[] Spoils;
+    /// <summary>Size once a skill has made it grow, 0 when it cannot.</summary>
+    public double GrownRadius,GrownHeight;
     public bool Hostile=>Kind is "Monster" or "RaidBoss" or "GrandBoss" or "RiftInvader" or "FestivalMonster" or "Chest" or "Minion" or "DungeonMonster";
     public Species(XElement x)
     {
@@ -64,6 +68,8 @@ internal sealed partial class Species
         Drops=x.Element("dropLists")?.Element("drop")?.Elements().Where(e=>e.Name=="group"||e.Name=="item")
             .Select(e=>e.Name=="group"?new DropGroup(V(e,"chance",100),e.Elements("item").Select(Read).ToArray()):
                 new DropGroup(100,[Read(e)])).ToArray()??[];
+        Spoils=x.Element("dropLists")?.Element("spoil")?.Descendants("item").Select(Read).ToArray()??[];
+        GrownRadius=V(x.Element("collision")?.Element("radius"),"grown",0);GrownHeight=V(x.Element("collision")?.Element("height"),"grown",0);
         Extend(x);
     }
 }
@@ -219,13 +225,16 @@ internal sealed class Mob(Spawn home)
     public long ReflectUntil;
     public bool EscortTarget;public int RightHand;
     public int KillingWeapon,Spoiler,EnhanceLevel;
+    /// <summary>What the spoiled corpse still holds, and whether a chest was opened rather than broken.</summary>
+    internal (int Id,long Count)[]? Sweep;
+    internal bool Unlocked;
     public long EnhanceUntil,AcumenUntil,HasteUntil;
     public int SwingDelay(long now)=>Math.Clamp((now<HasteUntil?333333:500000)/Math.Max(1,T.Speed)*100/(100+(now<EnhanceUntil?(EnhanceLevel==2?40:15):0)),400,3000);
     public long RageUntil=0,UltimateUntil=0;
     public double AttackPower(long now)=>T.Power*(now<EnhanceUntil&&EnhanceLevel==1?1.12:1)*(now<UltimateUntil?1.83:1)*(now<RageUntil?1.1+.05*Roars:1);
     public void Transform(Species species)
     {
-        ReflectUntil=0;Rooted=CoreDisabled=false;CanReturn=true;Overhit=0;KillingWeapon=Spoiler=EnhanceLevel=0;AcumenUntil=EnhanceUntil=HasteUntil=0;T=species;Hp=T.Hp;Mp=T.MaxMp;Roars=0;RageUntil=0;UltimateUntil=0;
+        ReflectUntil=0;Rooted=CoreDisabled=false;CanReturn=true;Overhit=0;Sweep=null;Unlocked=false;KillingWeapon=Spoiler=EnhanceLevel=0;AcumenUntil=EnhanceUntil=HasteUntil=0;T=species;Hp=T.Hp;Mp=T.MaxMp;Roars=0;RageUntil=0;UltimateUntil=0;
         Next=0;Move=0;
     }
     public int Id=>Home.Id;

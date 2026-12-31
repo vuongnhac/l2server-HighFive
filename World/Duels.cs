@@ -251,6 +251,8 @@ internal sealed class Duels
         var all=All;all.running[++all.next]=new(all.next,from,p,teams);return true;
     }
     internal static bool Surrender(Player p){if(Of(p) is not {} d)return false;d.GiveUp(p);return true;}
+    /// <summary>In a duel of one against one, where the party has no part.</summary>
+    internal static bool Alone(Player p)=>Of(p) is {Teams:false};
     internal static void Show(Player p)=>Of(p)?.Show(p);
     internal static void Curse(Player p,int skill)=>Of(p)?.Curse(p,skill);
     internal static void Left(Player p){foreach(var d in All.running.Values.Where(d=>d.Id==p.DuelId||p.DuelPending&&d.Holds(p)).ToArray())d.Left(p);}

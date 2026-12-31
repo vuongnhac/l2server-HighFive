@@ -113,30 +113,68 @@ internal sealed class TamedBeast:Npc
     public override bool doDie(Creature? killer){if(!base.doDie(killer))return false;Release();return true;}
     public override bool deleteMe(){Release();return base.deleteMe();}
 }
-/// <summary>Hidden trap: invisible until someone notices it or steps within reach.</summary>
+/// <summary>Hidden trap: invisible until someone notices it or steps within reach. A player's own trap lies in wait for a while only.</summary>
 internal sealed class TrapNpc:Npc
 {
-    const int TICK=1000,REACH=150;
+    const int TICK=1000,REACH=150,LIFE=30000,BLINKS=15000;
     readonly HashSet<Player> noticed=[];
     readonly SkillHolder? skill;
     ScheduledFuture? watch;
     bool triggered;
+    int left,life;
+    internal Player? Owner {get;private set;}
     public TrapNpc(Species species):base(species)
     {
         skill=species.getParameters().getSkillHolder("trap_skill");
         if(skill!=null)watch=ThreadPool.scheduleAtFixedRate(Look,TICK,TICK);
     }
+    internal static void Lay(Player owner,Skill from,EffectDef e)
+    {
+        if(owner.isAlikeDead()||owner.Watching!=null||owner.isMounted()||NpcData.getInstance().getTemplate(e.Int("npcId")) is not {} species)return;
+        owner.Trap?.deleteMe();
+        int stay=e.Int("despawnTime");
+        var trap=new TrapNpc(species){InstanceId=owner.InstanceId,Heading=owner.Heading,Owner=owner,life=stay!=0?stay:LIFE};
+        trap.left=trap.life;trap.setInvul(true);owner.Trap=trap;trap.spawnMe(owner.X,owner.Y,owner.Z);
+    }
     public override bool isTrap()=>true;
     public override bool isAttackable()=>false;
+    public override Player? asPlayer()=>Owner;
+    public override Player? getOwner()=>Owner;
     public bool isTriggered()=>triggered;
     public Skill? getSkill()=>skill?.getSkill();
-    internal override bool ShownTo(Player p)=>triggered||noticed.Contains(p);
-    public void setDetected(Player by){if(noticed.Add(by)&&Present)broadcastInfo();}
+    bool Arena=>Owner!=null&&isInsideZone(ZoneId.PVP)&&!isInsideZone(ZoneId.SIEGE);
+    internal override bool ShownTo(Player p)=>triggered||noticed.Contains(p)||Owner!=null&&p.Watching==null&&(p==Owner||Arena&&!Owner.InOlympiad||Owner.Q.Group!=null&&Owner.Q.Group==p.Q.Group);
+    public void setDetected(Player by)
+    {
+        // Nobody finds the trap of a peaceful character: it means no harm to them.
+        if(Owner!=null&&(Arena||!Owner.Flagged&&Owner.getKarma()==0))return;
+        if(noticed.Add(by)&&Present)broadcastInfo();
+    }
+    /// <summary>Whether a trap somebody laid hurts this creature.</summary>
+    internal bool Preys(Creature c)
+    {
+        if(Owner==null||c==this||c.asPlayer()==Owner||c.isDead()||c is TrapNpc or Door)return false;
+        if(c is Npc n&&!n.isPlayable())return n.isAttackable()&&n.IsEnemy;
+        return c.asPlayer() is {} foe&&foe.Watching==null&&!foe.isInsideZone(ZoneId.PEACE)&&(Owner.Q.Group==null||Owner.Q.Group!=foe.Q.Group)&&(Arena||foe.Flagged||foe.getKarma()>0);
+    }
     void Look()
     {
         if(triggered||!Present)return;
-        var victim=World.getVisibleObjectsInRange<Creature>(this,REACH+100).FirstOrDefault(c=>c.isPlayable()&&!c.isDead()&&c.isInsideRadius2D(this,REACH));
+        if(Owner!=null)
+        {
+            if(Owner.Leaving||!Owner.isOnline()){deleteMe();return;}
+            left-=TICK;
+            if(left<life-BLINKS)broadcastPacket(new RawPacket(Wire.Packet((int)ServerPackets.SOCIAL_ACTION,ObjectId,2)));
+            if(left<=0){if(getSkill() is {} last&&(last.TargetsSelf||last.Scope!="SINGLE"))triggerTrap(this);else deleteMe();return;}
+        }
+        var near=World.getVisibleObjectsInRange<Creature>(this,REACH+100).Concat(Owner?.Session.Field(this,REACH)??[]);
+        var victim=near.FirstOrDefault(c=>(Owner==null?c.isPlayable()&&!c.isDead():Preys(c))&&c.isInsideRadius2D(this,REACH));
         if(victim!=null)triggerTrap(victim);
+    }
+    public override void broadcastPacket(ServerPacket packet)
+    {
+        if(Owner==null){base.broadcastPacket(packet);return;}
+        foreach(var p in GameWorld.Current.Everyone.Where(p=>p.Visible.ContainsKey(this)&&ShownTo(p)).ToArray())p.sendPacket(packet);
     }
     public void triggerTrap(Creature target)
     {
@@ -147,5 +185,9 @@ internal sealed class TrapNpc:Npc
             var s=getSkill()!;doCast(s);ThreadPool.schedule(()=>deleteMe(),s.getHitTime()+300);
         },500);
     }
-    public override bool deleteMe(){watch?.cancel(false);watch=null;return base.deleteMe();}
+    public override bool deleteMe()
+    {
+        watch?.cancel(false);watch=null;if(Owner is {} by&&by.Trap==this)by.Trap=null;
+        return base.deleteMe();
+    }
 }

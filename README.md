@@ -2,6 +2,15 @@
 
 Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng client thử nghiệm riêng hoặc chạy kiểm thử không cần đồ họa. Các đợt trước kiểm tra trên Linux, đợt cuối kiểm tra trên Windows 11. Chưa thử với client High Five chính thức.
 
+## Đợt điều kiện và hiệu ứng kỹ năng
+
+- **Điều kiện:** cả 45 loại điều kiện trong dữ liệu đều được kiểm tra khi dùng kỹ năng. Trước đợt này là 2. GM được bỏ qua, giống Java.
+- **Hiệu ứng:** 169 trên 178 tên có mã trong phần kỹ năng. Chín tên còn lại nằm ở đầu bảng của [REMAINING_ISSUES.md](REMAINING_ISSUES.md).
+- **Chiến đấu:** đòn đánh có thể trượt, CP đỡ sát thương từ người chơi trước HP, HP, MP và CP hồi theo công thức Java cả khi đang đánh. Thuộc tính dùng công thức Java.
+- **Mới có:** cubic, bẫy, tích năng lượng, giả chết, ẩn thân, phản đòn, trộm buff, spoil và sweep, xác quái nằm lại vài giây.
+- **Kỹ năng tự kích hoạt:** xét đòn chí mạng, đòn thường hay kỹ năng, và loại vũ khí.
+- Bộ world-test có 255 bài.
+
 ## Animation kỹ năng (đang chờ xác nhận trên client thật)
 
 Kỹ năng nay đi qua các pha như SkillCaster của Java: gói 72 và thanh niệm 107, gói 84 trước khi thanh niệm đầy 400 ms, tác dụng khi thanh đầy. Đồ của quái rơi ra đất, herb có tác dụng khi nhặt và không vào túi. Máy chủ theo dõi vị trí thật khi nhân vật đang chạy; đặt HF_WALK=1 để integration-host cũng làm vậy. Bộ world-test có 229 bài.
@@ -113,7 +122,7 @@ Q456 kiểm tra người đánh boss trong kênh chỉ huy bằng dữ liệu m�
 - Q21 dùng đường đi từ XML. Q610 và Q616 dùng mốc thời gian phía máy chủ. Test Q610 kiểm tra nạp lại và hết hạn. Cửa Pagan Temple có hẹn giờ, chưa kiểm tra va chạm bằng geodata.
 - Q551–553 nhận kết quả Olympiad từ máy chủ. Test gọi trực tiếp hàm kết thúc trận, kiểm tra chứng nhận, chuỗi thắng, thua và kết quả trùng. Chưa có hệ thống ghép trận Olympiad hoàn chỉnh.
 - Q998 kiểm tra Q141 và khóa lựa chọn sau khi bắt đầu Q142 hoặc Q143. Test thiết lập trước trạng thái Q141, kiểm tra cả hai lựa chọn và thử chọn lần hai.
-- Mười vũ khí nhiệm vụ (748, 1142, 1181, 1182, 3026–3029, 3471, 4665) hỗ trợ USE_ITEM và ghi nhận đòn kết liễu vật lý. Spoil dùng điều kiện nghề và cấp đơn giản, chưa có đầy đủ xác suất, Sweep và bảng rơi riêng. Một số buff mới chỉ theo dõi thời hạn. Aura Bird lưu hình dạng, chưa có cơ chế bay.
+- Mười vũ khí nhiệm vụ (748, 1142, 1181, 1182, 3026–3029, 3471, 4665) hỗ trợ USE_ITEM và ghi nhận đòn kết liễu vật lý. Một số buff mới chỉ theo dõi thời hạn. Aura Bird lưu hình dạng, chưa có cơ chế bay.
 - Seed of Infinity lưu giai đoạn và bộ đếm trong accounts.json.seed. Test mô phỏng hạ Cohemenes và Ekimus, đóng cổng sau 24 giờ và gọi trực tiếp sự kiện phòng thủ. Chưa có đầy đủ các trận phòng thủ hoặc chuyển tự động sang giai đoạn 6.
 - Ice Queen’s Castle 137 và Pailaka 43–45 có phiên riêng, đọc vị trí NPC từ XML và đưa người chơi về điểm ra khi hết giờ. Đăng nhập lại sẽ rời phiên. Test gọi trực tiếp script, dùng đồng hồ mô phỏng. Chưa có đầy đủ cửa, đường đi, AI đồng đội, boss và đồng bộ nhóm. Kịch bản Freya dùng thời gian định sẵn.
 - Hai file BleedingFly cùng điều khiển NPC 25720. Cả hai được biên dịch riêng, chỉ bản DragonValley được đăng ký để tránh triệu hồi hai lần.

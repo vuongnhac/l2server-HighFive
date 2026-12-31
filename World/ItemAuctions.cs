@@ -33,7 +33,7 @@ internal sealed class ItemAuctions
         // 1 is Monday and 7 Sunday, or else one auction every so many days.
         readonly int weekday=(int?)e.Attribute("day_of_week")??0,interval=(int?)e.Attribute("interval")??0,hour=(int)e.Attribute("hour_of_day")!,minute=(int?)e.Attribute("minute_of_hour")??0;
         internal readonly Lot[] Lots=e.Elements("item").Select(i=>new Lot((int)i.Attribute("auctionItemId")!,(int)i.Attribute("itemId")!,(long)i.Attribute("itemCount")!,(long)i.Attribute("auctionInitBid")!,
-            (int)i.Attribute("auctionLength")!,(int?)i.Element("extra")?.Attribute("enchant_level")??0)).Where(l=>l.Minutes>0&&ItemData.getInstance().getTemplate(l.Item)!=null).ToArray();
+            (int)i.Attribute("auctionLength")!,(int?)i.Element("extra")?.Attribute("enchant_level") is >0 and int plus?plus:ItemData.getInstance().getTemplate((int)i.Attribute("itemId")!)?.StartEnchant??0)).Where(l=>l.Minutes>0&&ItemData.getInstance().getTemplate(l.Item)!=null).ToArray();
         internal ItemAuctionRecord? Current,Next;
         internal ScheduledFuture? Clock;
         internal long After(long millis)

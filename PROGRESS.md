@@ -72,6 +72,9 @@ Gói tin mới thêm vào World/Requests.cs. Clan, liên minh và công thành �
 | Công thành | World/Sieges.cs | WorldPortSieges.cs |
 | Pet, servitor | PetSession.cs và các tệp Pet* trong World | WorldPortPets.cs |
 | Cường hóa và học kỹ năng | World/SkillTrees.cs, World/Skills.cs | WorldPortSkills.cs |
+| Điều kiện kỹ năng | World/SkillConditions.cs | WorldPortEffects.cs |
+| Hiệu ứng, chiến đấu, hồi phục | World/MoreEffects.cs, World/Skills.cs, World/Combat.cs, World/Spirits.cs | WorldPortEffects.cs |
+| Cubic, bẫy | World/Cubics.cs, World/Beasts.cs | WorldPortEffects.cs |
 | Phòng tổ đội, đấu tay đôi | World/PartyRooms.cs | WorldPortParties.cs |
 | Tàu, khí cầu | World/Vessels.cs | WorldPortVessels.cs |
 | Olympiad | World/Olympiad.cs, World/Stadium.cs | WorldPortOlympiad.cs |
