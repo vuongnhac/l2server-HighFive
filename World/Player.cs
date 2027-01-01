@@ -125,11 +125,13 @@ internal sealed partial class Player:Creature
         X=inner.Position.X;Y=inner.Position.Y;Z=inner.Position.Z;Running=true;
         LoadSkills();
     }
-    void LoadSkills()
+    internal void LoadSkills()
     {
         Skills.Clear();geared.Clear();
         foreach(var (id,level) in Realm.Jobs[Q.InitialJob].Skills.Concat(P.PowerStrike?[(3,1)]:[]).Concat(P.Learned.Select(l=>(l.Key,l.Value))))
             if(SkillData.getInstance().getSkill(id,level) is {} s)Skills[id]=s;
+        foreach(var s in Doorway.Mounts())Skills[s.getId()]=s;
+        foreach(var s in Rebirth.Gifts(this))if(getSkillLevel(s.getId())<s.getLevel())Skills[s.getId()]=s;
         WearSkills();
     }
     readonly Dictionary<int,Skill> geared=[];
@@ -273,7 +275,7 @@ internal sealed partial class Player:Creature
         if(by.isMonster())return true;
         if(DuelId!=0&&DuelState==DuelState.FIGHTING&&by.asPlayer()?.DuelId==DuelId)return true;
         if(by.asPlayer() is {} rival&&(InOlympiad||rival.InOlympiad||Watching!=null||rival.Watching!=null))return Watching==null&&rival.Watching==null&&OlympiadOn&&OlympiadManager.Rivals(this,rival)&&OlympiadSide!=rival.OlympiadSide;
-        if(by.asPlayer() is not {} other)return by is Npc{T.Kind:"Guard"}&&getKarma()>0;
+        if(by.asPlayer() is not {} other)return by is Npc{T.Kind:"Guard"} guard&&(getKarma()>0||Factions.Hunts(guard,this));
         if(other.Q.Group!=null&&other.Q.Group==Q.Group)return false;
         if(isOnEvent())return soloEvent||team!=other.team;
         if(Outlaws.Peaceful(this,by))return false;
@@ -285,6 +287,7 @@ internal sealed partial class Player:Creature
             if(AtWar(this,other)&&clan!=theirs)return true;
             if(clan==theirs||clan.AllyId!=0&&clan.AllyId==theirs.AllyId)return false;
         }
+        if(Factions.Opposed(this,other))return true;
         return isInsideZone(ZoneId.PVP)&&other.isInsideZone(ZoneId.PVP)||getKarma()>0||Flagged;
     }
     public override string getName()=>Q.Name;
@@ -334,7 +337,7 @@ internal sealed partial class Player:Creature
     public void setHero(bool v){P.HeroStatus=v;Changed();}
     public int getPkKills()=>Q.getPkKills();
     public int getFame()=>Q.getFame();
-    public void setFame(int v){Q.setFame(v);Changed();}
+    public void setFame(int v){Q.setFame(Math.Clamp(v,0,PlayerConfig.MAX_PERSONAL_FAME_POINTS));Changed();}
     public void broadcastUserInfo()=>Changed();
     public void updateUserInfo()=>Changed();
     public void broadcastInfo()=>Changed();
@@ -356,6 +359,7 @@ internal sealed partial class Player:Creature
     /// <summary>The first thing a character does of its own accord ends that protection.</summary>
     public void onActionRequest()
     {
+        arrivedUntil=0;
         if(!isSpawnProtected())return;
         setSpawnProtection(false);
         if(!isInsideZone(ZoneId.PEACE))sendPacket(SystemMessageId.YOU_ARE_NO_LONGER_PROTECTED_FROM_AGGRESSIVE_MONSTERS);
@@ -462,6 +466,7 @@ internal sealed partial class Player:Creature
     /// <summary>The colour others see its name in for now, whatever its own is.</summary>
     internal int? Shade;
     internal readonly Hunting Hunting=new();
+    internal readonly Wardrobe Wardrobe=new();
     internal readonly Betrothal Betrothal=new();
     /// <summary>The next points of the PC cafe, and the next look at the potions.</summary>
     internal ScheduledFuture? CafeClock,Sips;
@@ -479,7 +484,22 @@ internal sealed partial class Player:Creature
     /// <summary>The stadium this character is called to or fights in, -1 for none.</summary>
     internal int OlympiadGame=-1;
     /// <summary>Inside the stadium, and from the signal on fighting.</summary>
-    internal bool InOlympiad,OlympiadOn;
+    internal bool InOlympiad {get=>P.InStadium;set=>P.InStadium=value;}
+    internal bool OlympiadOn;
+    /// <summary>Those this character wrote to in silence. They may answer.</summary>
+    internal readonly HashSet<int> Listens=[];
+    /// <summary>When the air under water is used up, 0 on land.</summary>
+    internal long AirUntil;
+    /// <summary>The experience this character entered the game with.</summary>
+    internal long StartXp;
+    /// <summary>Set while the effects of the last visit are put back.</summary>
+    internal bool Waking;
+    /// <summary>Busy listening to somebody until then (NpcTalkBlockingTime).</summary>
+    internal long StillUntil;
+    /// <summary>The profession whose lessons were asked for last (AltGameSkillLearn).</summary>
+    internal HighFiveQuests.PlayerClass? Lessons;
+    /// <summary>Ends the ride on a rented animal.</summary>
+    internal ScheduledFuture? Hire;
     internal int OlympiadSide,OlympiadBuffs;
     /// <summary>Set while the character only looks on, from the stands or through a tower.</summary>
     internal Spectacle? Watching;
@@ -507,10 +527,13 @@ internal sealed partial class Player:Creature
     {
         if(MountId==0)return true;
         if(Z>10000&&!isInsideZone(ZoneId.WATER)){sendPacket(SystemMessageId.YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION);return false;}
+        Hire?.cancel(false);Hire=null;
         PetRides.Down(this);MountId=0;broadcastPacket(new Ride(this));Changed();return true;
     }
     public KrateiArena? getKrateiArena()=>Q.Arena;
-    public bool isTeleportProtected()=>false;
+    long arrivedUntil;
+    /// <summary>Whether it has only just arrived, and monsters leave it alone.</summary>
+    public bool isTeleportProtected()=>arrivedUntil>GameWorld.Now;
     public void setTarget(int none)=>Target=null;
     public void setInsideZone(ZoneId zone,bool inside)=>ZoneManager.getInstance().Mark(this,zone,inside);
     internal bool IsBesieger(Npc guard)
@@ -619,7 +642,7 @@ internal sealed partial class Player:Creature
         if(InOlympiad&&left<.5){Session.Hp=0;Session.Halt();abortCast();abortAttack();return;}
         Session.Hp=(int)Math.Max(0,left);
         if(DuelId!=0)Duels.Show(this);
-        if(Feigning)Arise();
+        if(Feigning&&PlayerConfig.FAKE_DEATH_DAMAGE_STAND)Arise();
         if(Sitting&&Stall==null)StandUp();
         foreach(var beast in TrainedBeasts.ToArray())beast.onOwnerGotAttacked(attacker);
         if(Session.Hp<=0)Fall(attacker);
@@ -638,7 +661,7 @@ internal sealed partial class Player:Creature
         GameWorld.Current.Creatures.Raise(EventType.ON_CREATURE_DEATH,this,new OnCreatureDeath(killer,this));
         killer?.asPlayer()?.onKillUpdatePvPKarma(this);
         PvpHonours.Fallen(this,killer);PayForDeath(killer);Mourn();Arenas.Fell(this,killer);Skirmish?.Fell(this,killer);Agathion=0;Rift.Journey(this)?.Died(this);AutoPlay.Died(this);
-        getWorldInstance()?.onDeath(this);
+        getWorldInstance()?.onDeath(this);AntiFeed.Died(this);
     }
     /// <summary>Whoever falls in the battle he fights in is weakened, more each time.</summary>
     void Mourn()
@@ -665,6 +688,9 @@ internal sealed partial class Player:Creature
         Place(x,y,z);
         Session.Teleport(new(x,y,z,heading));
         GameWorld.Current.Moved(this);
+        // Some clients never say that they have arrived.
+        if(PlayerConfig.TELEPORT_WATCHDOG_TIMEOUT>0)ThreadPool.schedule(()=>{if(Arriving&&Present)GameWorld.Current.Arrived(this);},PlayerConfig.TELEPORT_WATCHDOG_TIMEOUT*1000L);
+        if(PlayerConfig.PLAYER_TELEPORT_PROTECTION>0&&!InOlympiad)arrivedUntil=GameWorld.Now+PlayerConfig.PLAYER_TELEPORT_PROTECTION*1000L;
     }
     public void teleToLocation(IPositionable at,int offset,WorldInstance? instance)
     {
@@ -752,7 +778,7 @@ internal sealed class PlayerInventory(Player p)
     public List<Item> getItems()=>Bag.Items.Select(i=>new Item(i)).ToList();
     public long getAdena()=>p.getAdena();
     public int getSize()=>Bag.Count;
-    public bool validateCapacity(long slots)=>Bag.Used()+slots<=p.getInventoryLimit();
+    public bool validateCapacity(long slots)=>slots==0&&!PlayerConfig.AUTO_LOOT_SLOT_LIMIT||Bag.Used()+slots<=p.getInventoryLimit();
     public bool validateWeight(long weight)=>Bag.Weight+weight<=p.getMaxLoad();
     public Item? addItem(ItemProcessType process,int id,long count,Player to,WorldObject? source)=>p.addItem(process,id,count,source,false);
     public Item? destroyItem(ItemProcessType process,Item item,Player owner,WorldObject? source)=>p.destroyItem(process,item,source,false)?item:null;

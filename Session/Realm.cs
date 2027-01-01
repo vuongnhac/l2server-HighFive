@@ -244,27 +244,36 @@ internal sealed class Realm
         int race=r.ReadInt32(),sex=r.ReadInt32(),job=r.ReadInt32();
         for(int i=0;i<6;i++)r.ReadInt32();
         int hair=r.ReadInt32(),color=r.ReadInt32(),face=r.ReadInt32();
-        if(!Nameable(name))return 4;
+        if(!Nameable(name)||Forbidden(name))return 4;
         if(!Jobs.TryGetValue(job,out var t)||race!=t.Race||sex is <0 or >1||
             (job>=123 && job-123!=sex)||hair<0||hair>(sex==0?4:6)||color is <0 or >3||face is <0 or >2)return 0;
+        if(!HighFiveWorld.AllowedPlayerRacesConfig.Allows(race))return 0;
         lock(gate)
         {
             var list=users[user].Heroes;
-            if(list.Count>=7)return 1;
+            if(HighFiveWorld.ServerConfig.MAX_CHARACTERS_NUMBER_PER_ACCOUNT is not 0 and var most&&list.Count>=most)return 1;
             var all=users.Values.SelectMany(x=>x.Heroes).ToArray();
             if(all.Any(x=>x.Name.Equals(name,StringComparison.OrdinalIgnoreCase))||HighFiveWorld.Fakes.Named(name)!=null)return 2;
             var id=checked(all.Select(x=>x.Id).DefaultIfEmpty(0x10000000).Max()+100);
             var spawn=t.Static.Element("creationPoints")!.Elements().First();
             var made=new Hero(id,name,sex,job,hair,color,face,(int)spawn.Attribute("x")!,
                 (int)spawn.Attribute("y")!,(int)spawn.Attribute("z")!);
+            if(HighFiveWorld.StartingLocationConfig.CUSTOM_STARTING_LOC)made=made with{X=HighFiveWorld.StartingLocationConfig.CUSTOM_STARTING_LOC_X,Y=HighFiveWorld.StartingLocationConfig.CUSTOM_STARTING_LOC_Y,Z=HighFiveWorld.StartingLocationConfig.CUSTOM_STARTING_LOC_Z};
+            else if(HighFiveWorld.Factions.On&&HighFiveWorld.FactionSystemConfig.FACTION_STARTING_LOCATION is {} square)made=made with{X=square.getX(),Y=square.getY(),Z=square.getZ()};
+            if(HighFiveWorld.StartingTitleConfig.ENABLE_CUSTOM_STARTING_TITLE)made.Progress.Title=HighFiveWorld.StartingTitleConfig.CUSTOM_STARTING_TITLE;
             made.Progress.Vitality=FirstVitality;
             made.Progress.BornAt=made.Progress.LeftAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();made.Progress.Outfit(job);list.Add(made);
+            if(HighFiveWorld.PlayerConfig.STARTING_ADENA>0)made.Progress.Grant(57,HighFiveWorld.PlayerConfig.STARTING_ADENA);
+            if(HighFiveWorld.PlayerConfig.STARTING_LEVEL>1)made.Progress.Xp=Data.ExpForLevel(HighFiveWorld.PlayerConfig.STARTING_LEVEL);
+            if(HighFiveWorld.PlayerConfig.STARTING_SP>0)made.Progress.Sp=HighFiveWorld.PlayerConfig.STARTING_SP;
             Save();
             return -1;
         }
     }
     /// <summary>New characters start with it, and so do those saved before vitality was counted.</summary>
     static int FirstVitality=>HighFiveWorld.PlayerConfig.ENABLE_VITALITY?Math.Clamp(HighFiveWorld.PlayerConfig.STARTING_VITALITY_POINTS,1,20000):0;
+    /// <summary>Whether a name has one of the pieces in it that the configuration forbids.</summary>
+    static bool Forbidden(string name)=>HighFiveWorld.PlayerConfig.FORBIDDEN_NAMES.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Any(f=>name.Contains(f,StringComparison.OrdinalIgnoreCase));
     /// <summary>Whether a character may be called so.</summary>
     internal static bool Nameable(string name)=>Regex.IsMatch(name,@"\A[A-Za-z][A-Za-z0-9]{1,15}\z");
     /// <summary>The highest rank among the characters of an account.</summary>

@@ -51,6 +51,8 @@ internal class Npc:Creature
     internal readonly HashSet<HighFiveQuests.Player> QuestHelpers=[];
     string? title;
     bool coreDisabled,canReturn=true,randomWalk,decayed,busy,seesSilent,autoAttackable=true,raidMinion,noReward;
+    /// <summary>How strongly its weapon shines.</summary>
+    int glow;
     int displayEffect,scriptValue,leftHand,rightHand;
     double? radius,height;
     Npc? leader;
@@ -100,7 +102,7 @@ internal class Npc:Creature
         int radius=Rnd.get(least,most);double angle=Rnd.nextDouble()*2*Math.PI;
         return new((int)(X+radius*Math.Cos(angle)),(int)(Y+radius*Math.Sin(angle)),Z);
     }
-    public bool canBeAttacked()=>true;
+    public bool canBeAttacked()=>NpcConfig.ALT_ATTACKABLE_NPCS;
     public virtual void unSummon(Player? owner)=>deleteMe();
     public virtual Player? getOwner()=>null;
     public bool showBuyWindow(Player p,int list)=>BuyList.Show(this,p,list);
@@ -136,12 +138,16 @@ internal class Npc:Creature
     public override double BaseStat(string stat)=>Champion?Plain(stat)*Champions.Stat(stat):Plain(stat);
     double Plain(string stat)=>stat switch
     {
-        "maxHp"=>T.Hp,"maxMp"=>T.MaxMp,"pAtk"=>T.Power,"mAtk"=>T.MagicPower,"pDef"=>T.Defense,"mDef"=>T.MagicDefense,
-        "pAtkSpd"=>T.Speed,"mAtkSpd"=>T.CastSpeed,"runSpd"=>T.Run,"walkSpd"=>T.Walk,"regHp"=>T.HpRegen,"regMp"=>T.MpRegen,
+        "maxHp"=>T.Hp*Times(stat),"maxMp"=>T.MaxMp*Times(stat),"pAtk"=>T.Power*Times(stat)*(isRaid()?NpcConfig.RAID_PATTACK_MULTIPLIER:1),"mAtk"=>T.MagicPower*Times(stat)*(isRaid()?NpcConfig.RAID_MATTACK_MULTIPLIER:1),
+        "pDef"=>T.Defense*Times(stat)*(isRaid()?NpcConfig.RAID_PDEFENCE_MULTIPLIER:1),"mDef"=>T.MagicDefense*Times(stat)*(isRaid()?NpcConfig.RAID_MDEFENCE_MULTIPLIER:1),
+        "pAtkSpd"=>T.Speed,"mAtkSpd"=>NpcConfig.NPC_SPEEDS_WITHOUT_STAT_BONUS?T.CastSpeed:T.CastSpeed*GearData.Bonus("WIT",T.Wit),"runSpd"=>T.Run*Nimble,"walkSpd"=>T.Walk*Nimble,"regHp"=>T.HpRegen,"regMp"=>T.MpRegen,
         "accCombat"=>Accuracy,"rEvas"=>Evasion,
         "critRate"=>T.Critical*10*GearData.Bonus("DEX",T.Dex),"mCritRate"=>10*GearData.Bonus("WIT",T.Wit),
         "fireRes"=>T.Resistances[0],"waterRes"=>T.Resistances[1],"windRes"=>T.Resistances[2],"earthRes"=>T.Resistances[3],"holyRes"=>T.Resistances[4],"darkRes"=>T.Resistances[5],_=>0
     };
+    double Times(string stat)=>NpcStatMultipliersConfig.Of(T.Kind,stat);
+    /// <summary>Dexterity makes nobody here faster, unless the settings want it.</summary>
+    double Nimble=>NpcConfig.NPC_SPEEDS_WITHOUT_STAT_BONUS?1:GearData.Bonus("DEX",T.Dex);
     public override bool isNpc()=>true;
     public override bool isAttackable()=>T.Hostile||T.Kind is "FriendlyMob" or "Guard" or "Defender" or "FortCommander" or "FeedableBeast" or "TamedBeast" or "L2Monster" or "Block";
     public override bool isMonster()=>T.Hostile||T.Kind is "FeedableBeast" or "L2Monster";
@@ -163,9 +169,9 @@ internal class Npc:Creature
     /// <summary>The team whose glow it wears.</summary>
     internal Team Side;
     internal int Toughness=1;
-    public virtual bool isAutoAttackable(Creature? by)=>T.Look!=null&&isMonster()?Fakes.Fair(this,by):Prey!=null?by?.asPlayer() is {} foe&&Prey(foe):T.Kind=="Defender"?by?.isPlayable()==true&&by.asPlayer() is {} raider&&raider.IsBesieger(this):T.Kind=="Block"?by is not Player p||p.getBlockCheckerArena()>-1:T.Kind=="FriendlyNpc"?autoAttackable&&by?.isPlayable()!=true&&by is not Npc{T.Kind:"FriendlyNpc"}:IsEnemy&&autoAttackable;
+    public virtual bool isAutoAttackable(Creature? by)=>T.Look!=null&&isMonster()?Fakes.Fair(this,by):Prey!=null?by?.asPlayer() is {} foe&&Prey(foe):T.Kind=="Defender"?by?.isPlayable()==true&&by.asPlayer() is {} raider&&raider.IsBesieger(this):T.Kind=="Guard"&&Factions.On&&by?.asPlayer() is {} side&&Factions.Hunts(this,side)||(T.Kind=="Block"?by is not Player p||p.getBlockCheckerArena()>-1:T.Kind=="FriendlyNpc"?autoAttackable&&by?.isPlayable()!=true&&by is not Npc{T.Kind:"FriendlyNpc"}:IsEnemy&&autoAttackable);
     public bool isAggressive()=>(T.Aggro>0||T.Kind=="FestivalMonster")&&isAttackable();
-    public int getAggroRange()=>T.AggroRange;
+    public int getAggroRange()=>Math.Min((int)(T.AggroRange*NpcStatMultipliersConfig.Of(T.Kind,"aggro")),T.Kind=="Monster"?NpcConfig.MAX_AGGRO_RANGE:int.MaxValue);
     public string getAiType()=>T.AiType;
     public bool isBusy()=>busy;
     public void setBusy(bool v)=>busy=v;
@@ -183,7 +189,34 @@ internal class Npc:Creature
     public void disableCoreAI(bool v)=>coreDisabled=v;
     public bool isRandomWalkingEnabled()=>randomWalk;
     public void setRandomWalking(bool v)=>randomWalk=v;
-    public void setRandomAnimation(bool v){}
+    bool gestures=true;
+    public void setRandomAnimation(bool v)=>gestures=v;
+    long nextGesture;
+    /// <summary>Somebody with nothing to do stretches or looks about from time to time.</summary>
+    internal void Fidget(long now)
+    {
+        int low=isAttackable()?GeneralConfig.MIN_MONSTER_ANIMATION:GeneralConfig.MIN_NPC_ANIMATION,high=isAttackable()?GeneralConfig.MAX_MONSTER_ANIMATION:GeneralConfig.MAX_NPC_ANIMATION;
+        if(high<=0||!gestures||isGrandBoss()||T.AiType=="CORPSE"||T.Look!=null||this is Summon)return;
+        if(nextGesture==0){nextGesture=now+Rnd.get(low,high)*1000L;return;}
+        if(now<=nextGesture)return;
+        nextGesture=now+Rnd.get(low,high)*1000L;
+        if(!isDead()&&!isInCombat()&&!isMoving()&&!Effects.Has(EffectFlag.STUNNED|EffectFlag.SLEEP|EffectFlag.PARALYZED))broadcastPacket(new SocialAction(ObjectId,Rnd.get(2,3)));
+    }
+    /// <summary>The first command channel large enough at a raid boss, which has the right to the loot as long as it fights on.</summary>
+    HighFiveQuests.CommandChannel? finders;
+    long foughtAt;
+    internal HighFiveQuests.CommandChannel? Finders=>finders!=null&&GameWorld.Now-foughtAt<=PlayerConfig.LOOT_RAIDS_PRIVILEGE_INTERVAL+10000?finders:null;
+    void Found(Creature who)
+    {
+        if(!isRaid()||leader!=null||who.asPlayer()?.Q.Group?.Channel is not {} channel||channel.getMemberCount()<PlayerConfig.LOOT_RAIDS_PRIVILEGE_CC_SIZE)return;
+        if(Finders is not {} first)
+        {
+            finders=channel;
+            foreach(var m in channel.Teams.SelectMany(t=>t.Members))GameWorld.Current.Of(m)?.Post(Wired.Plain(ServerPackets.SAY2,0,16,"",-1,"You have looting rights!"));
+        }
+        else if(first!=channel)return;
+        foughtAt=GameWorld.Now;
+    }
     public bool canReturnToSpawnPoint()=>canReturn;
     public void setCanReturnToSpawnPoint(bool v)=>canReturn=v;
     public bool isSeeThroughSilentMove()=>seesSilent;
@@ -259,6 +292,7 @@ internal class Npc:Creature
     internal override void ReduceHp(double amount,Creature? attacker,Skill? skill,bool overTime)
     {
         if(isDead()||attacker!=null&&Fakes.Truce(attacker,this))return;
+        if(attacker!=null)Found(attacker);
         if(attacker!=null&&amount>0&&!isInvul())
         {
             LastDamaged=GameWorld.Now;
@@ -289,6 +323,7 @@ internal class Npc:Creature
         getAI().Dead();Fallen?.Invoke();
         if(T.Look!=null)Fakes.Slain(this,killer);
         cancelDespawn();
+        if(killer is Player hunter)Captcha.Killed(hunter,this);
         if(isRaid()&&!isRaidMinion()&&killer?.asPlayer() is {} slayer)RaidFame.Won(slayer,this);
         if(Unlocked)Rewards.Roll(this,player);else if(isAttackable()&&killer!=null&&!noReward)Rewards.Distribute(this,killer);
         if(player!=null&&Prey!=null&&!isAttackable())GameWorld.Current.Events.Killed(this,player,killer!.isSummon());
@@ -303,6 +338,7 @@ internal class Npc:Creature
         else if(player==null&&killer is Npc by&&by!=this)GameWorld.Current.Events.KilledByMob(this,by);
         if(T.Kind=="FortCommander")getFort().getSiege().CommanderKilled(this);
         leader?.getMinionList().onMinionDie(this,NpcConfig.MINIONS_RESPAWN_TIME.TryGetValue(getId(),out int back)?back*1000:-1);
+        BossAnnouncementsConfig.Tell(this,true);
         minions?.onMasterDie(false);
         long corpse=(T.CorpseTime+(Spoiler!=0?NpcConfig.SPOILED_CORPSE_EXTEND_TIME:0))*1000L;
         rots=GameWorld.Now+corpse;DecayTask=ThreadPool.schedule(()=>onDecay(),Math.Max(1,corpse));
@@ -345,7 +381,7 @@ internal class Npc:Creature
     /// <summary>Puts a prepared unit in the world and tells scripts it appeared.</summary>
     internal void Appear()
     {
-        Removed=decayed=false;setDead(false);
+        Removed=decayed=false;setDead(false);glow=NpcConfig.ENABLE_RANDOM_ENCHANT_EFFECT&&rightHand>0?Rnd.get(4,21):0;finders=null;gestures=Params?.getInt("disableRandomAnimation",0)!=1;
         bool before=Champion;Champion=Champions.Chosen(this);
         if(before!=Champion&&ChampionMonstersConfig.SHOW_CHAMPION_AURA)Side=Champion?Team.RED:Team.NONE;
         base.setCurrentHp(getMaxHp());setCurrentMp(getMaxMp());
@@ -355,6 +391,7 @@ internal class Npc:Creature
         if(Summoned)ThreadPool.schedule(()=>Summoned=false,2000);
         Escorted=Lethalable=true;SpawnRules.Apply(this);
         GameWorld.Current.Events.Spawned(this);
+        if(Present)BossAnnouncementsConfig.Tell(this,false);
         if(Present)WalkingManager.getInstance().onSpawn(this);
         if(Present&&T.Look!=null)FakePlayerChatManager.getInstance().Appeared(this);
     }
@@ -405,7 +442,7 @@ internal class Npc:Creature
         if(receiver is Npc other)GameWorld.Current.Events.Received(name,this,other,reference);
     }
     public void showChatWindow(Player p)=>showChatWindow(p,0);
-    public void showChatWindow(Player p,int value){if(value!=0||!Stewards.Greet(p,this))ShowPage(p,value);}
+    public void showChatWindow(Player p,int value){if(T.Kind==SchemeBuffer.KIND)SchemeBuffer.Greet(p,this);else if(value!=0||!Stewards.Greet(p,this))ShowPage(p,value);}
     void ShowPage(Player p,int value)
     {
         if(value==0&&Priests.Greet(p,this)){p.sendPacket(ActionFailed.STATIC_PACKET);return;}
@@ -415,7 +452,7 @@ internal class Npc:Creature
     internal int Offering=1;
     public void showChatWindow(Player p,string file)
     {
-        var html=new NpcHtmlMessage(ObjectId);html.setFile(p,file);html.replace("%objectId%",ObjectId);if(T.Kind=="FestivalGuide")html.replace("%festivalMins%",Festival.Own.Outlook);p.sendPacket(html);p.sendPacket(ActionFailed.STATIC_PACKET);
+        var html=new NpcHtmlMessage(ObjectId);html.setFile(p,file);if(T.Kind=="PetManager"&&PetStable.Keeps(this))html.replace("</body>",$"<br><a action=\"bypass -h npc_{ObjectId}_RentPet\">Rent Pet</a></body>");html.replace("%objectId%",ObjectId);if(T.Kind=="FestivalGuide")html.replace("%festivalMins%",Festival.Own.Outlook);p.sendPacket(html);p.sendPacket(ActionFailed.STATIC_PACKET);
     }
     public void showNoTeachHtml(Player p)=>NpcDialogs.ShowNoTeach(this,p);
     public DroppedItem? dropItem(Creature to,int item,long amount)=>Rewards.Drop(this,to.asPlayer(),item,amount);
@@ -432,7 +469,20 @@ internal class Npc:Creature
     /// <summary>How many times faster than its template it moves and strikes; the client speeds its animations up by them.</summary>
     internal double MoveHaste=>T.Run>0?getRunSpeed()/T.Run:1;
     internal double AttackHaste=>T.AttackHaste(getPAtkSpd());
-    int[] Crest=>CrestClan>0&&GameWorld.Current.Clans.Get(CrestClan) is {} c?[c.Id,c.CrestId,c.AllyId,c.AllyCrestId]:new int[4];
+    int[] Crest=>(CrestClan>0?GameWorld.Current.Clans.Get(CrestClan):Ruler) is {} c?[c.Id,c.CrestId,c.AllyId,c.AllyCrestId]:new int[4];
+    /// <summary>People in the towns of a castle may wear the crest of its lord.</summary>
+    Clan? Ruler=>NpcConfig.SHOW_CREST_WITHOUT_QUEST&&T.Targetable&&T.ShowName&&!isMonster()&&ZoneManager.getInstance().getZone<TownZone>(this) is {TaxedBy:>0} town?CastleManager.getInstance().getCastleById(town.TaxedBy)?.getOwner():null;
+    /// <summary>The line over the name. Monsters may show their level there, and whether they attack ([A]) or help each other ([G]).</summary>
+    string Headline
+    {
+        get
+        {
+            string own=title??T.Title;
+            if(!isMonster()||!NpcConfig.SHOW_NPC_LEVEL&&!NpcConfig.SHOW_NPC_AGGRESSION)return Champion?ChampionMonstersConfig.CHAMP_TITLE:own;
+            string marks=NpcConfig.SHOW_NPC_AGGRESSION?(isAggressive()?"[A]":"")+(T.Clans.Length>0&&T.Help>0?"[G]":""):"";
+            return string.Join(' ',new[]{Champion?ChampionMonstersConfig.CHAMP_TITLE:"",NpcConfig.SHOW_NPC_LEVEL?"Lv "+getLevel():"",marks,own}.Where(s=>s.Length>0));
+        }
+    }
     internal override IEnumerable<byte[]> Appearance(Player viewer)
     {
         if(T.Look!=null)
@@ -442,8 +492,8 @@ internal class Npc:Creature
             yield break;
         }
         yield return Packet(12,ObjectId,T.Display+1000000,isAutoAttackable(viewer)?1:0,X,Y,Z,Heading,0,T.CastSpeed,getPAtkSpd(),T.Run,T.Walk,
-            new int[6],MoveHaste,AttackHaste,getCollisionRadius(),getCollisionHeight(),rightHand,0,leftHand,true,Running,isInCombat(),isDead(),(byte)(Summoned?2:0),-1,ShownName,-1,Champion?ChampionMonstersConfig.CHAMP_TITLE:title??T.Title,new int[3],
-            isInvisible()?Effects.VisualMask|AbnormalVisualEffect.STEALTH:Effects.VisualMask,Crest,(byte)(T.Flying?2:0),(byte)Side,getCollisionRadius(),getCollisionHeight(),0,T.Flying?1:0,0,color,T.Targetable,T.ShowName,0,displayEffect);
+            new int[6],MoveHaste,AttackHaste,getCollisionRadius(),getCollisionHeight(),rightHand,0,leftHand,true,Running,isInCombat(),isDead(),(byte)(Summoned?2:0),-1,ShownName,-1,Headline,new int[3],
+            isInvisible()?Effects.VisualMask|AbnormalVisualEffect.STEALTH:Effects.VisualMask,Crest,(byte)(T.Flying?2:0),(byte)Side,getCollisionRadius(),getCollisionHeight(),glow,T.Flying?1:0,0,color,T.Targetable,T.ShowName,0,displayEffect);
         if(Destination is {} go)yield return Packets.MoveToLocation(ObjectId,go.getX(),go.getY(),go.getZ(),X,Y,Z);
     }
 }

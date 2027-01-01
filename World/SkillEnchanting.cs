@@ -34,12 +34,15 @@ internal sealed class EnchantRoutes(int top,SortedDictionary<int,int> routes)
 /// <summary>The skill enchantment windows.</summary>
 internal static class SkillEnchanting
 {
-    internal const int NORMAL=0,SAFE=1,UNTRAIN=2,CHANGE=3,SAFE_COST=5;
+    internal const int NORMAL=0,SAFE=1,UNTRAIN=2,CHANGE=3;
+    /// <summary>How many times the price of a step is asked for.</summary>
+    static int Price(bool safe)=>safe?GeneralConfig.SAFE_ENCHANT_COST_MULTIPLIER:GeneralConfig.NORMAL_ENCHANT_COST_MULTIPLIER;
     static readonly int[] books=[6622,9627,9625,9626];
     static bool No(Player p,M id){p.sendPacket(id);return false;}
     static int Rank(Player p,int skill)=>p.Skills.GetValueOrDefault(skill)?.Rank??0;
     static bool Ready(Player p)
     {
+        if(SellBuffs.Selling(p))return false;
         if(p.getPlayerClass().level()<3)return No(p,M.YOU_CANNOT_USE_THE_SKILL_ENHANCING_FUNCTION_IN_THIS_CLASS_YOU_CAN_USE_CORRESPONDING_FUNCTION_WHEN_COMPLETING_THE_THIRD_CLASS_CHANGE);
         if(p.getLevel()<76)return No(p,M.YOU_CANNOT_USE_THE_SKILL_ENHANCING_FUNCTION_ON_THIS_LEVEL_YOU_CAN_USE_THE_CORRESPONDING_FUNCTION_ON_LEVELS_HIGHER_THAN_76LV);
         if(p.isTransformed()||p.isInStance()||p.isInCombat()||p.isCastingNow()||p.isInVehicle())
@@ -76,8 +79,8 @@ internal static class SkillEnchanting
         // The step past the last one and the plain level have no price of their own.
         var step=level>100?routes.At(level):routes.First;
         if(step==null)return false;
-        int times=kind==SAFE?SAFE_COST:1,sp=kind==UNTRAIN?(int)(.8*step.Sp):step.Sp;
-        p.Post(WorldPackets.Extended(ServerPackets.EX_ENCHANT_SKILL_INFO_DETAIL,kind,skill,level,sp*times,step.Chance(p),2,Inventory.ADENA_ID,step.Adena*times,books[kind],kind!=NORMAL||level%100<2?1:0));
+        int times=kind is SAFE or NORMAL?Price(kind==SAFE):1,sp=kind==UNTRAIN?(int)(.8*step.Sp):step.Sp;
+        p.Post(WorldPackets.Extended(ServerPackets.EX_ENCHANT_SKILL_INFO_DETAIL,kind,skill,level,sp*times,step.Chance(p),2,Inventory.ADENA_ID,step.Adena*times,books[kind],kind==SAFE||PlayerConfig.ES_SP_BOOK_NEEDED&&(kind!=NORMAL||level%100<2)?1:0));
         return true;
     }
     static bool Pay(Player p,EnchantStep step,int times,int book,bool usesBook,bool sp,M missing)
@@ -108,7 +111,7 @@ internal static class SkillEnchanting
     {
         if(skill<1||level<1||!Ready(p))return false;
         if(EnchantRoutes.Of(skill) is not {} routes||level<=100||SkillData.getInstance().getSkill(skill,level) is not {} next||Rank(p,skill)!=routes.Before(level)||routes.At(level) is not {} step)return false;
-        if(!Pay(p,step,safe?SAFE_COST:1,books[safe?SAFE:NORMAL],safe||level%100==1,true,M.YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_THAT_SKILL))return false;
+        if(!Pay(p,step,Price(safe),books[safe?SAFE:NORMAL],safe||PlayerConfig.ES_SP_BOOK_NEEDED&&level%100==1,true,M.YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_THAT_SKILL))return false;
         bool won=Rnd.get(100)<=step.Chance(p);
         if(won)
         {
@@ -129,7 +132,7 @@ internal static class SkillEnchanting
         if(level%100==0)level=routes.Top;
         int before=Rank(p,skill);
         if(before<=100||before-1!=level&&(before%100!=1||level!=routes.Top)||SkillData.getInstance().getSkill(skill,level) is not {} next||routes.At(before) is not {} step)return false;
-        if(!Pay(p,step,1,books[UNTRAIN],true,false,M.YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_THAT_SKILL))return false;
+        if(!Pay(p,step,1,books[UNTRAIN],PlayerConfig.ES_SP_BOOK_NEEDED,false,M.YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_THAT_SKILL))return false;
         p.addExpAndSp(0,(int)(step.Sp*.8));Learn(p,next);Result(p,true);
         Tell(p,level>100?M.UNTRAIN_OF_ENCHANT_SKILL_WAS_SUCCESSFUL_CURRENT_LEVEL_OF_ENCHANT_SKILL_S1_HAS_BEEN_DECREASED_BY_1:M.UNTRAIN_OF_ENCHANT_SKILL_WAS_SUCCESSFUL_CURRENT_LEVEL_OF_ENCHANT_SKILL_S1_BECAME_0_AND_ENCHANT_SKILL_WILL_BE_INITIALIZED,skill);
         Refresh(p,UNTRAIN,skill,routes);return true;
@@ -140,7 +143,7 @@ internal static class SkillEnchanting
         if(skill<1||level<1||!Ready(p)||EnchantRoutes.Of(skill) is not {} routes)return false;
         int before=Rank(p,skill);
         if(before<=100||before%100!=level%100||SkillData.getInstance().getSkill(skill,level)==null||routes.At(level) is not {} step)return false;
-        if(!Pay(p,step,1,books[CHANGE],true,true,M.YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_SKILL_ROUTE_CHANGE))return false;
+        if(!Pay(p,step,1,books[CHANGE],PlayerConfig.ES_SP_BOOK_NEEDED,true,M.YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_SKILL_ROUTE_CHANGE))return false;
         int lost=Rnd.get(Math.Min(4,before%100));level-=lost;
         if(level%100==0)level=routes.Top;
         if(SkillData.getInstance().getSkill(skill,level) is {} next){Learn(p,next);Result(p,true);}

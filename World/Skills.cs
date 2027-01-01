@@ -66,6 +66,8 @@ internal sealed class Skill
         }
     }
     public readonly string Name;
+    /// <summary>The same skill with another time to cast it.</summary>
+    internal Skill Lasting(int ms)=>new(id,level,sub,Name,new(fields){["hitTime"]=ms.ToString(CultureInfo.InvariantCulture)},Effects);
     string Text(string key,string fallback)=>fields.GetValueOrDefault(key,fallback);
     double Number(string key,double fallback=0)=>fields.TryGetValue(key,out var v)&&double.TryParse(v,NumberStyles.Float,CultureInfo.InvariantCulture,out double n)?n:fallback;
     int Int(string key,int fallback=0)=>(int)Number(key,fallback);
@@ -82,7 +84,7 @@ internal sealed class Skill
     public double getPower()=>Number("power");
     public int getHitTime()=>Int("hitTime");
     public int getCoolTime()=>Int("coolTime");
-    public int getReuseDelay()=>Int("reuseDelay");
+    public int getReuseDelay()=>PlayerConfig.ENABLE_MODIFY_SKILL_REUSE&&PlayerConfig.SKILL_REUSE_LIST.TryGetValue(id,out double own)?(int)own:Int("reuseDelay");
     public int getMpConsume()=>Int("mpConsume")+Int("mpInitialConsume");
     public int getHpConsume()=>Int("hpConsume");
     public int getItemConsumeId()=>Int("itemConsumeId");
@@ -91,7 +93,13 @@ internal sealed class Skill
     public int getEffectRange()=>Int("effectRange",-1);
     public int getAffectRange()=>Int("affectRange");
     public int getEffectPoint()=>Int("effectPoint");
-    public int getAbnormalTime()=>Int("abnormalTime");
+    /// <summary>Seconds it lasts. The configuration may say otherwise; enchantments for time then come on top.</summary>
+    public int getAbnormalTime()
+    {
+        int time=Int("abnormalTime");
+        if(!PlayerConfig.ENABLE_MODIFY_SKILL_DURATION||isToggle()||!PlayerConfig.SKILL_DURATION_LIST.TryGetValue(id,out double own))return time;
+        return Rank is >=100 and <=140?time+(int)own:(int)own;
+    }
     public int getAbnormalLevel()=>Int("abnormalLevel");
     public AbnormalType getAbnormalType()=>abnormal;
     internal bool HasAbnormalType=>fields.ContainsKey("abnormalType");
@@ -109,8 +117,8 @@ internal sealed class Skill
     internal bool Dance=>Int("isMagic")==3;
     internal bool Triggered=>Flag("isTriggeredSkill");
     internal bool FixedReuse=>Flag("staticReuse")||isStatic();
-    internal int LeastChance=>Int("minChance",10);
-    internal int MostChance=>Int("maxChance",90);
+    internal int LeastChance=>Int("minChance",PlayerConfig.MIN_ABNORMAL_STATE_SUCCESS_RATE);
+    internal int MostChance=>Int("maxChance",PlayerConfig.MAX_ABNORMAL_STATE_SUCCESS_RATE);
     /// <summary>Whether it ends when its bearer is hurt, and when it does anything but move.</summary>
     internal bool EndsWhenHurt=>Flag("removedOnDamage");
     internal bool EndsOnAction=>Flag("removedOnAnyActionExceptMove");
@@ -129,7 +137,7 @@ internal sealed class Skill
     public bool isStatic()=>Int("isMagic")==2;
     public bool isDebuff()=>Flag("isDebuff");
     /// <summary>Whether a player may simply cancel it. Songs and dances have to run out.</summary>
-    internal bool Cancellable=>Text("canBeDispelled","true").Equals("true",StringComparison.OrdinalIgnoreCase)&&Int("isMagic")!=3&&!isStayAfterDeath()&&!isDebuff()&&getAbnormalType().ToString()!="TRANSFORM";
+    internal bool Cancellable=>Text("canBeDispelled","true").Equals("true",StringComparison.OrdinalIgnoreCase)&&!isStayAfterDeath()&&!isDebuff()&&getAbnormalType().ToString()!="TRANSFORM";
     public bool isPassive()=>Operate=="P";
     public bool isToggle()=>Operate=="T";
     public bool isContinuous()=>Operate is "A2" or "A4" or "DA2" or "T" or "CA5";
@@ -410,7 +418,9 @@ internal sealed class EffectList(Creature owner)
         else if(active.Find(b=>b.getSkill().getId()==skill.getId()) is {} repeat)Drop(repeat);
         info.Flags=SkillEffects.FlagsOf(info.Effects);
         foreach(var e in info.Effects)if(SkillEffects.IsPeriodic(e.Name))info.Ticks[e]=GameWorld.Now+SkillEffects.Period(e);
-        Crowd(skill);active.Add(info);GameWorld.Current?.Affected(owner);
+        Crowd(skill);active.Add(info);
+        if(owner is Player seen&&(!seen.Waking||PlayerConfig.SHOW_EFFECT_MESSAGES_ON_LOGIN)&&!skill.isPassive())seen.sendPacket(new SystemMessage(SystemMessageId.S1_S_EFFECT_CAN_BE_FELT).addSkillName(skill));
+        GameWorld.Current?.Affected(owner);
         if((info.Flags&(EffectFlag.STUNNED|EffectFlag.PARALYZED|EffectFlag.SLEEP|EffectFlag.ROOTED))!=0)owner.Halt();
         if((info.Flags&(EffectFlag.STUNNED|EffectFlag.PARALYZED|EffectFlag.SLEEP|EffectFlag.MUTED|EffectFlag.FEAR))!=0)owner.abortCast();
         MoreEffects.Began(info);
@@ -540,13 +550,13 @@ internal static class SkillEffects
     }
     internal static bool IsPeriodic(string name)=>name is "DamOverTime" or "DamOverTimePercent" or "HealOverTime" or "ManaDamOverTime" or "ManaHealOverTime" or "Fear"||MoreEffects.Drains(name);
     /// <summary>Java effect ticks are 666 ms each.</summary>
-    internal static long Period(EffectDef e)=>e.Name=="Fear"?3000:Math.Max(1,e.Int("ticks",5))*666L;
+    internal static long Period(EffectDef e)=>e.Name=="Fear"?3000:Math.Max(1,e.Int("ticks",5))*PlayerConfig.EFFECT_TICK_RATIO;
     /// <returns>Whether the skill goes on.</returns>
     internal static bool Pulse(BuffInfo b,EffectDef e)
     {
         if(MoreEffects.Drains(e.Name))return MoreEffects.Drain(b,e);
         var on=b.getEffected();var from=b.getEffector();
-        double perTick=e.Number("power")*e.Int("ticks",5)*.666;
+        double perTick=e.Number("power")*e.Int("ticks",5)*PlayerConfig.EFFECT_TICK_RATIO/1000.0;
         switch(e.Name)
         {
             case "DamOverTime":
@@ -599,6 +609,10 @@ internal static class SkillEffects
         if(skill.isMagic())rate*=Math.Sqrt(Math.Max(1.0,from.getMAtk())*(from.Boost.Spirit==4?4:1))/to.getMDef()*11;
         return Math.Clamp(rate,skill.LeastChance,skill.MostChance)>Rnd.get(100);
     }
+    /// <summary>Curses last shorter on whoever stands above them.</summary>
+    static double LevelShare(Creature to,Skill skill)=>(1+skill.LevelBonus/100)*(1+(skill.getMagicLevel()-to.getLevel())/100.0);
+    static double Hardiness(string attribute,int points)=>attribute=="NONE"?1:GearSheetBonus(attribute,points);
+    static double GearSheetBonus(string attribute,int points)=>HighFiveQuests.GearData.Bonus(attribute,points);
     /// <summary>Applies instant effects and, when the skill lasts, starts its continuous part.</summary>
     internal static bool Apply(Skill skill,Creature from,Creature to,int seconds,bool sure=false)
     {
@@ -617,6 +631,13 @@ internal static class SkillEffects
         {
             from.sendPacket(new SystemMessage(SystemMessageId.C1_HAS_RESISTED_YOUR_S2).addString(to.getName()).addSkillName(skill));
             return false;
+        }
+        // Whoever is hard to curse shakes the curse off sooner.
+        if(skill.isDebuff()&&time>0&&from!=to&&GeneralConfig.DEBUFF_DURATION_USES_RESISTS)
+        {
+            int stat=skill.Basic=="NONE"?0:to is Npc unit?unit.T.Attribute(skill.Basic):(int)to.BaseStat(skill.Basic);
+            double share=Traits.General(from,to,skill.Trait,false)*LevelShare(to,skill)*Combat.Attribute(from,to,skill)/Hardiness(skill.Basic,stat);
+            time=(int)Math.Ceiling(Math.Clamp(time*share,time*.5,time));
         }
         if(to is Player {DuelId:not 0} fighter&&skill.isDebuff())Duels.Curse(fighter,skill.getId());
         to.Effects.Add(new(from,to,skill,time<=0?long.MaxValue:GameWorld.Now+time*1000L){Effects=effects});
@@ -699,7 +720,9 @@ internal static class SkillEffects
             case "ManaHealPercent":MoreEffects.Refresh(from,to,to.getMaxMp()*power/100);break;
             case "TargetCancel" when Chance(e):to.setTarget(null);to.abortAttack();to.abortCast();if(to is Player who)who.Post(Packet(36,who.ObjectId,who.X,who.Y,who.Z,0));break;
             case "DispelByCategory":
-                foreach(var b in MoreEffects.Loosened(from,to,skill,e.Text("slot","BUFF"),e.Int("rate"),e.Int("max")))to.Effects.stopSkillEffects(b.getSkill().getId());
+                var gone=MoreEffects.Loosened(from,to,skill,e.Text("slot","BUFF"),e.Int("rate"),e.Int("max"));
+                foreach(var b in gone)to.Effects.stopSkillEffects(b.getSkill().getId());
+                if(e.Text("slot","BUFF")!="DEBUFF")CancelReturn.Plan(from,to,gone);
                 break;
             case "DispelBySlot":
                 foreach(string row in e.Text("dispel").Split(';',StringSplitOptions.RemoveEmptyEntries))
@@ -825,7 +848,14 @@ internal static class SkillCaster
         return who.isAfraid()?"afraid":null;
     }
     /// <summary>The mana a skill takes from this user.</summary>
-    internal static int Cost(Creature who,Skill skill)=>skill.getMpConsume()<=0?0:(int)who.Effects.Modify(skill.Dance?"danceMpConsumeRate":skill.isMagic()?"magicalMpConsumeRate":"physicalMpConsumeRate",skill.getMpConsume());
+    internal static int Cost(Creature who,Skill skill)
+    {
+        int cost=skill.getMpConsume();
+        if(cost<=0)return 0;
+        // Every song and dance already heard makes the next one dearer by half its price.
+        if(skill.Dance&&PlayerConfig.DANCE_CONSUME_ADDITIONAL_MP)cost+=who.Effects.Active.Count(b=>b.getSkill().Dance&&!b.getSkill().isDebuff()&&b.Until>GameWorld.Now)*((cost+1)/2);
+        return (int)who.Effects.Modify(skill.Dance?"danceMpConsumeRate":skill.isMagic()?"magicalMpConsumeRate":"physicalMpConsumeRate",cost);
+    }
     internal static int Rest(Creature who,Skill skill)=>skill.FixedReuse||skill.getReuseDelay()<=0?skill.getReuseDelay():(int)(skill.getReuseDelay()*who.Effects.Modify(skill.isMagic()?"mReuse":skill.Dance?"dReuse":"pReuse",1));
     static bool No(Creature who,string why){SkillLog.Note(who.ObjectId,"REFUSED "+why);return false;}
     /// <summary>Whether a player may aim this skill at the current target. Force is the held Ctrl key.</summary>
@@ -984,6 +1014,13 @@ internal static class SkillCaster
             }
         },skill.FirstBeat,skill.Beat);
     }
+    /// <summary>Whether the settings keep players from helping raid bosses with this skill.</summary>
+    static bool Shielded(Skill s)
+    {
+        if(!GrandBossConfig.DISABLE_RAIDBOSS_HEAL_FROM_PLAYERS&&!GrandBossConfig.DISABLE_RAIDBOSS_BUFF_FROM_PLAYERS)return false;
+        if(s.Effects.Any(e=>e.Name is "Heal" or "HealPercent" or "Cp" or "CpHeal" or "CpHealPercent" or "ManaHealByLevel" or "ManaHealPercent" or "RebalanceHP"))return GrandBossConfig.DISABLE_RAIDBOSS_HEAL_FROM_PLAYERS;
+        return GrandBossConfig.DISABLE_RAIDBOSS_BUFF_FROM_PLAYERS&&!s.isBad()&&s.isContinuous()&&!s.isDebuff();
+    }
     /// <summary>The skill leaves the caster's hands: who will be hit is settled and shown, the effects follow.</summary>
     static void Launch(Creature who,Creature target,Skill skill,int rest,int cool)
     {
@@ -992,6 +1029,7 @@ internal static class SkillCaster
         var hits=Targets(who,target,skill);
         int reach=skill.getEffectRange();
         if(target!=who&&reach>0&&(target.InstanceId!=who.InstanceId||who.calculateDistance2D(target)>reach+100+who.getCollisionRadius()+target.getCollisionRadius()))hits.Clear();
+        if(who.asPlayer()!=null&&Shielded(skill))hits.RemoveAll(c=>c is Npc{T.Kind:"RaidBoss"});
         who.broadcastPacket(new MagicSkillLaunched(who,skill.getId(),skill.getLevel(),hits));
         if(rest>0)who.CastTask=ThreadPool.schedule(()=>Finish(who,target,skill,hits,cool),rest);else Finish(who,target,skill,hits,cool);
     }

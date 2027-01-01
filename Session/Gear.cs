@@ -56,6 +56,8 @@ internal static class GearData
         (Key:((int)i.Attribute("id")!,(int)o.Attribute("level")!),Ids:new[]{(int?)o.Attribute("option1")??0,(int?)o.Attribute("option2")??0,(int?)o.Attribute("option3")??0}))).ToDictionary(x=>x.Key,x=>x.Ids));
     internal static int[] EnchantOptions(ItemStack i)=>enchantOptions.Value.GetValueOrDefault((i.Id,i.Enchant))??[0,0,0];
     internal static Option? OptionOf(int id)=>options.Value.GetValueOrDefault(id);
+    /// <summary>Whether an option brings a skill and not only values.</summary>
+    internal static bool HasSkill(int id)=>OptionOf(id) is {} o&&(o.Skills.Length>0||o.Triggers.Length>0);
     internal static IEnumerable<Option> OptionsOf(ItemStack i)
     {
         foreach(int id in i.Augment==0?[]:new[]{i.Augment&0xFFFF,(i.Augment>>16)&0xFFFF})if(OptionOf(id) is {} o)yield return o;
@@ -95,7 +97,8 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
         foreach(var i in Bag.Wearing)
         {
             if(i.Enchant<=0||i.T is not {} t)continue;
-            int low=Math.Min(3,i.Enchant),steps=low+2*(i.Enchant-low),high=low+3*(i.Enchant-low);
+            int most=HighFiveWorld.OlympiadConfig.OLYMPIAD_ENCHANT_LIMIT,plus=p.InStadium&&most>=0?Math.Min(most,i.Enchant):i.Enchant;
+            int low=Math.Min(3,plus),steps=low+2*(plus-low),high=low+3*(plus-low);
             if(t.isArmor()){if(stat==(t.GearType=="SHIELD"?"sDef":t.getType2()==2?"mDef":"pDef"))sum+=high;continue;}
             if(!t.isWeapon())continue;
             string g=t.BaseGrade;bool two=t.getBodyPart()==Part.LR_HAND&&t.GearType!="POLE";
@@ -136,7 +139,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
         {
             case "STR" or "DEX" or "CON" or "INT" or "WIT" or "MEN":return Points(stat);
             case "maxHp":return Vitals.Of(p.Profession??body.Job,"hp",Level)*Bonus("CON");
-            case "maxCp":return Vitals.Of(p.Profession??body.Job,"cp",Level)*Bonus("CON");
+            case "maxCp":return HighFiveWorld.PlayerConfig.DISABLE_CP?0:Vitals.Of(p.Profession??body.Job,"cp",Level)*Bonus("CON");
             case "maxMp":return (Vitals.Of(p.Profession??body.Job,"mp",Level)+FromAll("maxMp"))*Bonus("MEN");
             case "pAtk":return (FromWeapon(stat,body.Stat("PAtk"))+Enchanted(stat))*Bonus("STR")*LevelMod;
             case "mAtk":return (FromWeapon(stat,body.Stat("MAtk"))+Enchanted(stat))*Math.Pow(Bonus("INT")*LevelMod,2);
@@ -152,7 +155,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
             case "rShld":return FromAll(stat);
             case "pAtkRange":return FromWeapon(stat,40);
             case "runSpd" or "walkSpd":return BarePace(stat)*(p.Mounted==null?Bonus("DEX"):1);
-            case "weightLimit":return 69000*Bonus("CON");
+            case "weightLimit":return 69000*Bonus("CON")*HighFiveWorld.PlayerConfig.ALT_WEIGHT_LIMIT;
         }
         int at=Array.IndexOf(Resist,stat);
         if(at>=0)return FromAll(stat)+Bag.Wearing.Where(i=>i.T?.isArmor()==true).Sum(i=>i.Guard?[at]??0);
@@ -172,6 +175,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
     internal double Total(string stat)
     {
         double v=Final(stat,Value(stat));
+        if(stat is "runSpd" or "walkSpd")v+=HighFiveWorld.PlayerConfig.RUN_SPD_BOOST;
         return stat=="maxHp"?Math.Max(1,v+MaxHpFlat()):HighFiveWorld.StatCaps.Of(stat,v,true,HighFiveWorld.Access.Staff(p.AccessLevel));
     }
     /// <summary>Attack attribute of the weapon, -1 for none.</summary>
@@ -201,7 +205,7 @@ internal sealed class GearSheet(Progress p,Template body,Func<string,double,doub
             if(p.Bag.Worn(Doll.LHAND) is {} shield&&set.Shield.Contains(shield.Id))foreach(var s in set.ShieldSkills)yield return s;
             if(set.AllSix(p.Bag))foreach(var s in set.Enchant6)yield return s;
         }
-        int Over(bool weapon)=>Math.Clamp(worn.Where(i=>i.T is {} t&&(weapon?t.isWeapon():t.isArmor())).Select(i=>i.T!.GradeLevel).DefaultIfEmpty(0).Max()-skill,0,4);
+        int Over(bool weapon)=>!HighFiveWorld.PlayerConfig.EXPERTISE_PENALTY?0:Math.Clamp(worn.Where(i=>i.T is {} t&&(weapon?t.isWeapon():t.isArmor())).Select(i=>i.T!.GradeLevel).DefaultIfEmpty(0).Max()-skill,0,4);
         if(Over(true) is >0 and var w)yield return new(WEAPON_PENALTY,w);
         if(Over(false) is >0 and var a)yield return new(ARMOR_PENALTY,a);
         if(Burden(p) is >0 and var b)yield return new(OVERWEIGHT,b);

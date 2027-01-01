@@ -8,6 +8,8 @@ internal sealed class Stall(int type)
 {
     internal const int SELL=1,SELL_SETUP=2,BUY=3,BUY_SETUP=4,CRAFT=5,PACKAGE=8;
     internal readonly int Type=type;
+    /// <summary>Blessings are sold here, not goods.</summary>
+    internal bool Buffs {get;init;}
 }
 /// <summary>What a character last offered in its stores. It stays filled in until the session ends.</summary>
 internal sealed class Shelf
@@ -21,6 +23,8 @@ internal sealed class Shelf
     }
     internal readonly List<Offer> Sells=[],Buys=[];
     internal readonly SortedDictionary<int,long> Crafts=[];
+    /// <summary>Blessings for sale.</summary>
+    internal readonly List<(int Skill,long Price)> Buffs=[];
     internal bool Package;
     internal string SellTitle="",BuyTitle="",CraftTitle="";
 }
@@ -28,7 +32,10 @@ internal static class Stores
 {
     const int REACH=150,TITLE=29,MOST_CRAFTS=10;
     static bool Dwarf(Player p)=>p.getRace()==Race.DWARF;
-    internal static bool MayOpen(Player p)=>!p.isDead()&&!p.isMounted()&&!p.isInsideZone(ZoneId.NO_STORE)&&!p.isCastingNow();
+    internal static bool MayOpen(Player p)=>!p.isDead()&&!p.isMounted()&&!p.isInsideZone(ZoneId.NO_STORE)&&!p.isCastingNow()&&!Crowded(p);
+    /// <summary>Whether somebody stands or sells too near for a store.</summary>
+    static bool Crowded(Player p)=>World.getVisibleObjectsInRange<Creature>(p,1000).Any(c=>
+        (c is Player{Sitting:true}?PrivateStoreRangeConfig.SHOP_MIN_RANGE_FROM_PLAYER:c is Npc and not HighFiveWorld.Summon?PrivateStoreRangeConfig.SHOP_MIN_RANGE_FROM_NPC:0) is >0 and var reach&&p.calculateDistance3D(c)<=reach+p.getCollisionRadius()+c.getCollisionRadius());
     static void Open(Player p,int type){p.Stall=new(type);p.Changed();}
     internal static void Close(Player p){if(p.Stall==null)return;p.Stall=null;p.Changed();OfflineTrade.Closed(p);}
     static bool Quit(Player p){Close(p);p.StandUp();return true;}
@@ -36,9 +43,10 @@ internal static class Stores
     // Setting up
     internal static bool Setup(Player p,bool sell,bool package)
     {
+        if(SellBuffs.Selling(p))return false;
         if(!MayOpen(p))
         {
-            if(p.isInsideZone(ZoneId.NO_STORE))p.sendPacket(M.YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE);
+            if(p.isInsideZone(ZoneId.NO_STORE)||Crowded(p))p.sendPacket(M.YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE);
             return false;
         }
         if(Barter.Of(p)!=null)return false;
@@ -83,7 +91,7 @@ internal static class Stores
         if(Fighting(p)){again();return false;}
         if(MayOpen(p)&&!Barter.Busy(p))return true;
         again();
-        if(p.isInsideZone(ZoneId.NO_STORE))p.sendPacket(M.YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE);
+        if(p.isInsideZone(ZoneId.NO_STORE)||Crowded(p))p.sendPacket(M.YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE);
         return false;
     }
     internal static bool SetSell(Player p,bool package,(int Oid,long Count,long Price)[] rows)
@@ -141,13 +149,14 @@ internal static class Stores
     internal static bool Leave(Player p)=>Quit(p);
 
     // Customers
-    static bool AtCounter(Player p,Player owner)=>owner!=p&&owner.Present&&owner.InstanceId==p.InstanceId&&p.isInsideRadius3D(owner,REACH)&&!p.isCursedWeaponEquipped();
+    internal static bool AtCounter(Player p,Player owner)=>owner!=p&&owner.Present&&owner.InstanceId==p.InstanceId&&p.isInsideRadius3D(owner,REACH)&&!p.isCursedWeaponEquipped();
     /// <summary>A click on someone who keeps a store.</summary>
     internal static bool Visit(Player p,Player owner)
     {
         if(owner.Stall==null||!AtCounter(p,owner))return false;
         switch(owner.Stall.Type)
         {
+            case Stall.PACKAGE when owner.Stall.Buffs:return SellBuffs.Offer(p,owner,0);
             case Stall.SELL or Stall.PACKAGE:
                 Refresh(owner);
                 p.Post(Packet((int)ServerPackets.PRIVATE_STORE_SELL_LIST,[owner.ObjectId,owner.Shelf.Package?1:0,p.getAdena(),owner.Shelf.Sells.Count,..owner.Shelf.Sells.SelectMany(Priced)]));return true;
@@ -186,7 +195,7 @@ internal static class Stores
     }
     internal static bool Buy(Player p,int ownerId,(int Oid,long Count,long Price)[] rows)
     {
-        if(rows.Length==0||rows.Any(r=>r.Oid<1||r.Count<1||r.Price<0)||People.Playing(ownerId) is not {} owner||!AtCounter(p,owner)||owner.Stall?.Type is not (Stall.SELL or Stall.PACKAGE)||Barter.Of(p)!=null)return false;
+        if(rows.Length==0||rows.Any(r=>r.Oid<1||r.Count<1||r.Price<0)||People.Playing(ownerId) is not {} owner||!AtCounter(p,owner)||owner.Stall is not {Type:Stall.SELL or Stall.PACKAGE,Buffs:false}||Barter.Of(p)!=null)return false;
         var shelf=owner.Shelf;rows=rows.DistinctBy(r=>r.Oid).ToArray();
         if(owner.Stall.Type==Stall.PACKAGE&&shelf.Sells.Count>rows.Length)return false;
         var deal=new List<(Shelf.Offer,ItemStack,long)>();long total=0;
@@ -245,7 +254,7 @@ internal static class Stores
     {
         if(rows.Length is 0 or >MOST_CRAFTS||rows.Any(r=>r.Price<0)){Close(p);return true;}
         if(Fighting(p))return false;
-        if(p.isInsideZone(ZoneId.NO_STORE)){p.sendPacket(M.YOU_CANNOT_OPEN_A_PRIVATE_WORKSHOP_HERE);return false;}
+        if(p.isInsideZone(ZoneId.NO_STORE)||Crowded(p)){p.sendPacket(M.YOU_CANNOT_OPEN_A_PRIVATE_WORKSHOP_HERE);return false;}
         if(!MayOpen(p)||Barter.Busy(p)||rows.Any(r=>!p.P.Recipes.Contains(r.Id)||r.Price>Inventory.MAX_ADENA))return false;
         p.Shelf.Crafts.Clear();foreach(var (id,price) in rows)p.Shelf.Crafts[id]=price;
         p.SitDown();Open(p,Stall.CRAFT);p.broadcastPacket(new RawPacket(Title(p)));return true;

@@ -83,8 +83,16 @@ internal sealed class Olympiad
     {
         World.broadcastToAllOnlinePlayers(new SystemMessage(M.ROUND_S1_OF_THE_GRAND_OLYMPIAD_GAMES_HAS_STARTED).addInt(Book.Cycle));
         var now=DateTimeOffset.FromUnixTimeMilliseconds(Now).LocalDateTime;
-        Book.End=new DateTimeOffset(new DateTime(now.Year,now.Month,1,12,0,0).AddMonths(1)).ToUnixTimeMilliseconds();
-        Book.NextWeek=Now+OlympiadConfig.OLYMPIAD_WPERIOD;WatchWeeks();Keep();
+        long week=OlympiadConfig.OLYMPIAD_WPERIOD;var end=new DateTime(now.Year,now.Month,1,12,0,0).AddMonths(1);
+        if(OlympiadConfig.OLYMPIAD_USE_CUSTOM_PERIOD_SETTINGS)
+        {
+            // The last day belongs to the validation. Short rounds hand their points out sooner.
+            int many=Math.Max(1,OlympiadConfig.OLYMPIAD_PERIOD_MULTIPLIER);var noon=now.Date.AddHours(12);
+            end=(OlympiadConfig.OLYMPIAD_PERIOD switch{"DAY"=>noon.AddDays(Math.Max(7,many)),"WEEK"=>noon.AddDays(7*many),_=>noon.AddMonths(many)}).AddDays(-1);
+            if(OlympiadConfig.OLYMPIAD_PERIOD=="DAY"&&many<14||OlympiadConfig.OLYMPIAD_PERIOD=="WEEK"&&many==1)week/=2;
+        }
+        Book.End=new DateTimeOffset(end).ToUnixTimeMilliseconds();
+        Book.NextWeek=Now+week;WatchWeeks();Keep();
     }
     void WatchWeeks()
     {
@@ -177,7 +185,7 @@ internal sealed class Olympiad
         }
         Keep();
     }
-    internal static List<string> Leaders(int job)=>Book.LastRound.Values.Where(n=>(n.ClassId==job||job==MALE_SOUL&&n.ClassId==FEMALE_SOUL)&&n.Done>=OlympiadConfig.OLYMPIAD_MIN_MATCHES)
+    internal static List<string> Leaders(int job)=>(OlympiadConfig.OLYMPIAD_SHOW_MONTHLY_WINNERS?Book.LastRound:Book.Nobles).Values.Where(n=>(n.ClassId==job||job==MALE_SOUL&&n.ClassId==FEMALE_SOUL)&&n.Done>=OlympiadConfig.OLYMPIAD_MIN_MATCHES)
         .OrderByDescending(n=>n.Points).ThenByDescending(n=>n.Done).ThenByDescending(n=>n.Won).Take(10).Select(n=>n.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
     internal static bool Ranked(int job)=>titles.Contains(job);
     internal static int LeftThisWeek(int id,CompetitionType? type)
@@ -311,7 +319,7 @@ internal sealed class OlympiadManager
         const M full=M.THE_TOTAL_NUMBER_OF_MATCHES_THAT_CAN_BE_ENTERED_IN_1_WEEK_IS_60_CLASS_IRRELEVANT_INDIVIDUAL_MATCHES_30_SPECIFIC_MATCHES_AND_10_TEAM_MATCHES;
         if(type!=CompetitionType.TEAMS)
         {
-            if(!Fit(p,p,desk))return false;
+            if(!Fit(p,p,desk)||Shares(p,[p]))return false;
             if(Olympiad.LeftThisWeek(p.ObjectId,type)<1)return Tell(p,full);
             if(type==CompetitionType.NON_CLASSED){All.Free.Add(p.ObjectId);p.sendPacket(M.YOU_ARE_CURRENTLY_REGISTERED_FOR_A_1V1_CLASS_IRRELEVANT_MATCH);return true;}
             if(!All.Classed.TryGetValue(p.getBaseClass(),out var own))All.Classed[p.getBaseClass()]=own=[];
@@ -326,8 +334,20 @@ internal sealed class OlympiadManager
             if(Olympiad.LeftThisWeek(m.ObjectId,type)<1)return Tell(p,full);
         }
         if(team.Sum(m=>Olympiad.Of(m.ObjectId)!.Points)<10){p.sendMessage("Your team must have at least 10 points in total.");return false;}
+        if(Shares(p,team))return false;
         foreach(var m in team)m.sendPacket(M.YOU_ARE_CURRENTLY_REGISTERED_FOR_A_3_VS_3_CLASS_IRRELEVANT_TEAM_MATCH);
         All.Teams.Add(team.Select(m=>m.ObjectId).ToList());return true;
+    }
+    /// <summary>Whether too many of one address would wait for a match.</summary>
+    static bool Shares(Player p,IReadOnlyCollection<Player> more)
+    {
+        var ids=All.Free.Concat(All.Classed.Values.SelectMany(c=>c)).Concat(All.Teams.SelectMany(t=>t)).ToHashSet();
+        foreach(var group in more.Where(m=>m.Address.Length>0).GroupBy(m=>m.Address))
+            if(DualboxCheckConfig.Most(DualboxCheckConfig.DUALBOX_CHECK_MAX_OLYMPIAD_PARTICIPANTS_PER_IP,group.Key) is {} most&&GameWorld.Current.Everyone.Count(o=>o.Address==group.Key&&ids.Contains(o.ObjectId))+group.Count()>most)
+            {
+                var html=new NpcHtmlMessage(p.Folk?.ObjectId??0);html.setFile(p,"data/html/mods/OlympiadIPRestriction.htm");html.replace("%max%",most.ToString());p.sendPacket(html);return true;
+            }
+        return false;
     }
     /// <summary>Whether a noble may enter; the one who asked is told why not.</summary>
     static bool Fit(Player noble,Player p,Npc desk)

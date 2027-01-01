@@ -125,6 +125,8 @@ internal sealed class ItemAuctions
                 if(a.LastBidder!=p.ObjectId){a.Extended=2;a.End+=3*MINUTE;Tell(a,new SystemMessage(M.BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MINUTES));}
                 a.LastBidder=p.ObjectId;
             }
+            // Should the settings say so, every new bidder moves the end further.
+            else if(GeneralConfig.ALT_ITEM_AUCTION_TIME_EXTENDS_ON_BID>0&&a.LastBidder!=p.ObjectId){a.LastBidder=p.ObjectId;a.End+=GeneralConfig.ALT_ITEM_AUCTION_TIME_EXTENDS_ON_BID;}
         }
         p.sendPacket(new SystemMessage(M.YOU_HAVE_SUBMITTED_A_BID_FOR_THE_AUCTION_OF_S1).addLong(amount));Changed();return true;
     }
@@ -144,6 +146,7 @@ internal sealed class ItemAuctions
     internal bool Link(Player p,Npc npc,string order)
     {
         if(Of(npc.getId()) is not {} b)return false;
+        if(!GeneralConfig.ALT_ITEM_AUCTION_ENABLED){p.sendPacket(M.IT_IS_NOT_AN_AUCTION_PERIOD);return true;}
         switch(order.ToLowerInvariant())
         {
             case "show":

@@ -89,14 +89,14 @@ internal static partial class Admin
         if(Hand(to,id,amount) is not {} made)return c.Tell(M.YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED);
         if(enchant>0)
         {
-            if(t.Enchantable){made.Enchant=Math.Min(enchant,Ceiling(t).Most);to.Changed();}
+            if(t.Enchantable){made.Enchant=PlayerConfig.OVER_ENCHANT_PROTECTION?Math.Min(enchant,Ceiling(t).Most):enchant;to.Changed();}
             else c.Say("This item is not enchantable, no enchant applied.");
         }
         if(to!=c.GM)to.sendMessage($"Admin spawned {amount} {t.getName()} in your inventory.");
         return c.Say($"You have spawned {amount} {t.getName()}({id}) in {to.getName()} inventory.");
     }
     /// <summary>How far scrolls can take a kind of item, which is also as far as players other than staff may be helped.</summary>
-    static (string Kind,int Most) Ceiling(ItemTemplate t)=>t.isWeapon()?("weapon",15):t.getType2()==2?("accessory",0):("armor",15);
+    internal static (string Kind,int Most) Ceiling(ItemTemplate t)=>t.isWeapon()?("weapon",15):t.getType2()==2?("accessory",0):("armor",15);
     static void Improve(Call c,int slot)
     {
         if(c.Count==0){c.Say("Please specify a new enchant value.");return;}
@@ -106,7 +106,7 @@ internal static partial class Admin
         var p=TargetOrSelf(c);
         if(p.P.Bag.Worn(slot) is not {T:{} t} i)return;
         var (kind,most)=Ceiling(t);
-        if(!p.isGM()&&level>most){c.Say($"Maximum enchantment for {kind} items is {most}.");level=most;}
+        if(PlayerConfig.OVER_ENCHANT_PROTECTION&&!p.isGM()&&level>most){c.Say($"Maximum enchantment for {kind} items is {most}.");level=most;}
         int old=i.Enchant;i.Enchant=level;p.Changed();p.broadcastUserInfo();
         c.Say($"Changed enchantment of {p.getName()}'s {t.getName()} from {old} to {level}.");
         p.sendMessage($"Admin has changed the enchantment of your {t.getName()} from {old} to {level}.");

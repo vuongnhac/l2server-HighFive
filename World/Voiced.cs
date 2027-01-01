@@ -27,6 +27,7 @@ internal static class Voiced
                 if(verb=="offline")OfflineTrade.Ask(p);return true;
             case "offlineplay" when OfflinePlayConfig.ENABLE_OFFLINE_PLAY_COMMAND:AutoPlay.AskToStay(p);return true;
             case "play" or "playskills" or "playitems" or "playpotion" when AutoPlayConfig.ENABLE_AUTO_PLAY:AutoPlay.Run(p,verb,rest);return true;
+            case "sellbuff" or "sellbuffs" when SellBuffsConfig.SELLBUFF_ENABLED:SellBuffs.Menu(p);return true;
             case "premium":return Premium.Show(p);
             case "apon" or "potionon" or "apoff" or "potionoff" when AutoPotionsConfig.AUTO_POTIONS_ENABLED:Potions.Switch(p,verb is "apon" or "potionon");return true;
         }

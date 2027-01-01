@@ -48,12 +48,23 @@ internal sealed class Party(Player leader,int distribution)
         Publish();
         if(Channel?.Teams[0]==this)foreach(var m in Channel.Teams.SelectMany(t=>t.Members))m.Post(new HighFiveWorld.SystemMessage(SystemMessageId.COMMAND_CHANNEL_AUTHORITY_HAS_BEEN_TRANSFERRED_TO_C1).addString(next.Name).Encode());
     }
-    public void Leave(Player p)
+    /// <param name="lost">Whether the connection of the member broke rather than that it chose to go.</param>
+    public void Leave(Player p,bool lost=false)
     {
-        if(!Members.Remove(p))return;
+        // A party does not outlive its leader unless the settings allow it or the leader was cut off.
+        if(!lost&&Members.Count>2&&isLeader(p)&&!HighFiveWorld.PlayerConfig.ALT_LEAVE_PARTY_LEADER)
+        {
+            foreach(var m in Members.ToArray())m.Post(new HighFiveWorld.SystemMessage(SystemMessageId.THE_PARTY_HAS_DISPERSED).Encode());
+            while(Members.Count>0)Leave(Members[^1],true);
+            return;
+        }
+        bool led=isLeader(p);if(!Members.Remove(p))return;
         if(Channel!=null){p.Post(Packets.ExCloseMPCC());if(Members.Count<2)Channel.Leave(this);}
         HighFiveWorld.Festival.Parted(p);p.Group=null;Rift?.Disband(HighFiveWorld.GameWorld.Current?.Of(p));p.Post(Packets.PartySmallWindowDeleteAll());HighFiveWorld.PartyLoot.Left(this,p);
-        if(Members.Count==1)Leave(Members[0]);else Publish();
+        if(Members.Count==1){Leave(Members[0],true);return;}
+        if(Members.Count==0)return;
+        if(led)foreach(var m in Members){m.Post(new HighFiveWorld.SystemMessage(SystemMessageId.C1_HAS_BECOME_THE_PARTY_LEADER).addString(Members[0].Name).Encode());m.Post(Packets.PartySmallWindowDeleteAll());}
+        Publish();
     }
 }
 
@@ -72,7 +83,7 @@ internal sealed partial class PartyLobby
     }
     public void Disconnect(Player p)
     {
-        p.Group?.Leave(p);online.Remove(p.Name);
+        p.Group?.Leave(p,true);online.Remove(p.Name);
         requests.Remove(p);foreach(var key in requests.Where(kv=>kv.Value.Host==p).Select(kv=>kv.Key).ToArray())requests.Remove(key);
         offers.Remove(p);
         foreach(var guest in offers.Where(a=>a.Value.Host==p).Select(a=>a.Key).ToArray())offers.Remove(guest);

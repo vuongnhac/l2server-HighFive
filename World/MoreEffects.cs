@@ -12,7 +12,7 @@ internal static class MoreEffects
     internal static bool Drain(BuffInfo b,EffectDef e)
     {
         var on=b.getEffected();var p=on as Player;
-        double cost=e.Number("power")*e.Int("ticks",5)*.666;
+        double cost=e.Number("power")*e.Int("ticks",5)*PlayerConfig.EFFECT_TICK_RATIO/1000.0;
         if(e.Name=="MpConsumePerLevel"&&b.getSkill().getAbnormalTime()<=0)cost*=(on.getLevel()-1)/7.5;
         if(e.Name is "Relax" or "ChameleonRest"&&p is {Sitting:false})return false;
         if(e.Name=="Relax"&&b.getSkill().isToggle()&&on.getCurrentHp()+1>MostHp(on)){p?.sendPacket(M.THAT_SKILL_HAS_BEEN_DE_ACTIVATED_AS_HP_WAS_FULLY_RECOVERED);return false;}
@@ -197,7 +197,7 @@ internal static class MoreEffects
             switch(e.Name)
             {
                 case "Relax":case "ChameleonRest":p?.SitDown(true);break;
-                case "FakeDeath":if(p!=null){p.Feign();Vanish(p);}break;
+                case "FakeDeath":if(p!=null){p.Feign();Vanish(p,PlayerConfig.FAKE_DEATH_UNTARGET);}break;
                 case "Hide":if(p!=null){p.setInvisible(true);Vanish(p);}break;
                 case "Disarm":if(p?.P.Bag.Worn(Doll.RHAND) is {} arm&&arm.Id!=ItemDesk.COMBAT_FLAG)ItemDesk.TakeOff(p,Doll.RHAND);break;
                 case "Passive":if(on is Npc calm&&calm.isAttackable()&&!calm.isRaid()){calm.clearAggroList();calm.setTarget(null);calm.setWalking();calm.getAI().setIntentionActive();}break;
@@ -244,12 +244,12 @@ internal static class MoreEffects
     }
     static void Unmute(Player? p,PenaltyType type){if(p!=null&&Penalties.Find(p.ObjectId.ToString(),PenaltyAffect.CHARACTER,type) is {} ban)Penalties.Stop(ban);}
     /// <summary>Whoever was after someone who is gone from sight gives up.</summary>
-    static void Vanish(Player p)
+    static void Vanish(Player p,bool untarget=true)
     {
         foreach(var c in GameWorld.Current.Objects.Values.OfType<Creature>().Where(c=>c!=p&&c.Present&&c.InstanceId==p.InstanceId&&(c.getTarget()==p||(c as Npc)?.getHating(p)>0)).ToArray())
         {
             if(c is Npc{} n and not HighFiveWorld.Summon){n.stopHating(p);if(n.Target==p){n.setTarget(null);n.abortCast();n.abortAttack();}if(n.getMostHated()==null)n.getAI().setIntentionActive();}
-            else {c.setTarget(null);c.abortAttack();c.abortCast();if(c is Player hunter)hunter.Session.Halt();}
+            else {if(untarget)c.setTarget(null);c.abortAttack();c.abortCast();if(c is Player hunter)hunter.Session.Halt();}
         }
     }
     static void Confuse(Creature from,Creature on)
@@ -319,7 +319,7 @@ internal static class MoreEffects
                 if(on.Souls>=on.MostSouls)on.sendPacket(M.SOUL_CANNOT_BE_INCREASED_ANYMORE);else on.Absorb(Math.Min(e.Int("charge"),on.MostSouls-on.Souls));
                 return true;
             // Effects of others
-            case "DispelAll":to.stopAllEffects();return true;
+            case "DispelAll":var lost=to.Effects.Active.ToList();to.stopAllEffects();CancelReturn.Plan(from,to,lost);return true;
             case "StealAbnormal":
                 if(on==null||from==to)return true;
                 foreach(var b in Loosened(from,to,skill,e.Text("slot","BUFF"),e.Int("rate"),e.Int("max")))

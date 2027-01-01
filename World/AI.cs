@@ -99,7 +99,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
     {
         if(npc.T.Clans.Length==0||npc.T.Help<=0)return;
         long now=GameWorld.Now;
-        foreach(var near in World.getVisibleObjectsInRange<Npc>(npc,npc.T.Help+(int)npc.getCollisionRadius()))
+        foreach(var near in World.getVisibleObjectsInRange<Npc>(npc,(int)(npc.T.Help*NpcStatMultipliersConfig.Of(npc.T.Kind,"help"))+(int)npc.getCollisionRadius()))
         {
             if(near.isDead()||!near.isAttackable()||Math.Abs(attacker.Z-near.Z)>600||now-near.SpawnTime<7000)continue;
             if(near.getAI().getIntention() is not (Intention.IDLE or Intention.ACTIVE)||!npc.isInMyClan(near))continue;
@@ -153,17 +153,19 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
     }
     bool Hostile(Creature c)
     {
-        if(c.isDead()||c.isInvul()&&c is Npc||c.isInvisible()||c==npc||c.asPlayer()?.isSpawnProtected()==true||c is Player{Feigning:true}||npc.Effects.Has(EffectFlag.PASSIVE))return false;
+        if(c.isDead()||c.isInvul()&&c is Npc||c.isInvisible()||c==npc||c.asPlayer() is {} just&&(just.isSpawnProtected()||just.isTeleportProtected())||c is Player{Feigning:true} or Player{JustRisen:true}||npc.Effects.Has(EffectFlag.PASSIVE))return false;
         if(Math.Abs(npc.Z-c.Z)>400||!GeoEngine.getInstance().canSeeTarget(npc,c))return false;
         if(npc.Allied?.Contains(c.asPlayer()?.ObjectId??0)==true)return false;
         if(c is Player p)
         {
             if(!npc.isSeeThroughSilentMove()&&!npc.isRaid()&&(p.isAffectedBySkill(221)||p.Effects.Has(EffectFlag.SILENT_MOVE)))return false;
-            if(npc.T.Kind is "Guard" or "FriendlyMob" or "Defender" or "FortCommander")return npc.T.Kind=="Defender"&&p.IsBesieger(npc)||p.getKarma()>0;
-            return npc.isAggressive()&&!Meek;
+            if(npc.T.Kind is "Guard" or "FriendlyMob" or "Defender" or "FortCommander")return npc.T.Kind=="Defender"&&p.IsBesieger(npc)||p.getKarma()>0||Factions.Hunts(npc,p);
+            return npc.isAggressive()&&!Meek&&!Sheltered(c);
         }
-        return c.isSummon()&&npc.isAggressive()&&!Meek;
+        return c.isSummon()&&npc.isAggressive()&&!Meek&&!Sheltered(c);
     }
+    /// <summary>Whether the configuration keeps monsters from looking for prey in peaceful places.</summary>
+    static bool Sheltered(Creature c)=>!NpcConfig.ALT_MOB_AGRO_IN_PEACEZONE&&c.isInsideZone(ZoneId.PEACE)&&c.isInsideZone(ZoneId.NO_PVP);
     bool Meek=>npc.Champion&&ChampionMonstersConfig.CHAMPION_PASSIVE;
     void Active()
     {
@@ -186,6 +188,9 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
                     npc.addDamageHate(c,0,0);
                     if(npc.isDead()||!npc.Present||State!=Intention.ACTIVE)return;
                 }
+                // Guards who keep the roads clean turn on monsters that attack by themselves.
+                if(NpcConfig.GUARD_ATTACK_AGGRO_MOB&&npc.T.Kind=="Guard")foreach(var beast in World.getVisibleObjectsInRange<Npc>(npc,range))
+                    if(beast.isMonster()&&beast.isAggressive()&&!beast.isDead()&&!beast.isInvul()&&npc.getHating(beast)==0&&Math.Abs(npc.Z-beast.Z)<=400&&GeoEngine.getInstance().canSeeTarget(npc,beast))npc.addDamageHate(beast,0,1);
                 // Those who pass for players are prey like them.
                 if(!Meek&&!npc.Effects.Has(EffectFlag.PASSIVE)&&GameWorld.Current.Guised.Count>0)foreach(var f in GameWorld.Current.Guised.ToArray())
                     if(f!=npc&&f.InstanceId==npc.InstanceId&&npc.calculateDistance3D(f)<=range&&!f.isDead()&&!f.isInvul()&&!f.isInvisible()&&f.isAutoAttackable(npc)&&npc.getHating(f)==0&&Math.Abs(npc.Z-f.Z)<=400&&GeoEngine.getInstance().canSeeTarget(npc,f))npc.addDamageHate(f,0,0);
@@ -197,6 +202,8 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
             }
         }
         if(!npc.canReturnToSpawnPoint()||npc.isMoving())return;
+        // Some stay with those they killed.
+        if(NpcConfig.ATTACKABLES_CAMP_PLAYER_CORPSES&&npc.Target is Player{Present:true} fallen&&fallen.isDead()&&npc.isInsideRadius2D(fallen.X,fallen.Y,0,1000))return;
         var home=npc.Point;
         if(!npc.isWalker()&&home!=null&&!home.Holds(npc)){npc.setWalking();npc.returnHome();return;}
         if(npc.getLeader() is {} leader&&!leader.isDead())
@@ -215,7 +222,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         else if(home!=null&&Rnd.get(30)==0&&npc.isRandomWalkingEnabled())
         {
             if(Support())return;
-            const int drift=300;
+            int drift=NpcConfig.MAX_DRIFT_RANGE;
             // Without geodata it walks between points on the ground, or it would sink into every slope.
             if(home.Measured is {} known&&!npc.T.Flying&&!GeoEngine.getInstance().hasGeo(npc.X,npc.Y))
             {
@@ -316,6 +323,19 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         }
         return npc.getMostHated();
     }
+    /// <summary>Whether the chase has led it too far from home (the AggroDistanceCheck keys).</summary>
+    bool Strayed()
+    {
+        bool raid=npc.isRaid();
+        if(!(raid?NpcConfig.AGGRO_DISTANCE_CHECK_RAIDS:NpcConfig.AGGRO_DISTANCE_CHECK_ENABLED)||npc.Point is not {} home||!npc.isMonster()||npc.isWalker()||npc.isGrandBoss()||npc.InstanceId!=0&&!NpcConfig.AGGRO_DISTANCE_CHECK_INSTANCES)return false;
+        return !npc.isInsideRadius2D(home.getX(),home.getY(),0,raid?NpcConfig.AGGRO_DISTANCE_CHECK_RAID_RANGE:NpcConfig.AGGRO_DISTANCE_CHECK_RANGE)&&!(home.HasTerritory&&home.Allows(npc.X,npc.Y));
+    }
+    void BreakOff(Npc who)
+    {
+        if(NpcConfig.AGGRO_DISTANCE_CHECK_RESTORE_LIFE){who.setCurrentHp(who.getMaxHp());who.setCurrentMp(who.getMaxMp());}
+        who.abortAttack();who.clearAggroList();who.setTarget(null);who.getAI().setIntentionActive();
+        if(npc.Point is {} home)who.MoveTo(home.getX(),home.getY(),home.getZ());
+    }
     void GiveUp()
     {
         bool fought=npc.isInCombat();
@@ -329,6 +349,7 @@ internal sealed class NpcAI(Npc npc):CreatureAI(npc)
         if(target==null){setIntentionActive();return;}
         if(Goal!=target){Goal=target;npc.setTarget(target);}
         if(now>attackDeadline){GiveUp();return;}
+        if(Strayed()){BreakOff(npc);foreach(var m in npc.getMinionList().getSpawnedMinions().ToArray())BreakOff(m);return;}
         // Prey behind a wall must be reached first.
         if(!GeoEngine.getInstance().canSeeTarget(npc,target))
         {

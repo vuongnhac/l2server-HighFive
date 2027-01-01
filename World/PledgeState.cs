@@ -31,6 +31,8 @@ internal sealed partial class Progress
     [System.Text.Json.Serialization.JsonIgnore] internal HighFiveWorld.SkillHolder[] Offices=[];
     /// <summary>Unix seconds until which no clan may be joined.</summary>
     public long NoClanUntil {get;set;}
+    /// <summary>The level at which the character entered the clan's academy.</summary>
+    public int AcademySince {get;set;}
     /// <summary>Until when the leader of a dissolved clan may not found another.</summary>
     public long NoNewClanUntil {get;set;}
 }
@@ -94,7 +96,8 @@ internal sealed partial class ClanRegistry
         foreach(int key in c.Units.Where(u=>u.Value.Leader==id).Select(u=>u.Key).ToArray())c.Units[key]=c.Units[key] with{Leader=0};
         if(roster.TryGetValue(m.Sponsor,out var sponsor))sponsor.Apprentice=0;
         if(roster.TryGetValue(m.Apprentice,out var trainee))trainee.Sponsor=0;
-        m.Apprentice=m.Sponsor=m.ClanUnitId=m.ClanId=m.ClanRank=0;m.AcademyMember=false;m.NoClanUntil=until;
+        HighFiveWorld.Circlets.Take(m,c.Castle);
+        m.Apprentice=m.Sponsor=m.ClanUnitId=m.ClanId=m.ClanRank=m.AcademySince=0;m.AcademyMember=false;m.NoClanUntil=until;
         if(!m.Noble)m.Title="";
         c.Online.Remove(id);
         if(!online.TryGetValue(id,out var p))return;

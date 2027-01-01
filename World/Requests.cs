@@ -38,7 +38,7 @@ internal static class Requests
             case ClientPackets.REQUEST_PET_GET_ITEM:return PetBag.PickUp(p,r.ReadInt32());
             case ClientPackets.REQUEST_CHANGE_PET_NAME:return PetBag.Rename(p,r.Text(64));
             case ClientPackets.DLG_ANSWER:return p.Reply(r.ReadInt32(),r.ReadInt32(),r.ReadInt32());
-            case ClientPackets.REQUEST_SHOW_BOARD:return Boards.Follow(p,"_bbshome");
+            case ClientPackets.REQUEST_SHOW_BOARD:return Boards.Follow(p,GeneralConfig.BBS_DEFAULT);
             case ClientPackets.REQUEST_BBS_WRITE:return Boards.Write(p,r.Text(64),r.Text(256),r.Text(256),r.Text(20000),r.Text(20000),r.Text(256));
             // The staff
             case ClientPackets.SEND_BYPASS_BUILD_CMD:return Admin.Run(p,"admin_"+r.Text(256).Trim());
@@ -206,6 +206,9 @@ internal static class Requests
             case ExClientPackets.REQUEST_EX_ENCHANT_SKILL_UNTRAIN:return SkillEnchanting.Untrain(p,r.ReadInt32(),r.ReadInt32());
             case ExClientPackets.REQUEST_EX_ENCHANT_SKILL_ROUTE_CHANGE:return SkillEnchanting.Change(p,r.ReadInt32(),r.ReadInt32());
             // Mail
+            case ExClientPackets.REQUEST_POST_ITEM_LIST or ExClientPackets.REQUEST_SEND_POST or ExClientPackets.REQUEST_RECEIVED_POST_LIST or ExClientPackets.REQUEST_DELETE_RECEIVED_POST or ExClientPackets.REQUEST_RECEIVED_POST or ExClientPackets.REQUEST_POST_ATTACHMENT
+                or ExClientPackets.REQUEST_REJECT_POST_ATTACHMENT or ExClientPackets.REQUEST_SENT_POST_LIST or ExClientPackets.REQUEST_DELETE_SENT_POST or ExClientPackets.REQUEST_SENT_POST or ExClientPackets.REQUEST_CANCEL_SENT_POST or ExClientPackets.REQUEST_EX_ADD_POST_FRIEND_FOR_POST_BOX or ExClientPackets.REQUEST_EX_DELETE_POST_FRIEND_FOR_POST_BOX or ExClientPackets.REQUEST_EX_SHOW_POST_FRIEND_FOR_POST_BOX when !GeneralConfig.ALLOW_MAIL:return false;
+            case ExClientPackets.REQUEST_POST_ITEM_LIST or ExClientPackets.REQUEST_POST_ATTACHMENT or ExClientPackets.REQUEST_REJECT_POST_ATTACHMENT or ExClientPackets.REQUEST_CANCEL_SENT_POST when !GeneralConfig.ALLOW_ATTACHMENTS:return false;
             case ExClientPackets.REQUEST_POST_ITEM_LIST:return Mail.Choices(p);
             case ExClientPackets.REQUEST_SEND_POST:
                 string to=r.Text(64);bool paid=r.ReadInt32()!=0;string subject=r.Text(256),text=r.Text(8000);int goods=r.ReadInt32();
@@ -230,7 +233,7 @@ internal static class Requests
             case ExClientPackets.ANSWER_COUPLE_ACTION:return Gestures.Answer(p,r.ReadInt32(),r.ReadInt32(),r.ReadInt32());
             case ExClientPackets.REQUEST_DISPEL:
                 int who=r.ReadInt32();var buff=SkillData.getInstance().getSkill(r.ReadInt32(),r.ReadInt32());
-                if(buff==null||!buff.Cancellable)return false;
+                if(buff==null||!buff.Cancellable||buff.Dance&&!PlayerConfig.DANCE_CANCEL_BUFF)return false;
                 if(who==p.ObjectId)p.stopSkillEffects(SkillFinishType.REMOVED,buff.getId());else if(p.getSummon() is {} pet&&pet.ObjectId==who)pet.stopSkillEffects(SkillFinishType.REMOVED,buff.getId());
                 return true;
             case ExClientPackets.REQUEST_CHANGE_PARTY_LEADER:return Leader(p,r.Text(64));

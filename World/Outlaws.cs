@@ -35,7 +35,7 @@ internal sealed partial class Player
     public void updatePvPStatus(Creature on)
     {
         if(Fakes.Counts(on)){updatePvPStatus();return;}
-        if(on.asPlayer() is not {} foe||foe==this||DuelId!=0&&foe.DuelId==DuelId)return;
+        if(on.asPlayer() is not {} foe||foe==this||DuelId!=0&&foe.DuelId==DuelId||Factions.Opposed(this,foe))return;
         if((!isInsideZone(ZoneId.PVP)||!foe.isInsideZone(ZoneId.PVP))&&foe.getKarma()==0)FlagFor(checkIfPvP(foe)?PvpConfig.PVP_PVP_TIME:PvpConfig.PVP_NORMAL_TIME);
     }
     public bool checkIfPvP(Creature? on)=>on is {} c&&c.isPlayable()&&c.asPlayer() is {} foe&&foe!=this&&getKarma()==0&&foe.getKarma()==0&&foe.Flagged;
@@ -101,7 +101,7 @@ internal sealed partial class Player
         if(isInsideZone(ZoneId.PVP)||victim.isInsideZone(ZoneId.PVP))return;
         if(checkIfPvP(victim)||AtWar(this,dead)){Victory(victim);return;}
         if(dead.getKarma()>0){if(PvpConfig.KARMA_AWARD_PK_KILL)Victory(victim);}
-        else if(!dead.Flagged)
+        else if(!dead.Flagged&&Factions.Murder(this,dead))
         {
             int gain=KarmaGain(getPkKills(),victim is not Player);
             if(victim is Player)P.PkKills++;
@@ -110,7 +110,7 @@ internal sealed partial class Player
     }
     void Victory(Creature victim)
     {
-        if(victim is not Player)return;
+        if(victim is not Player||!AntiFeed.Counts(this,victim))return;
         P.PvpKills++;PvpColours.Update(this);Changed();
     }
 
@@ -138,6 +138,8 @@ internal sealed partial class Player
             if(P.Karma>0)sendPacket(new SystemMessage(M.YOUR_KARMA_HAS_BEEN_CHANGED_TO_S1).addInt(P.Karma));
         }
         if(xp>0&&getVariables().getBoolean(Voiced.NO_EXP))xp=0;
+        // No more is learned at the last level than brings it to its end.
+        if(xp>0)xp=Math.Clamp(Realm.Data.ExpForLevel((isSubClassActive()?Math.Min(PlayerConfig.MAX_SUBCLASS_LEVEL,Realm.Data.MaxLevel):Realm.Data.MaxLevel)+1)-1-P.Xp,0,xp);
         P.Xp=Math.Max(0,P.Xp+xp);P.Sp=(int)Math.Clamp(P.Sp+sp,0,Math.Min(int.MaxValue,PlayerConfig.MAX_SP));if(xp>0)Nevit.Hunting(this);Changed();
     }
     /// <summary>Takes experience, a level with it when there is not enough left.</summary>
@@ -212,6 +214,7 @@ internal sealed partial class Player
     {
         if(foe==null||foe==this||getClan() is not {} mine||foe.getClan() is not {} theirs||mine==theirs||P.AcademyMember||foe.P.AcademyMember)return;
         if(!war&&!(siege&&isInSiege()&&foe.isInSiege()&&isSiegeEnemy(foe)))return;
+        if(!AntiFeed.Counts(foe,this))return;
         int points=FeatureConfig.REPUTATION_SCORE_PER_KILL;bool gains=mine.Reputation>0,loses=theirs.Reputation>0;
         if(gains){theirs.addReputationScore(points);theirs.broadcastClanStatus();}
         if(loses){mine.addReputationScore(-points);mine.broadcastClanStatus();}
@@ -255,7 +258,9 @@ internal sealed partial class Player
 /// <summary>Whether one player may lay a hand on another who is not fair game: with the Ctrl key held, and outside towns.</summary>
 internal static class Outlaws
 {
-    internal static bool Peaceful(Creature a,Creature b)=>(a.isPlayable()||a is Npc{T.Look:not null})&&(b.isPlayable()||b is Npc{T.Look:not null})&&GeneralConfig.PEACE_ZONE_MODE!=2&&(Calm(a)||Calm(b));
+    internal static bool Peaceful(Creature a,Creature b)=>(a.isPlayable()||a is Npc{T.Look:not null})&&(b.isPlayable()||b is Npc{T.Look:not null})&&GeneralConfig.PEACE_ZONE_MODE!=2&&(Calm(a)||Calm(b))&&!Hunted(a,b);
+    /// <summary>Should the settings say so, no peaceful ground shelters murderers, and they may strike back at the flagged.</summary>
+    static bool Hunted(Creature by,Creature on)=>PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_BE_KILLED_IN_PEACEZONE&&by.asPlayer() is {} a&&on.asPlayer() is {} b&&(b.getKarma()>0||a.getKarma()>0&&b.Flagged);
     /// <summary>Both in an arena, which a battlefield is not.</summary>
     internal static bool Arena(Creature a,Creature b)=>a.isInsideZone(ZoneId.PVP)&&!a.isInsideZone(ZoneId.SIEGE)&&b.isInsideZone(ZoneId.PVP)&&!b.isInsideZone(ZoneId.SIEGE);
     static bool Calm(Creature c)=>c.isInsideZone(ZoneId.PEACE)||c.isInsideZone(ZoneId.NO_PVP);
@@ -328,7 +333,7 @@ internal static class Outlaws
         if(from.asPlayer() is not {} who)return;
         foreach(var c in hits)
         {
-            if(skill.isBad()){if(c.isPlayable()||Fakes.Counts(c))who.updatePvPStatus(c);else if(c.isRaid()&&PvpConfig.FLAG_PLAYER_ON_RAID_ATTACK||c is Npc {Champion:true}&&PvpConfig.FLAG_PLAYER_ON_CHAMPION_ATTACK)who.updatePvPStatus();continue;}
+            if(skill.isBad()){if(c.isPlayable()||Fakes.Counts(c))who.updatePvPStatus(c);else if(c.isRaid()&&PvpConfig.FLAG_PLAYER_ON_RAID_ATTACK||c is Npc {Champion:true}&&PvpConfig.FLAG_PLAYER_ON_CHAMPION_ATTACK){if(from==who||PvpConfig.FLAG_PLAYER_ON_SUMMON_PET_RAID_CHAMPION_ATTACK)who.updatePvPStatus();}continue;}
             if(c.asPlayer()==who)continue;
             // Helping one of those is a crime only when it fights or has murdered.
             if(c is Npc{T.Look:not null} odd){if(Fakes.Counts(odd)&&(odd.getScriptValue()!=0||odd.getKarma()>0))who.updatePvPStatus();continue;}

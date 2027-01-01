@@ -39,11 +39,46 @@ internal sealed record Depot(Bag Goods,int Kind,int Room,Clan? Clan=null,bool Fr
         }
         return false;
     }
+    const int MOST=300,MONEY=4;
+    /// <summary>The page with the kinds of goods, where the settings want one instead of everything at once.</summary>
+    internal static bool Choose(Player p,Npc npc,bool clan)
+    {
+        if(!(clan?WarehouseSortingConfig.ENABLE_WAREHOUSESORTING_CLAN:WarehouseSortingConfig.ENABLE_WAREHOUSESORTING_PRIVATE)||npc.T.Kind!="Warehouse")return false;
+        npc.showChatWindow(p,$"data/html/mods/WhSorted{(clan?"C":"P")}.htm");return true;
+    }
+    static bool OfKind(ItemStack i,string kind)
+    {
+        if(i.T is not {} t)return false;
+        string what=t.EtcType;bool weapon=t.isWeapon(),armor=t.isArmor()||t.getType2() is 1 or 2,etc=!weapon&&!armor,amulet=t.getName().StartsWith("Amulet",StringComparison.OrdinalIgnoreCase);
+        return t.getType2()==MONEY||kind switch
+        {
+            "WEAPON"=>weapon||etc&&what=="ARROW","ARMOR"=>armor,"ETCITEM"=>etc,"MATERIAL"=>etc&&what=="MATERIAL","RECIPE"=>etc&&what=="RECIPE","AMULETT"=>etc&&amulet,"SPELLBOOK"=>etc&&!amulet&&SkillTreeData.getInstance().Books.Contains(i.Id),
+            "CONSUMABLE"=>etc&&what is "SCROLL" or "SHOT","SHOT"=>etc&&what=="SHOT","SCROLL"=>etc&&what=="SCROLL","SEED"=>etc&&what=="SEED","OTHER"=>etc&&what is not ("MATERIAL" or "RECIPE" or "SCROLL" or "SHOT"),_=>true
+        };
+    }
+    /// <summary>Goods of one kind, money first, by name unless another order is asked for (SortedWareHouseWithdrawalList).</summary>
+    internal static IEnumerable<ItemStack> Sorted(IEnumerable<ItemStack> goods,string kind,string order)
+    {
+        var rows=goods.Where(i=>OfKind(i,kind)).Take(MOST).OrderBy(i=>i.T!.getType2()==MONEY?0:1);
+        string Name(ItemStack i)=>i.T!.getName();
+        rows=order switch
+        {
+            "Z2A"=>rows.ThenByDescending(Name,StringComparer.Ordinal),"GRADE" when kind is "WEAPON" or "ARMOR" or "ETCITEM" or "ALL"=>rows.ThenBy(i=>i.T!.GradeLevel),"LEVEL" when kind=="RECIPE"=>rows.ThenBy(i=>Crafting.ByScroll(i.Id)?.Level??0),
+            "TYPE"=>rows.ThenBy(i=>i.T!.EtcType,StringComparer.Ordinal),"WEAR"=>rows.ThenBy(i=>i.T!.getBodyPart()),_=>rows
+        };
+        return rows.ThenBy(Name,StringComparer.Ordinal);
+    }
+    internal static bool Sorted(Player p,Npc npc,bool clan,string rest)
+    {
+        var f=rest.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        p.Desk.Order=(f.Length>0?f[0].ToUpperInvariant():"ALL",f.Length>1?f[1].ToUpperInvariant():"A2Z");
+        try{return Link(p,npc,clan?"withdrawc":"withdrawp");}finally{p.Desk.Order=null;}
+    }
     static void ShowGoods(Player p)
     {
         var d=p.Desk.Depot!;
         if(d.Goods.Items.Count==0){p.sendPacket(M.YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE);p.sendPacket(ActionFailed.STATIC_PACKET);return;}
-        List(p,ServerPackets.WAREHOUSE_WITHDRAW_LIST,d.Kind,d.Goods.Items);
+        List(p,ServerPackets.WAREHOUSE_WITHDRAW_LIST,d.Kind,p.Desk.Order is var (kind,order)?Sorted(d.Goods.Items,kind,order):d.Goods.Items);
     }
     static void ShowBag(Player p)
     {
@@ -85,7 +120,8 @@ internal sealed record Depot(Bag Goods,int Kind,int Room,Clan? Clan=null,bool Fr
     internal static bool Withdraw(Player p,(int Oid,long Count)[] rows)
     {
         if(rows.Length==0||rows.Any(r=>r.Oid<1||r.Count<1)||rows.DistinctBy(r=>r.Oid).Count()!=rows.Length||!Ready(p,out var d))return false;
-        if(d.Clan!=null&&(p.getClan()!=d.Clan||!p.isClanLeader()))
+        if(d.Clan!=null&&PlayerConfig.ALT_MEMBERS_CAN_WITHDRAW_FROM_CLANWH&&p.getClan()==d.Clan){if(!p.hasAccess(ClanAccess.ACCESS_WAREHOUSE))return false;}
+        else if(d.Clan!=null&&(p.getClan()!=d.Clan||!p.isClanLeader()))
         {
             p.sendPacket(M.ITEMS_LEFT_AT_THE_CLAN_HALL_WAREHOUSE_CAN_ONLY_BE_RETRIEVED_BY_THE_CLAN_LEADER_DO_YOU_WANT_TO_CONTINUE);return false;
         }

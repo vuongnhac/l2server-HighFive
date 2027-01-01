@@ -36,7 +36,7 @@ internal sealed class SteelCitadelTeleport : NpcScript
 		}
 		
 		CommandChannel channel = player.getParty() == null ? null : player.getParty().getCommandChannel();
-		if ((channel == null) || (channel.Teams[0].getLeader().getObjectId() != player.getObjectId()) || (channel.getMemberCount() < 36))
+		if ((channel == null) || (channel.Teams[0].getLeader().getObjectId() != player.getObjectId()) || (channel.getMemberCount() < HighFiveWorld.GrandBossConfig.BELETH_MIN_PLAYERS))
 		{
 			return "32376-02a.htm";
 		}

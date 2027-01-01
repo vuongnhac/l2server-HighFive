@@ -7,12 +7,12 @@ namespace HighFiveWorld;
 /// <summary>Everything characters say to each other (handlers/chat).</summary>
 internal static class Chat
 {
-    const int GENERAL=0,SHOUT=1,WHISPER=2,PARTY=3,CLAN=4,TO_STAFF=6,TO_PLAYER=7,TRADE=8,ALLIANCE=9,CHANNEL=15,CHANNEL_ALL=16,HERO=17;
+    const int GENERAL=0,SHOUT=1,WHISPER=2,PARTY=3,CLAN=4,TO_STAFF=6,TO_PLAYER=7,TRADE=8,ALLIANCE=9,ROOM=14,CHANNEL=15,CHANNEL_ALL=16,HERO=17;
     const int NEAR=1250,LONGEST=105,LONGEST_LINKED=500,TRADE_LEVEL=20,CHANNEL_PARTIES=5,HERO_PAUSE=10000;
     const char MARK=(char)8;
     static byte[] Line(Player from,int type,string text,string? name=null)=>Packet((int)ServerPackets.SAY2,from.ObjectId,type,name??from.getName(),-1,text);
     /// <summary>Whether someone refuses to hear a character.</summary>
-    internal static bool Refuses(Player who,Player from)=>who.P.BlockAll||who.P.Blocked.Contains(from.ObjectId);
+    internal static bool Refuses(Player who,Player from)=>who.P.BlockAll&&!(PlayerConfig.SILENCE_MODE_EXCLUDE&&who.Listens.Contains(from.ObjectId))||who.P.Blocked.Contains(from.ObjectId);
     internal static bool Say(Player p,string text,int type,string to)
     {
         if(text.Length==0)return false;
@@ -25,6 +25,9 @@ internal static class Chat
         if(text.Contains(MARK)&&!Links.Publish(p,text))return false;
         if(type is TO_STAFF or TO_PLAYER)return Petitions.Say(p,text);
         if(Penalties.Silences(p,type))return false;
+        if(type is GENERAL or SHOUT&&p.getLevel()<GeneralConfig.MINIMUM_CHAT_LEVEL&&!p.isGM()){p.sendMessage($"Players can {(type==SHOUT?"Shout":"use general chat")} after Lv. {GeneralConfig.MINIMUM_CHAT_LEVEL}.");return false;}
+        if(type==WHISPER&&Doorway.Bot(p,text))return false;
+        text=Decent(text);
         // Whoever listens in on a character reads what it says and, for whispers, what it is told.
         if(p.Snoopers.Count>0)Access.Overheard(p,type,p.getName(),text);
         if(type==WHISPER&&People.Playing(to) is {Snoopers.Count:>0} heard)Access.Overheard(heard,type,p.getName(),text);
@@ -32,19 +35,22 @@ internal static class Chat
         {
             case GENERAL:
                 p.Post(Line(p,type,text));
-                foreach(var o in Others(p))if(o.InstanceId==p.InstanceId&&o.isInsideRadius3D(p,NEAR)&&!Refuses(o,p))o.Post(Line(p,type,text));
+                foreach(var o in Others(p))if(o.InstanceId==p.InstanceId&&o.isInsideRadius3D(p,NEAR)&&!Refuses(o,p))o.Post(Line(p,type,Factions.Cut(p,o)?Factions.Gibberish(text):text));
                 return true;
             case SHOUT or TRADE:
                 if(type==TRADE&&p.getLevel()<TRADE_LEVEL){p.sendMessage("Players can use Trade chat after Lv. 20.");return false;}
                 int region=Region(p);
                 p.Post(Line(p,type,text));
-                foreach(var o in Others(p))if(o.InstanceId==p.InstanceId&&Region(o)==region&&!Refuses(o,p))o.Post(Line(p,type,text));
+                foreach(var o in Others(p))if(o.InstanceId==p.InstanceId&&Region(o)==region&&!Refuses(o,p)&&Factions.Hears(p,o))o.Post(Line(p,type,text));
                 return true;
             case WHISPER:
                 if(FakePlayerChatManager.getInstance().Whispered(p,to,text,n=>Line(p,type,text,"->"+n)))return true;
-                if(p.P.BlockAll){p.sendPacket(M.WHILE_BLOCKING_EVERYTHING_WHISPERING_IS_NOT_POSSIBLE);return false;}
+                if(p.P.BlockAll&&!PlayerConfig.SILENCE_MODE_EXCLUDE){p.sendPacket(M.WHILE_BLOCKING_EVERYTHING_WHISPERING_IS_NOT_POSSIBLE);return false;}
                 if(People.Playing(to) is not {} one){p.sendPacket(M.THAT_PLAYER_IS_NOT_ONLINE);return false;}
                 if(Refuses(one,p)){p.sendPacket(M.THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE);return false;}
+                if(Factions.Cut(p,one)){p.sendMessage("Player belongs to the opposing faction.");return false;}
+                // Whoever is written to in silence may answer.
+                if(p.P.BlockAll)p.Listens.Add(one.ObjectId);
                 one.Post(Line(p,type,text));p.Post(Line(p,type,text,"->"+one.getName()));return true;
             case PARTY:
                 if(p.Q.Group is not {} party)return false;
@@ -65,10 +71,16 @@ internal static class Chat
                 if(!p.isHero()){p.sendMessage("Only Heroes can enter the Hero channel.");return false;}
                 if(GameWorld.Now<p.Desk.NextHeroVoice){p.sendMessage("Action failed. Heroes are only able to speak in the global channel once every 10 seconds.");return false;}
                 p.Desk.NextHeroVoice=GameWorld.Now+HERO_PAUSE;
-                foreach(var o in GameWorld.Current.Everyone)if(o==p||!Refuses(o,p))o.Post(Line(p,type,text));return true;
+                foreach(var o in GameWorld.Current.Everyone)if(o==p||!Refuses(o,p)&&Factions.Hears(p,o))o.Post(Line(p,type,text));return true;
+            case ROOM:
+                if(PartyRooms.Of(p) is not {} room)return false;
+                foreach(var o in room.Members.ToArray())if(!Refuses(o,p)&&Factions.Hears(p,o))o.Post(Line(p,type,text));return true;
             default:return false;
         }
     }
+    /// <summary>Words nobody wants to read, as patterns, one to a line of chatfilter.txt.</summary>
+    static readonly Lazy<Regex[]> foul=new(()=>[..File.ReadLines(DataFile.At("world","config","chatfilter.txt")).Select(l=>l.Trim('\uFEFF',' ','\t')).Where(l=>l.Length>0&&l[0]!='#').Select(l=>new Regex(l,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))]);
+    internal static string Decent(string text)=>GeneralConfig.USE_SAY_FILTER?foul.Value.Aggregate(text,(t,word)=>word.Replace(t,_=>GeneralConfig.CHAT_FILTER_CHARS)):text;
     static IEnumerable<Player> Others(Player p)=>GameWorld.Current.Everyone.Where(o=>o!=p);
     static int Region(Player p)=>MapRegionData.getInstance().getMapRegion(p.X,p.Y)?.LocId??0;
     /// <summary>Items people linked in a message may be looked at by anyone who read it.</summary>
@@ -340,6 +352,7 @@ internal static class Gestures
                 if(p.Sitting)p.StandUp();else if(p.getTarget() is StaticObject throne&&throne.Seats(p))p.SitOn(throne);else p.SitDown();
                 return true;
             case 1:p.Pace(!p.Walking);return true;
+            case 65:return BotReports.Report(p);
             case 10:return Stores.Setup(p,true,false);
             case 61:return Stores.Setup(p,true,true);
             case 28:return Stores.Setup(p,false,false);
@@ -406,7 +419,7 @@ internal static class Gestures
 /// <summary>Commands typed with a slash that the client passes on by number (handlers/bypass/user).</summary>
 internal static class UserCommands
 {
-    const int ESCAPE=2099;
+    const int ESCAPE=2099,STAFF_ESCAPE=2100;
     internal static bool Run(Player p,int id)
     {
         switch(id)
@@ -426,13 +439,19 @@ internal static class UserCommands
                 if(Penalties.Jailed(p)){p.sendMessage("You cannot use this function while you are jailed.");return false;}
                 if(p.InOlympiad||p.Watching!=null){p.sendPacket(M.YOU_CANNOT_USE_THAT_SKILL_IN_A_GRAND_OLYMPIAD_MATCH);return false;}
                 if(p.isRegisteredOnEvent()||p.isCastingNow()||p.isMovementDisabled()||p.Effects.Has(EffectFlag.FEAR)||p.Sitting||p.isDead()||p.P.Bag.Worn(Doll.RHAND)?.Id==ItemDesk.COMBAT_FLAG)return false;
-                p.sendPacket(M.YOU_ARE_STUCK_YOU_WILL_BE_TRANSPORTED_TO_THE_NEAREST_VILLAGE_IN_FIVE_MINUTES);
-                return SkillCaster.Cast(p,SkillData.getInstance().getSkill(ESCAPE,1)!);
+                if(Factions.On&&!p.isGM()&&p.P.Faction==0){p.sendMessage("You cannot use this function while you are neutral.");return false;}
+                if(p.isGM())return SkillCaster.Cast(p,SkillData.getInstance().getSkill(STAFF_ESCAPE,1)!);
+                int wait=PlayerConfig.UNSTUCK_INTERVAL;var away=SkillData.getInstance().getSkill(ESCAPE,1)!;
+                if(wait==300){p.sendPacket(M.YOU_ARE_STUCK_YOU_WILL_BE_TRANSPORTED_TO_THE_NEAREST_VILLAGE_IN_FIVE_MINUTES);return SkillCaster.Cast(p,away);}
+                p.sendMessage(wait>100?$"You use Escape: {wait/60} minutes.":$"You use Escape: {wait} seconds.");
+                return SkillCaster.Cast(p,away.Lasting(wait*1000));
             case 62:return p.dismount();
             case 77:
                 // Six hours of the game pass in one hour outside.
                 var now=DateTimeOffset.FromUnixTimeMilliseconds(GameWorld.Millis).LocalDateTime;
-                p.sendPacket(new SystemMessage(GameClock.Night(now)?M.THE_CURRENT_TIME_IS_S1_S2_2:M.THE_CURRENT_TIME_IS_S1_S2).addString((now.Hour%4*6+now.Minute/10).ToString()).addString((now.Minute%10*6+now.Second/10).ToString("00")));return true;
+                p.sendPacket(new SystemMessage(GameClock.Night(now)?M.THE_CURRENT_TIME_IS_S1_S2_2:M.THE_CURRENT_TIME_IS_S1_S2).addString((now.Hour%4*6+now.Minute/10).ToString()).addString((now.Minute%10*6+now.Second/10).ToString("00")));
+                if(ServerTimeConfig.DISPLAY_SERVER_TIME)p.sendMessage("Server time is "+now.ToString("HH:mm:ss"));
+                return true;
             case 81:
                 p.sendPacket(M.PARTY_INFORMATION);
                 if(p.Q.Group is {} party)

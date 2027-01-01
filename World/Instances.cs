@@ -255,7 +255,8 @@ internal sealed class WorldInstance
     internal void doRevive(Player p){if(ejections.Remove(p.ObjectId,out var t))t.cancel(false);}
     internal void onPlayerLogout(Player p)
     {
-        p.getVariables().set("INSTANCE_RESTORE",id);
+        // Who may not come back finds itself at the exit, as when the instance is gone.
+        p.getVariables().set("INSTANCE_RESTORE",GeneralConfig.RESTORE_PLAYER_INSTANCE?id:-1);
         if(template.Exit(p) is {} at)p.getVariables().set("INSTANCE_EXIT",at.getX()+";"+at.getY()+";"+at.getZ());
         doRevive(p);Exit(p);
     }

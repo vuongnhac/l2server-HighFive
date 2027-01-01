@@ -77,7 +77,9 @@ internal static class Leavings
         luck=new Luck(k.Raid);
         if(!luck.None)
         {
-            foreach(var item in of.Drops.Where(g=>g.Loose).SelectMany(g=>g.Options))
+            var loose=of.Drops.Where(g=>g.Loose).SelectMany(g=>g.Options);
+            if(RatesConfig.BOSS_DROP_ENABLED&&of.Kind=="RaidBoss"&&of.Level>=RatesConfig.BOSS_DROP_MIN_LEVEL&&of.Level<=RatesConfig.BOSS_DROP_MAX_LEVEL)loose=loose.Concat(RatesConfig.BossDrops);
+            foreach(var item in loose)
             {
                 luck.Room(item.Probability,true);
                 if(Withheld(k,item.Id)||Rnd.nextDouble()*100>=item.Probability*ChanceRate(k,item.Id))continue;

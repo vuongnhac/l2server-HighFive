@@ -45,7 +45,7 @@ internal static partial class WorldPortChecks
             Same(6,a.World.getLevel(),"level");Same((1,1),(Shown(a),Shown(b)),"shown to both");
             Check(a.Packets.Any(p=>p[0]==(byte)ServerPackets.SYSTEM_MESSAGE&&BitConverter.ToInt32(p,1)==(int)SystemMessageId.YOUR_LEVEL_HAS_INCREASED),"message");Check(a.World.getCurrentCp()>=a.World.getMaxCp()-1,"combat points filled");
         });
-        Add("Fields","whoever has a fixed place in the data stands exactly there",()=>
+        Add("Fields","whoever has a fixed place in the data stands exactly there",()=>Tuned(typeof(RandomSpawnsConfig),"Custom/RandomSpawns.ini",()=>
         {
             var t=new TestWorld();var there=t.W.Objects.Values.OfType<Npc>().Where(n=>n.InstanceId==0&&n.Point!=null).Select(n=>(n.getId(),n.Point!.getX(),n.Point.getY(),n.Point.getZ(),n.X,n.Y,n.Z)).ToArray();
             var common=t.W.StaticSpawns;var own=Zone.Cells.Values.SelectMany(c=>c).Where(s=>!common.Contains(s.Id)).ToArray();
@@ -63,7 +63,7 @@ internal static partial class WorldPortChecks
             var strayed=there.Where(n=>Zone.Types[n.Item1].Kind is not("Monster" or "RaidBoss" or "GrandBoss" or "Chest")&&(n.Item2,n.Item3,n.Item4)!=(n.X,n.Y,n.Z)).ToArray();
             Check(wanted.Count>5000&&lost.Count==0,$"{lost.Count} of {wanted.Count}: "+string.Join("; ",lost.Take(25)));
             Check(strayed.Length==0,$"{strayed.Length} stand elsewhere: "+string.Join("; ",strayed.Take(15)));
-        });
+        },("EnableRandomMonsterSpawns","False")));
         Add("Fields","units of an area stand on measured ground and stay on it while they wander",()=>
         {
             var t=new TestWorld();var all=t.W.Objects.Values.OfType<Npc>().Where(n=>n.InstanceId==0&&n.Point?.Measured!=null&&n.getLeader()==null&&!AiRules.Points.ContainsKey(n.getId())).ToArray();

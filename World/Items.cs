@@ -166,17 +166,70 @@ internal sealed class ItemHandler
     }
 }
 /// <summary>An item lying in the shared world until someone takes it.</summary>
+/// <summary>Something on the ground as the save keeps it.</summary>
+internal sealed class GroundRecord
+{
+    public int Id {get;set;}
+    public long Count {get;set;}
+    /// <summary>The very thing, when a player threw it down.</summary>
+    public ItemStack? Item {get;set;}
+    public int X {get;set;}
+    public int Y {get;set;}
+    public int Z {get;set;}
+    public bool Theirs {get;set;}
+}
+/// <summary>Puts back what lay on the ground and saves it from time to time (SaveDroppedItem).</summary>
+internal sealed class GroundKeeper
+{
+    internal bool Stale;
+    internal static void Open()
+    {
+        var w=GameWorld.Current;var old=w.Save.Ground;
+        if(!GeneralConfig.SAVE_DROPPED_ITEM){if(GeneralConfig.CLEAR_DROPPED_ITEM_TABLE&&old.Count>0){old.Clear();w.SaveRequested=true;}return;}
+        foreach(var r in old.ToArray())
+        {
+            if(r.Item!=null)ItemStack.Reserve(r.Item.Oid);
+            _=new DroppedItem(r);
+        }
+        if(GeneralConfig.EMPTY_DROPPED_ITEM_TABLE_AFTER_LOAD){old.Clear();w.SaveRequested=true;}
+        var keeper=w.Service<GroundKeeper>();
+        if(GeneralConfig.SAVE_DROPPED_ITEM_INTERVAL>0)ThreadPool.scheduleAtFixedRate(()=>{if(keeper.Stale){keeper.Stale=false;GameWorld.Current.SaveRequested=true;}},GeneralConfig.SAVE_DROPPED_ITEM_INTERVAL,GeneralConfig.SAVE_DROPPED_ITEM_INTERVAL);
+    }
+}
 internal sealed class DroppedItem:WorldObject
 {
     const int PROTECTION=15000;
     readonly int id,from;
-    readonly long count,freeAt;
+    readonly long count;
+    long freeAt;
     readonly Player? owner;
     readonly ScheduledFuture? decay;
+    /// <summary>How long a thing lies there in milliseconds, zero for good. What players throw down stays, unless the settings say otherwise.</summary>
+    static long Lasts(bool players,int id)
+    {
+        var t=ItemData.getInstance().getTemplate(id);
+        if(players&&(!GeneralConfig.DESTROY_DROPPED_PLAYER_ITEM||!GeneralConfig.DESTROY_EQUIPABLE_PLAYER_ITEM&&(t?.isWeapon()==true||t?.isArmor()==true)))return 0;
+        return !players&&t?.hasExImmediateEffect()==true?GeneralConfig.HERB_AUTO_DESTROY_TIME:GeneralConfig.AUTODESTROY_ITEM_AFTER*1000L;
+    }
     /// <summary>The very item a player threw down, enchantment and all. Null for loot, which is made when picked up.</summary>
     readonly ItemStack? stack;
     bool announced;
-    internal DroppedItem(WorldObject source,int id,long count,Player? owner,bool raid):this(source,id,count,owner,raid,Near(source),null){}
+    /// <summary>The command channel that may take it before anyone else.</summary>
+    readonly HighFiveQuests.CommandChannel? finders;
+    internal DroppedItem(WorldObject source,int id,long count,Player? owner,bool raid,HighFiveQuests.CommandChannel? finders=null):this(source,id,count,owner,raid,Near(source),null)
+    {
+        if(finders==null)return;
+        this.finders=finders;freeAt=GameWorld.Now+PlayerConfig.LOOT_RAIDS_PRIVILEGE_INTERVAL;
+    }
+    /// <summary>Something that lay here before the server went down.</summary>
+    internal DroppedItem(GroundRecord r):this(null,r.Item?.Id??r.Id,r.Item?.Count??r.Count,null,false,new(r.X,r.Y,r.Z),r.Item)
+    {
+        Theirs=r.Theirs;
+        if(Lasts(Theirs,id) is >0 and var stay)decay=ThreadPool.schedule(()=>decayMe(),stay);
+        Record=r;
+    }
+    internal bool Theirs;
+    internal GroundRecord? Record;
     /// <summary>Loot falls beside its owner, but not through a wall.</summary>
     static Location Near(WorldObject o){var at=GeoEngine.getInstance().getValidLocation(o.X,o.Y,o.Z,o.X+Rnd.get(-50,50),o.Y+Rnd.get(-50,50),o.Z,o.InstanceId);return new(at.getX(),at.getY(),at.getZ()+20);}
     internal DroppedItem(Player source,ItemStack part,Location at):this(source,part.Id,part.Count,null,false,at,part){}
@@ -189,11 +242,12 @@ internal sealed class DroppedItem:WorldObject
         ObjectId=GameWorld.Current.NextId();this.id=id;this.count=count;this.owner=owner;from=dropper==0?source?.ObjectId??0:dropper;stack=part;
         InstanceId=source?.InstanceId??0;X=at.getX();Y=at.getY();Z=at.getZ();
         freeAt=GameWorld.Now+(raid?NpcConfig.RAID_DROP_PROTECTION_TIME:PROTECTION);
-        bool herb=part==null&&ItemData.getInstance().getTemplate(id)?.hasExImmediateEffect()==true;long stay=herb?GeneralConfig.HERB_AUTO_DESTROY_TIME:GeneralConfig.AUTODESTROY_ITEM_AFTER*1000L;
+        Theirs=part!=null;long stay=Lasts(Theirs,id);
         // Zero keeps what lies on the ground for good. The cursed swords and the flags of the fortresses have their own time.
         if(source==null||Curses.Is(id)||id==ItemDesk.COMBAT_FLAG)stay=0;
         if(stay>0)decay=ThreadPool.schedule(()=>decayMe(),stay);
         GameWorld.Current.Add(this);announced=true;
+        if(source!=null&&!Curses.Is(id)&&id!=ItemDesk.COMBAT_FLAG)Keep();
     }
     public override int getId()=>id;
     public override string getName()=>ItemData.NameOf(id);
@@ -202,7 +256,14 @@ internal sealed class DroppedItem:WorldObject
     public override bool decayMe()
     {
         if(!Present)return false;
-        decay?.cancel(false);GameWorld.Current.Remove(this);return true;
+        decay?.cancel(false);GameWorld.Current.Remove(this);
+        if(Record!=null&&GameWorld.Current.Save.Ground.Remove(Record))GameWorld.Current.Service<GroundKeeper>().Stale=true;
+        return true;
+    }
+    void Keep()
+    {
+        if(!GeneralConfig.SAVE_DROPPED_ITEM||InstanceId!=0||ItemData.getInstance().getTemplate(id)?.hasExImmediateEffect()==true)return;
+        Record=new(){Id=id,Count=count,Item=stack,X=X,Y=Y,Z=Z,Theirs=Theirs};GameWorld.Current.Save.Ground.Add(Record);GameWorld.Current.Service<GroundKeeper>().Stale=true;
     }
     internal override IEnumerable<byte[]> Appearance(Player viewer)
     {
@@ -212,7 +273,7 @@ internal sealed class DroppedItem:WorldObject
     }
     /// <summary>Whether somebody may take it now.</summary>
     internal bool Free(Player p)=>Present&&p.InstanceId==InstanceId&&Allowed(p);
-    bool Allowed(Player p)=>owner==null||GameWorld.Now>=freeAt||p==owner||p.Q.Group!=null&&p.Q.Group==owner.Q.Group;
+    bool Allowed(Player p)=>owner==null||GameWorld.Now>=freeAt||p==owner||p.Q.Group!=null&&p.Q.Group==owner.Q.Group||finders!=null&&p.Q.Group?.Channel==finders;
     /// <summary>Whether nobody has the first right to it any more.</summary>
     internal bool Unclaimed=>Present&&(owner==null||GameWorld.Now>=freeAt);
     internal void EatenBy(Npc n){n.broadcastPacket(new RawPacket(Packet((int)ServerPackets.GET_ITEM,n.ObjectId,ObjectId,X,Y,Z)));decayMe();}
@@ -322,11 +383,11 @@ internal sealed class MultisellData
     /// <summary>Completes a purchase, all or nothing.</summary>
     internal bool Choose(Player p,int listId,int entry,long amount)
     {
-        if(p.Shop is not {} shown||shown.List!=listId||amount is <1 or >9999){p.Shop=null;return false;}
+        if(p.Shop is not {} shown||shown.List!=listId||amount<1||amount>GeneralConfig.MULTISELL_AMOUNT_LIMIT){p.Shop=null;return false;}
         if(shown.Seller is {} npc&&(!npc.Present||!npc.canInteract(p))){p.Shop=null;return false;}
         if(shown.Offers.FirstOrDefault(o=>o.Entry==entry) is not {} offer||amount>1&&!offer.Stackable)return false;
         if(offer.Goods.Count(g=>g.Id>0&&p.P.Bag.GetValueOrDefault(g.Id)==0) is var slots&&slots>0&&!p.getInventory().validateCapacity(slots)){p.sendPacket(SystemMessageId.YOUR_INVENTORY_IS_FULL);return false;}
-        var needs=offer.Costs.GroupBy(c=>c.Id).Select(g=>(Id:g.Key,Count:g.Sum(c=>c.Keep?c.Count:c.Count*amount),Keep:g.All(c=>c.Keep))).ToArray();
+        var needs=offer.Costs.GroupBy(c=>c.Id).Select(g=>(Id:g.Key,Count:g.Sum(c=>c.Keep&&!PlayerConfig.ALT_BLACKSMITH_USE_RECIPES?c.Count:c.Count*amount),Keep:g.All(c=>c.Keep))).ToArray();
         foreach(var need in needs)
         {
             if(need.Id<0&&(need.Id==-200&&!p.isClanLeader()||Special(p,need.Id)<need.Count)){p.sendPacket(need.Id==CafePoints.ITEM?SystemMessageId.YOU_ARE_SHORT_OF_ACCUMULATED_POINTS:need.Id==-300?(SystemMessageId)2327:SystemMessageId.THE_CLAN_REPUTATION_SCORE_IS_TOO_LOW);return false;}
@@ -368,7 +429,13 @@ internal static class BuyList
         if(file==null)return lists[id]=null;
         var x=XElement.Load(file);
         return lists[id]=(x.Element("npcs")?.Elements("npc").Select(n=>int.Parse(n.Value.Trim())).ToArray()??[],
-            x.Elements("item").Select(e=>new Goods((int)e.Attribute("id")!,(long?)e.Attribute("price")??ItemData.getInstance().getTemplate((int)e.Attribute("id")!)?.getReferencePrice()??0,(long?)e.Attribute("count")??-1,(int?)e.Attribute("restock_delay")??0)).ToArray());
+            x.Elements("item").Select(e=>new Goods((int)e.Attribute("id")!,Fair((int)e.Attribute("id")!,(long?)e.Attribute("price"),x.Element("npcs")!=null),(long?)e.Attribute("count")??-1,(int?)e.Attribute("restock_delay")??0)).ToArray());
+    }
+    /// <summary>Nothing may cost less than merchants pay for it. Lists without a merchant are left alone.</summary>
+    static long Fair(int id,long? price,bool merchant)
+    {
+        long worth=ItemData.getInstance().getTemplate(id)?.getReferencePrice()??0;
+        return price is not {} asked?worth:GeneralConfig.CORRECT_PRICES&&merchant&&asked>-1?Math.Max(asked,worth/2):asked;
     }
     /// <summary>The items on a list, or null when this merchant does not keep it.</summary>
     internal static int[]? Stocked(Npc npc,int listId)=>Load(listId) is {} list&&(list.Npcs.Length==0||list.Npcs.Contains(npc.getId()))?list.Goods.Select(g=>g.Id).ToArray():null;
@@ -400,11 +467,11 @@ internal static class BuyList
     }
     internal static bool Buy(Player p,int listId,(int Id,long Count)[] wanted)
     {
-        if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_SHOP&&p.getKarma()>0||p.Counter is not {} counter||counter.List!=listId||(counter.Npc==null?!p.isGM():!counter.Npc.Present||!counter.Npc.canInteract(p))||Load(listId) is not {} list||wanted.Length is 0 or >100)return false;
+        if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_SHOP&&p.getKarma()>0||p.Counter is not {} counter||counter.List!=listId||(counter.Npc==null?!ItemDesk.Direct(p,listId):!counter.Npc.Present||!counter.Npc.canInteract(p))||Load(listId) is not {} list||wanted.Length is 0 or >100)return false;
         double tax=TaxRate(counter.Npc);long total=0,duty=0;
         foreach(var (id,count) in wanted)
         {
-            if(count<1||list.Goods.FirstOrDefault(g=>g.Id==id) is not {} g||Left(listId,g)<count||count>1&&!ItemData.getInstance().getTemplate(id)!.isStackable())return false;
+            if(count<1||list.Goods.FirstOrDefault(g=>g.Id==id) is not {} g||g.Price==0&&GeneralConfig.ONLY_GM_ITEMS_FREE&&!p.isGM()||Left(listId,g)<count||count>1&&!ItemData.getInstance().getTemplate(id)!.isStackable())return false;
             try{checked{total+=(long)(Cost(g)*(1+tax))*count;duty+=(long)(Cost(g)*tax)*count;}}catch(OverflowException){return false;}
         }
         if(p.getAdena()<total){p.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_ADENA);return false;}
@@ -451,8 +518,8 @@ internal sealed class TeleportHolder(string name,TeleportType type,List<Teleport
     public void doTeleport(Player p,Npc npc,int id)
     {
         if(p.isAlikeDead()||Noble&&!p.isNoble()||places.Find(l=>l.Id==id) is not {} l)return;
-        if(l.Castles.Any(c=>CastleManager.getInstance().getCastleById(c)?.getSiege().isInProgress()==true)){p.sendPacket(SystemMessageId.YOU_CANNOT_TELEPORT_TO_A_VILLAGE_THAT_IS_IN_A_SIEGE);return;}
-        if(Normal&&npc.getCastle().getSiege().isInProgress())
+        if(!PlayerConfig.TELEPORT_WHILE_SIEGE_IN_PROGRESS&&l.Castles.Any(c=>CastleManager.getInstance().getCastleById(c)?.getSiege().isInProgress()==true)){p.sendPacket(SystemMessageId.YOU_CANNOT_TELEPORT_TO_A_VILLAGE_THAT_IS_IN_A_SIEGE);return;}
+        if(!PlayerConfig.TELEPORT_WHILE_SIEGE_IN_PROGRESS&&Normal&&npc.getCastle().getSiege().isInProgress())
         {
             var html=new NpcHtmlMessage(npc.ObjectId);
             html.setFile(p,"data/html/teleporter/castleteleporter-busy.htm");html.replace("%npcname%",npc.getName());p.sendPacket(html);return;

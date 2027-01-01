@@ -90,7 +90,7 @@ internal static partial class WorldPortChecks
         });
         Add("SiegeBattle","those who fight earn fame, bystanders are sent away",()=>
         {
-            var (t,a,own,b,two,_,_)=Battle();var camp=Spot(ZoneId.HQ,War(t).getCastle().Zone);b.Walk(camp);t.Run(290_000,1000);b.Turn();Same(0,b.World.getFame(),"not yet");t.Run(20_000,1000);Same(125,b.World.getFame(),"after five minutes");
+            var (t,a,own,b,two,_,_)=Battle();Check(b.World.getLevel()>=40,"old enough");b.World.P.Profession=2;var camp=Spot(ZoneId.HQ,War(t).getCastle().Zone);b.Walk(camp);t.Run(290_000,1000);b.Turn();Same(0,b.World.getFame(),"not yet");t.Run(20_000,1000);Same(125,b.World.getFame(),"after five minutes");
             t.Run(280_000,1000);b.Walk(Giran);t.Run(30_000,1000);Same(125,b.World.getFame(),"leaving starts anew");
         });
     }

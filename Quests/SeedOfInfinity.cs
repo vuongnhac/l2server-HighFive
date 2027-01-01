@@ -21,9 +21,9 @@ internal sealed class SeedOfInfinity
     {
         switch(getCurrentStage())
         {
-            case 1 when id==25634: if(++Progress>=10)Advance(2);break;
-            case 2 when id==29150: if(++Progress>=5)Advance(3);break;
+            case 1 when id==25634: if(++Progress>=HighFiveWorld.GraciaSeedsConfig.SOI_COHEMENES_KILL_COUNT)Advance(2);break;
+            case 2 when id==29150: if(++Progress>=HighFiveWorld.GraciaSeedsConfig.SOI_EKIMUS_KILL_COUNT)Advance(3);break;
         }
     }
-    public void HallDefended(){if(getCurrentStage()==4&&++Progress>=10)Advance(5);}
+    public void HallDefended(){if(getCurrentStage()==4&&++Progress>=HighFiveWorld.GraciaSeedsConfig.HALL_OF_EROSION_DEFENCES_COUNT)Advance(5);}
 }

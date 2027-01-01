@@ -160,7 +160,7 @@ internal sealed partial class ClanRegistry
                 int cap=c.Capacity(offer.Type);
                 bool academy=offer.Type==-1;
                 if(!accept||academy&&!AcademyEligible(p,c)||roster.Values.Count(x=>x.ClanId==c.Id&&(x.AcademyMember?-1:x.ClanUnitId)==offer.Type)>=cap){host.Post(Packets.JoinPledge(0));break;}
-                p.P.ClanUnitId=academy?0:offer.Type;p.P.AcademyMember=academy;p.P.ClanRank=0;p.P.NoClanUntil=0;Attach(p,c);Announce(c,id);host.Post(Packets.JoinPledge(c.Id));p.Post(Packets.JoinPledge(c.Id));break;
+                p.P.ClanUnitId=academy?0:offer.Type;p.P.AcademyMember=academy;p.P.AcademySince=academy?p.getLevel():0;p.P.ClanRank=0;p.P.NoClanUntil=0;Attach(p,c);Announce(c,id);host.Post(Packets.JoinPledge(c.Id));p.Post(Packets.JoinPledge(c.Id));break;
             case ClientPackets.REQUEST_WITHDRAWAL_PLEDGE:
                 if(p.Guild==null||p.isClanLeader()){p.Post([31]);break;}
                 if(p.Fighting){p.sendPacket(new SystemMessage(SystemMessageId.YOU_CANNOT_LEAVE_A_CLAN_WHILE_ENGAGED_IN_COMBAT));p.Post([31]);break;}

@@ -52,6 +52,7 @@ internal static partial class Admin
         On("setkarma","Usage: //setkarma <new_karma_value>",c=>c.Int(1) is {} v&&Karma(c,v));
         On("setfame","Usage: //setfame <new_fame_value>",c=>Alter(c,(p,v)=>
         {
+            if(!PlayerConfig.FAME_SYSTEM_ENABLED){c.GM.sendMessage("Fame system is not enabled on the server!");return;}
             p.setFame(v);p.broadcastUserInfo();p.sendMessage("A GM changed your Reputation points to "+v);c.GM.sendMessage(p.getName()+"'s Fame changed to "+v);
         }));
         On("setclass","Usage: //setclass <valid_new_classid>",c=>
@@ -217,6 +218,7 @@ internal static partial class Admin
         On("setinvul",null,c=>c.Target is {} p?Guard(c,p):c.Say("You must target a player."));
         On("gmspeed","//gmspeed [0...10]",c=>
         {
+            if(GeneralConfig.USE_SUPER_HASTE_AS_GM_SPEED){Admin.Run(c.GM,"admin_superhaste "+c.Arg(1));return true;}
             if(!double.TryParse(c.Arg(1),NumberStyles.Float,CultureInfo.InvariantCulture,out double v)||!(v is >=0 and <=10))return false;
             var who=c.GM.getTarget() as Creature??c.GM;who.Effects.Haste=v>0?v:1;
             if(who is Player p){p.Changed();p.broadcastUserInfo();}else GameWorld.Current.Reshow(who);
@@ -381,7 +383,7 @@ internal static partial class Admin
         if(World.getPlayer(name) is {} p){Access.Kick(p);c.Say($"You kicked {p.getName()} from the game.");}
         else if(!quiet)c.GM.sendMessage($"Player {name} was not found in the game.");
     }
-    static int Top(Player p)=>p.isSubClassActive()?80:Realm.Data.MaxLevel;
+    static int Top(Player p)=>p.isSubClassActive()?Math.Min(PlayerConfig.MAX_SUBCLASS_LEVEL,Realm.Data.MaxLevel):Realm.Data.MaxLevel;
     /// <summary>Brings a character to a level. Returns the change of experience.</summary>
     static long Raise(Player p,int level)
     {

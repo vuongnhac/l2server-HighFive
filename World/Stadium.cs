@@ -469,8 +469,8 @@ internal static class Heroes
         All[p.ObjectId].Claimed=true;
         if(p.getClan() is {Level:>=CLAN_LEVEL} clan)
         {
-            clan.Reputation+=OlympiadConfig.CLAN_HERO_POINTS;
-            foreach(var m in GameWorld.Current.Everyone)if(m.getClan()==clan)m.sendPacket(new SystemMessage(M.CLAN_MEMBER_C1_WAS_NAMED_A_HERO_S2_POINTS_HAVE_BEEN_ADDED_TO_YOUR_CLAN_S_REPUTATION_SCORE).addString(p.getName()).addInt(OlympiadConfig.CLAN_HERO_POINTS));
+            clan.Reputation+=FeatureConfig.HERO_POINTS;
+            foreach(var m in GameWorld.Current.Everyone)if(m.getClan()==clan)m.sendPacket(new SystemMessage(M.CLAN_MEMBER_C1_WAS_NAMED_A_HERO_S2_POINTS_HAVE_BEEN_ADDED_TO_YOUR_CLAN_S_REPUTATION_SCORE).addString(p.getName()).addInt(FeatureConfig.HERO_POINTS));
             clan.broadcastToOnlineMembers(new(clan));
         }
         p.setHero(true);p.broadcastPacket(new SocialAction(p.ObjectId,GLORY));Note(p,2,0);p.store();return true;

@@ -7,7 +7,7 @@ Con số 846/846 chỉ đếm hai thư mục `ai` (299) và `quests` (547) của
 | `instances` | 31/31 | 27 phụ bản trong Ports. Ice Queen's Castle và ba Pailaka do Quests/Instance.cs xử lý trong phiên riêng |
 | `conquerablehalls` | 6/6 | World/HallSieges.cs. Chưa đánh thử trên client |
 | `events` | 11/11 | Ports/Events. Ngày diễn ra nằm trong Data/world/scripts/events/<tên>/config.xml; theo cấu hình gốc chỉ LuckyPig đang mở, tới 31/12/2030 |
-| `custom` | một phần | Đã có cưới, Elpies, Rabbits, Race, TvT, Deathmatch, Capture the Flag, đổi Echo Crystal, đổi phiếu vũ khí bóng, người chơi giả, đổi adena tự động. Chưa có FactionSystem, SellBuff, Transmog, DelevelManager, NoblessMaster, RaidbossInfo |
+| `custom` | một phần | Đã có cưới, Elpies, Rabbits, Race, TvT, Deathmatch, Capture the Flag, đổi Echo Crystal, đổi phiếu vũ khí bóng, người chơi giả, đổi adena tự động. Có DelevelManager, NoblessMaster, FindPvP (tắt theo cấu hình gốc) và RaidbossInfo. Có FactionSystem, SellBuff, Transmog, Rebirth, Captcha, Scheme Buffer và bảng cộng đồng custom, bật tắt trong config/ini/Custom; chưa thử trên client thật |
 
 271/271 gói tin từ client có nơi nhận. Các con số này không có nghĩa là máy chủ đã ngang Java. Giới hạn của 71 tệp AI cuối nằm trong [conversion-71.tsv](conversion-71.tsv).
 
@@ -33,18 +33,26 @@ Con số 846/846 chỉ đếm hai thư mục `ai` (299) và `quests` (547) của
 | Hiệu ứng kỹ năng | OutpostCreate, OutpostDestroy, TakeTerritoryFlag đi qua mã tiền đồn và cờ lãnh địa riêng. Lucky và Debuff chỉ là dấu hiệu | Không đáng kể |
 | Công thức chiến đấu | Chưa có hệ số cân bằng theo nghề | Sát thương còn lệch Java nếu bật các hệ số này |
 | Cubic, bẫy, tích năng lượng | Đã có. Không được lưu khi thoát game (buff thì có). Cubic và bẫy chỉ đánh người chơi khi luật hiện có cho phép | Đăng nhập lại phải gọi lại |
-| PvP và karma | Có cờ PvP, karma, rơi đồ, mất kinh nghiệm, bộ đếm công thành. Có thông báo và phần thưởng PvP tùy chỉnh (tắt theo cấu hình gốc). Chưa có AntiFeed. Sự kiện ON_PLAYER_KARMA_CHANGED và ON_PLAYER_PVP_KILL chưa được phát | Các phần này tắt theo cấu hình gốc |
+| PvP và karma | Có cờ PvP, karma, rơi đồ, mất kinh nghiệm, bộ đếm công thành. Có thông báo và phần thưởng PvP tùy chỉnh (tắt theo cấu hình gốc). Có AntiFeed cho số PvP và danh vọng clan. Sự kiện ON_PLAYER_KARMA_CHANGED và ON_PLAYER_PVP_KILL chưa được phát | Các phần này tắt theo cấu hình gốc |
 | Chỉ số chưa nơi nào đọc | weightPenalty, breath, atkCountMax, skillMastery, movementVuln, bowMpConsumeRate | Một số kỹ năng học được thiếu một phần tác dụng |
-| Giới hạn nhiều cửa sổ (DualboxCheck), bán buff | Chỉ có giới hạn số người cùng địa chỉ IP trong ba sự kiện TvT, Deathmatch, CtF. Phần khác chưa có, tắt theo cấu hình gốc | Không có |
 | Đánh tàu khi đang ở trên tàu | Trận bị dừng | Không đánh được từ trên khí cầu |
 
 ## Cấu hình .ini
 
-Máy chủ đọc các tệp trong Data/world/config/ini. Trong 1.106 khóa mà Java đọc, khoảng 590 khóa được mã nhắc tới (đếm tự động, chưa thử từng khóa). Khóa còn lại thuộc hệ thống chưa có, hoặc chưa được nối. Những khóa dễ nhầm:
+Máy chủ đọc các tệp trong Data/world/config/ini. Trong 1.106 khóa mà Java đọc, 1.035 khóa được mã dùng tới (đếm tự động; không phải khóa nào cũng có bài thử riêng). 71 khóa còn lại không có tác dụng:
 
-- PetHpRegenMultiplier, PetMpRegenMultiplier, các khóa AggroDistanceCheck, BossDrop và AntiFeed không có tác dụng.
-- AutoLootSlotLimit, AltAllowClansAtWar cho liên minh, danh vọng vùng pháo đài, và nhiều khóa Olympiad (ngày thi, chu kỳ tùy chỉnh, giới hạn cường hóa, đồ cấm) cũng vậy.
-- Thời gian hồi sinh quái đi theo riêng từng loại được ghi trong mã.
+| Nhóm | Khóa |
+|---|---|
+| Java có đọc nhưng không dùng (20) | COMMUNITYBOARD_ENABLE_AUCTION, COMMUNITYBOARD_AUCTION_HOUSE_SALE_FEE, ALT_GAME_REQUIRE_CLAN_CASTLE, KNIGHT_REINFORCE_COST, GM_CRITANNOUNCER_NAME, ALLOW_DESTROY_QUEST_ITEM, ALLOW_WAREHOUSE, RETAIL_NON_TRADEABLE_WAREHOUSE, CUSTOM_TELEPORT_TABLE, DECAY_TIME_TASK, LONG_RANGE_GUARD, AGGRO_TERRITORY_CHECK, ALLOW_WYVERN_UPGRADER, RAID_BOSS_RESET_TIME, DEBUFF_OVERRIDES_BUFF, SUMMON_TIME_MULTIPLIER, ALT_ALLY_WITH_CLANS_AT_WAR, ALT_COMMAND_CHANNEL_FRIENDS, GAMESERVER_HOSTNAME, PRECAUTIONARY_RESTART_CHECKS |
+| Cần tính năng chưa có (5) | PinSecurity (mật khẩu thứ hai), MultilingualSupport (Java chỉ có dữ liệu tiếng Hy Lạp) |
+| Gắn với cách chạy của Java, hoặc chưa áp dụng ở đây (46) | IdManager, LOG_*, DEBUG_*, GMAUDIT, SHOW_*, bộ đệm HTML, deadlock, HWID, cổng và địa chỉ login server, mã hóa gói tin, CUSTOM_*_LOAD |
+
+Những khóa dễ nhầm:
+
+- MaxAggroRange (450) giới hạn tầm phát hiện của quái thường; MaxPAtk và MaxMAtk (999999) giới hạn cả nhân vật GM.
+- MaximumOnlineUsers của Server.ini (2000) là giới hạn người chơi; trước đây là 32.
+- Lệnh .hellbound chỉ có khi bật HellboundStatus.
+- RandomSpawns: nơi không có geodata, quái chỉ dời tới điểm đã biết mặt đất, nên phần lớn đứng yên.
 
 ## Gói tin chỉ được nhận
 

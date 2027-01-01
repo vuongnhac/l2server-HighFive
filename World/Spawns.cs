@@ -68,6 +68,23 @@ internal sealed class SpawnPoint:IPositionable
         npc.InstanceId=instance;if(animate)npc.setShowSummonAnimation(true);
         return Initialize(npc);
     }
+    /// <summary>Puts a monster of the spawn tables somewhere near its place, where it can walk to from there.</summary>
+    void Scatter(Npc npc)
+    {
+        int reach=RandomSpawnsConfig.MOB_MAX_SPAWN_RANGE;
+        if(!RandomSpawnsConfig.ENABLE_RANDOM_MONSTER_SPAWNS||reach<=0||instance!=0||type.Kind!="Monster"||type.Flying||!npc.isMonster()||RandomSpawnsConfig.MOBS_LIST_NOT_RANDOM.Contains(type.Id)
+            ||WalkingManager.getInstance().isTargeted(npc)||npc.Params.getBoolean("disableRandomWalk",false)||npc.isInsideZone(ZoneId.WATER))return;
+        var geo=GeoEngine.getInstance();
+        if(!geo.hasGeo(x,y))
+        {
+            // Without geodata only points known to be on the ground will do.
+            if(Entry!.Measured&&Entry.Stroll(npc,reach) is {} spot){setXYZ(spot.getX(),spot.getY(),spot.getZ());(npc.X,npc.Y,npc.Z)=(x,y,z);}
+            return;
+        }
+        int tx=x+Rnd.get(-reach,reach),ty=y+Rnd.get(-reach,reach);
+        if(!geo.canMoveToTarget(x,y,z,tx,ty,z,instance)||!geo.canSeeTarget(x,y,z,tx,ty,z,instance))return;
+        setXYZ(tx,ty,geo.getHeight(tx,ty,z));(npc.X,npc.Y,npc.Z)=(x,y,npc.Settle(x,y,z,24));
+    }
     Npc? Initialize(Npc npc)
     {
         if(Entry!=null)
@@ -78,6 +95,7 @@ internal sealed class SpawnPoint:IPositionable
         else if(x==0&&y==0){Java.LOGGER.warning("Spawn "+type.Id+" has no location");return null;}
         npc.Params=Entry?.Merge(type)??new(type.getParameters());
         npc.Prepare(this,heading==-1?Rnd.get(61794):heading);
+        if(Entry!=null&&heading!=-1)Scatter(npc);
         npc.setRandomWalking(randomWalk&&!npc.Params.getBoolean("disableRandomWalk",false));
         spawned.Add(npc);current++;
         npc.Appear();
@@ -95,7 +113,9 @@ internal sealed class SpawnPoint:IPositionable
         if(respawn&&scheduled+current<amount)
         {
             scheduled++;
-            long delay=minDelay!=maxDelay?Rnd.get(minDelay,maxDelay):minDelay;
+            bool raid=type.Kind=="RaidBoss"&&Entry?.hasDBSave()==true;
+            int low=raid?(int)(minDelay*NpcConfig.RAID_MIN_RESPAWN_MULTIPLIER):minDelay,high=raid?Math.Max(low,(int)(maxDelay*NpcConfig.RAID_MAX_RESPAWN_MULTIPLIER)):maxDelay;
+            long delay=low!=high?Rnd.get(low,high):low;
             ThreadPool.schedule(()=>{scheduled--;respawnNpc(npc);},delay);
             if(Entry?.hasDBSave()==true)DatabaseSpawnManager.getInstance().Died(type.Id,GameWorld.Millis+delay);
         }
@@ -459,7 +479,7 @@ internal sealed class MinionList(Npc master)
     internal void onMinionSpawn(Npc m){if(!minions.Contains(m))minions.Add(m);}
     public void onMasterDie(bool force)
     {
-        if(!master.isRaid()&&!force)return;
+        if(!master.isRaid()&&!force&&!NpcConfig.FORCE_DELETE_MINIONS)return;
         foreach(var m in minions.ToArray()){m.setLeader(null);m.deleteMe();}
         minions.Clear();
         foreach(var t in tasks)t.cancel(false);

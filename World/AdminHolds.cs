@@ -83,7 +83,7 @@ internal static partial class Admin
         {
             if(Hold(c) is not {} hold)return true;
             if(hold.getOwner() is not {} lord)return c.Say("Unable to remove castle.");
-            lord.Castle=0;lord.broadcastClanStatus();CastleManager.getInstance().Watch();GameWorld.Current.SaveRequested=true;return SiegePage(c,hold);
+            Circlets.Take(lord,lord.Castle);lord.Castle=0;lord.broadcastClanStatus();CastleManager.getInstance().Watch();GameWorld.Current.SaveRequested=true;return SiegePage(c,hold);
         });
         On("setsiegetime","Usage: //setsiegetime castle <month|day|hour|min> value",c=>
         {
@@ -316,7 +316,7 @@ internal static partial class Admin
     {
         if(clan.Castle>0){clan.Castle=0;CastleManager.getInstance().Watch();}
         if(hold.getSiege().isInProgress()){hold.getSiege().Crown(clan);return;}
-        if(hold.getOwner() is {} old){old.Castle=0;old.broadcastClanStatus();}
+        if(hold.getOwner() is {} old){Circlets.Take(old,old.Castle);old.Castle=0;old.broadcastClanStatus();}
         clan.Fort=0;clan.ContractedCastle=0;clan.Castle=hold.getResidenceId();hold.Inner.getSiege().Drop(clan.Id);hold.getSiege().Keep();
         CastleManager.getInstance().Watch();clan.broadcastClanStatus();GameWorld.Current.SaveRequested=true;
     }
@@ -353,9 +353,9 @@ internal static partial class Admin
         var g=GameWorld.Current.Globals;int sod=SeedOfDestructionManager.getInstance().getSoDState();var soi=GameWorld.Current.Infinity;int stage=soi.getCurrentStage();
         string Count(int at,int most)=>(stage==at?soi.Progress:stage>at?most:0)+" / "+most;
         long until=g.getLong("TiatUntil");
-        return c.Show("graciaseeds.htm",("sodstage",sod+" ("+(sod==1?"Attack":"Conquest Complete")+")"),("sodtiatkill",g.getLong("TiatKills")+" / 10"),("sodlastchange",g.getLong("SoDChanged") is >0 and var last?When(last):"-"),("sodtime",sod==2?When(until):"-"),
+        return c.Show("graciaseeds.htm",("sodstage",sod+" ("+(sod==1?"Attack":"Conquest Complete")+")"),("sodtiatkill",g.getLong("TiatKills")+" / "+GraciaSeedsConfig.SOD_TIAT_KILL_COUNT),("sodlastchange",g.getLong("SoDChanged") is >0 and var last?When(last):"-"),("sodtime",sod==2?When(until):"-"),
             ("soistage",stage+" ("+stage switch{1=>"Attack Cohemenes",2=>"Attack Ekimus",3=>"Seed Open",4=>"Defense Erosion",_=>"Defense Complete"}+")"),
-            ("cohemeneskills",Count(1,10)),("ekimuskills",Count(2,5)),("hoedefcount",Count(4,10)),("soitime",stage==3?When(soi.OpenUntil*1000):"-"));
+            ("cohemeneskills",Count(1,GraciaSeedsConfig.SOI_COHEMENES_KILL_COUNT)),("ekimuskills",Count(2,GraciaSeedsConfig.SOI_EKIMUS_KILL_COUNT)),("hoedefcount",Count(4,GraciaSeedsConfig.HALL_OF_EROSION_DEFENCES_COUNT)),("soitime",stage==3?When(soi.OpenUntil*1000):"-"));
     }
     const int ANTHARAS=29068,BAIUM=29020;
     static readonly Dictionary<int,(string Page,int Lair)> lairs=new(){[ANTHARAS]=("antharas",70050),[29028]=("valakas",70052),[BAIUM]=("baium",70051),[29001]=("queenant",0),[29014]=("orfen",0),[29006]=("core",0),[29022]=("zaken",70053),[29045]=("frintezza",70054)};

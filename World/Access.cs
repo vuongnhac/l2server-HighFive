@@ -19,7 +19,7 @@ internal static class Access
         .GroupBy(e=>(string)e.Attribute("command")!).ToDictionary(g=>g.Key,g=>new AccessRight((int)g.Last().Attribute("accessLevel")!,(bool?)g.Last().Attribute("confirmDlg")==true)));
     static Dictionary<string,AccessRight> rights=>rightTable.Value;
     static int Color(XElement e,string name)=>int.Parse((string)e.Attribute(name)!,NumberStyles.HexNumber,CultureInfo.InvariantCulture);
-    internal static AccessLevel Of(int level)=>levels.GetValueOrDefault(level)??levels[level<0?-1:0];
+    internal static AccessLevel Of(int level)=>GeneralConfig.EVERYBODY_HAS_ADMIN_RIGHTS&&level>=0?levels[levels.Keys.Max()]:levels.GetValueOrDefault(level)??levels[level<0?-1:0];
     internal static AccessLevel? Known(int level)=>levels.GetValueOrDefault(level);
     internal static AccessLevel Of(Player p)=>Of(p.P.AccessLevel);
     internal static bool Staff(int level)=>level>0&&Of(level).Staff;
@@ -49,15 +49,26 @@ internal static class Access
         foreach(var g in staff)p.sendPacket(new SystemMessage(M.GM_C1).addString(g.getName()+(g.Listed?"":" (invis)")));
         return true;
     }
-    /// <summary>Members of the staff arrive unseen, untouchable and unlisted (GMStartupBuilderHide).</summary>
+    /// <summary>Members of the staff arrive unseen, untouchable and unlisted (GMStartupBuilderHide), or with what the single keys give them.</summary>
     internal static void Entered(Player p)
     {
-        if(p.isGM()&&May(p,"hide"))
+        if(p.isGM())
         {
-            Hide(p,true);
-            foreach(string line in new[]{"hide is default for builder.","FriendAddOff is default for builder.","whisperoff is default for builder."})Note(p,line);
+            if(GeneralConfig.GM_STARTUP_BUILDER_HIDE&&May(p,"hide"))
+            {
+                Hide(p,true);
+                foreach(string line in new[]{"hide is default for builder.","FriendAddOff is default for builder.","whisperoff is default for builder."})Note(p,line);
+            }
+            else
+            {
+                if(GeneralConfig.GM_STARTUP_INVULNERABLE&&May(p,"invul"))p.setInvul(true);
+                if(GeneralConfig.GM_STARTUP_INVISIBLE&&May(p,"invisible"))p.setInvisible(true);
+                if(GeneralConfig.GM_STARTUP_SILENCE&&May(p,"silence"))p.P.BlockAll=true;
+                if(GeneralConfig.GM_STARTUP_DIET_MODE&&May(p,"diet")){p.P.Diet=true;p.Changed();}
+            }
+            if(GeneralConfig.GM_STARTUP_AUTO_LIST&&May(p,"gmliston"))p.Listed=true;
+            Colour(p);
         }
-        if(p.isGM())Colour(p);
         Penalties.Entered(p);Petitions.Entered(p);
     }
     /// <summary>Name and title take the colours of the access level.</summary>
@@ -108,9 +119,9 @@ internal static class Penalties
     /// <summary>Whether an account may bring this character into the world.</summary>
     internal static bool Barred(string account,int id)=>All.Count>0&&(Find(account,PenaltyAffect.ACCOUNT,PenaltyType.BAN)!=null||Find(id.ToString(),PenaltyAffect.CHARACTER,PenaltyType.BAN)!=null);
     /// <summary>Five seconds after somebody was caught cheating, what the settings say happens (IllegalPlayerActionTask).</summary>
-    internal static void Illegal(Player p,string what)
+    internal static void Illegal(Player p,string what,string? penalty=null)
     {
-        string how=Settings.Text("General.ini","DefaultPunish","KICK").ToUpperInvariant();
+        string how=penalty??Settings.Text("General.ini","DefaultPunish","KICK").ToUpperInvariant();
         string[] said=how switch{"KICK"=>["You will be kicked for illegal action, GM informed."],"KICKBAN"=>["You are banned for illegal action, GM informed."],"JAIL"=>["Illegal action performed!","You will be teleported to GM Consultation Service area and jailed."],_=>[]};
         foreach(string s in said)p.sendMessage(s);
         ThreadPool.schedule(()=>
@@ -179,7 +190,7 @@ internal static class Penalties
         const int SHOUT=1,WHISPER=2,TRADE=8,HERO=17;
         // BanChatChannels: general, shout, whisper, trade and heroes.
         if(Has(p,PenaltyType.CHAT_BAN)){if(type is 0 or SHOUT or WHISPER or TRADE or HERO)p.sendPacket(M.CHATTING_IS_CURRENTLY_PROHIBITED);return true;}
-        if(type is SHOUT or WHISPER or TRADE or HERO&&Jailed(p)){p.sendMessage("You can not chat with players outside of the jail.");return true;}
+        if(type is SHOUT or WHISPER or TRADE or HERO&&GeneralConfig.JAIL_DISABLE_CHAT&&Jailed(p)){p.sendMessage("You can not chat with players outside of the jail.");return true;}
         return false;
     }
 }
@@ -221,6 +232,7 @@ internal sealed class Petitions
     internal static bool Submit(Player p,string text,int type)
     {
         if(type is <=0 or >=10)return false;
+        if(!PlayerConfig.PETITIONING_ALLOWED)return Tell(p,M.THE_GAME_CLIENT_ENCOUNTERED_AN_ERROR_AND_WAS_UNABLE_TO_CONNECT_TO_THE_PETITION_SERVER);
         if(!Access.OnDuty(false).Any())return Tell(p,M.THERE_ARE_NO_GMS_CURRENTLY_VISIBLE_IN_THE_PUBLIC_LIST_AS_THEY_MAY_BE_PERFORMING_OTHER_FUNCTIONS_AT_THE_MOMENT);
         if(Own(p)!=null)return Tell(p,M.YOU_MAY_ONLY_SUBMIT_ONE_PETITION_ACTIVE_AT_A_TIME);
         int waiting=Desk.open.Count,count=Count(p)+1;
@@ -299,7 +311,7 @@ internal sealed class Petitions
     /// <summary>Somebody whose petition is still open hears the whole conversation again.</summary>
     internal static void Entered(Player p)
     {
-        if(Own(p) is not {} x)return;
+        if(!PlayerConfig.PETITIONING_ALLOWED||Own(p) is not {} x)return;
         if(x.State==PetitionState.IN_PROCESS)p.PetitionStaff=x.StaffName;
         foreach(var line in x.Log)p.Post(line);
     }

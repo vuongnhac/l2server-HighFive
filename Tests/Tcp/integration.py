@@ -25,7 +25,8 @@ def recv(s,op=None):
     # (ExSetCompassZoneCode), the state of the recommendations
     # (ExVoteSystemInfo), the state of Nevit's blessing (ExNavitAdvent...), the period of the Seven Signs (system messages 1260 to 1263) and, in the evening,
     # the call to the Grand Olympiad (system message 1641).
-    while op is not None and (body[:3] in (b"\xfe\xc9\x00",b"\xfe\x33\x00",b"\xfe\xdf\x00",b"\xfe\xe0\x00",b"\xfe\xe1\x00") or body[:1]==b"\x62" and 1260<=word(body,1)<=1263 or body[:5] in (b"\x62\x69\x06\x00\x00",b"\x62\x72\x00\x00\x00",b"\x62\x73\x00\x00\x00",b"\x62\x24\x0c\x00\x00") or body[0]!=op and body[0] in (12,8,24,37,38)):
+    # The tutorial begins about a second after entering (UserInfo, QuestList, TutorialShowQuestionMark).
+    while op is not None and (body[0] in (0x32,0x86,0xa8) and op!=body[0] or body[:3] in (b"\xfe\xc9\x00",b"\xfe\x33\x00",b"\xfe\xdf\x00",b"\xfe\xe0\x00",b"\xfe\xe1\x00") or body[:1]==b"\x62" and 1260<=word(body,1)<=1263 or body[:5] in (b"\x62\x69\x06\x00\x00",b"\x62\x72\x00\x00\x00",b"\x62\x73\x00\x00\x00",b"\x62\x24\x0c\x00\x00") or body[0]!=op and body[0] in (12,8,24,37,38)):
         body=exact(s,struct.unpack("<H",exact(s,2))[0]-2)
     if op is not None: assert body[0]==op,(op,body.hex()[:40])
     return body

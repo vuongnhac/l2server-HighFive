@@ -10,7 +10,7 @@ internal abstract class Summon:Npc
     /// <summary>Creatures that only keep company and never fight.</summary>
     static readonly HashSet<int> peaceful=[12564,12621,..Enumerable.Range(14702,35)];
     internal readonly Player Owner;
-    public override bool isInvul()=>base.isInvul()||Owner.isSpawnProtected();
+    public override bool isInvul()=>base.isInvul()||Owner.isSpawnProtected()||Owner.isTeleportProtected();
     /// <summary>The session's quests know the creature by this handle.</summary>
     internal bool Gone;
     /// <summary>Loaded beast shots.</summary>
@@ -111,7 +111,7 @@ internal abstract class Summon:Npc
     }
     public override void unSummon(Player? owner)=>Unsummon();
     public override bool deleteMe(){Unsummon();return true;}
-    protected List<KeptBuff> Buffs()=>Effects.Active.Where(b=>!b.getSkill().isToggle()&&b.Until!=long.MaxValue&&b.getTime()>0).Select(b=>new KeptBuff(b.getSkill().getId(),b.getSkill().Rank,b.getTime())).ToList();
+    protected List<KeptBuff> Buffs()=>!PlayerConfig.SUMMON_STORE_SKILL_COOLTIME?[]:Effects.Active.Where(b=>!b.getSkill().isToggle()&&b.Until!=long.MaxValue&&b.getTime()>0).Select(b=>new KeptBuff(b.getSkill().getId(),b.getSkill().Rank,b.getTime())).ToList();
     protected void Restore(List<KeptBuff> kept)
     {
         foreach(var b in kept)if(SkillData.getInstance().getSkill(b.Id,b.Rank) is {} s)Effects.Add(new(this,this,s,GameWorld.Now+b.Seconds*1000L));

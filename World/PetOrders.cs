@@ -49,7 +49,7 @@ internal static class PetCalls
         }
         else if(p.Beast is Servitor s)
         {
-            if(!s.isDead()&&!s.SiegeWeapon)p.P.Servant=s.Written();
+            if(!s.isDead()&&!s.SiegeWeapon&&PlayerConfig.RESTORE_SERVITOR_ON_RECONNECT)p.P.Servant=s.Written();
             s.Unsummon(true);
         }
     }
@@ -63,7 +63,7 @@ internal static class PetCalls
         }
         else if(p.P.CalledPet!=0)
         {
-            if(p.P.Bag.Find(p.P.CalledPet) is {} collar)Bring(p,collar);else p.P.CalledPet=0;
+            if(PlayerConfig.RESTORE_PET_ON_RECONNECT&&p.P.Bag.Find(p.P.CalledPet) is {} collar)Bring(p,collar);else p.P.CalledPet=0;
         }
     }
     /// <summary>What a summoning skill demands before it is cast (conditions CanSummon, CanSummonPet, CanSummonSiegeGolem).</summary>
@@ -365,7 +365,7 @@ internal static class PetRides
 /// <summary>What goes into the pet's bag and out of it.</summary>
 internal static class PetBag
 {
-    internal const int SLOTS=12;
+    internal static int SLOTS=>NpcConfig.INVENTORY_MAXIMUM_PET;
     static bool No(Player p,M id){p.sendPacket(id);return false;}
     internal static bool Fits(Pet pet,ItemTemplate t,long count)
     {
@@ -459,6 +459,39 @@ internal static class PetBag
 }
 
 /// <summary>The pet managers in town: tickets for young animals, growing up and going back.</summary>
+/// <summary>Animals to ride for a while, for adena (RentPet).</summary>
+internal static class PetStable
+{
+    const int WYVERN=12621,STRIDER=12526,GAUGE=3,STRIDERS=10;
+    static readonly (int Seconds,long Price)[] offers=[(30,1800),(60,7200),(600,720000),(1800,6480000)];
+    internal static bool Keeps(Npc n)=>GeneralConfig.ALLOW_RENTPET&&n.T.Kind is "Merchant" or "PetManager"&&NpcConfig.PetStables.Contains(n.getId());
+    internal static bool Run(Player p,Npc n,string rest)
+    {
+        if(!Keeps(n))return false;
+        if(rest.Length==0)
+        {
+            string Cell(int row,bool strider)=>$"<td><a action=\"bypass -h npc_{n.ObjectId}_RentPet {row+(strider?STRIDERS:0)}\">{(offers[row-1].Seconds<60?"30 sec":offers[row-1].Seconds/60+" min")}/{offers[row-1].Price/(strider?2:1)} adena</a></td>";
+            p.sendPacket(new NpcHtmlMessage(n.ObjectId,"<html><body>Pet Manager:<br>You can rent a wyvern or strider for adena.<br>My prices:<br1><table border=0><tr><td>Ride</td></tr><tr><td>Wyvern</td><td>Strider</td></tr>"
+                +string.Concat(Enumerable.Range(1,offers.Length).Select(r=>$"<tr>{Cell(r,false)}{Cell(r,true)}</tr>"))+"</table></body></html>"));
+            return true;
+        }
+        if(!int.TryParse(rest,out int want))return false;
+        bool half=want>STRIDERS;if(half)want-=STRIDERS;
+        if(want<1||want>offers.Length)return false;
+        if(p.Beast!=null||p.isMounted()||p.isTransformed()||p.isCursedWeaponEquipped())return true;
+        var (seconds,price)=offers[want-1];
+        if(!p.reduceAdena(ItemProcessType.FEE,half?price/2:price,n,true)||!p.mount(half?STRIDER:WYVERN,0,false))return true;
+        p.Post(Packets.SetupGauge(p.ObjectId,GAUGE,seconds*1000,seconds*1000));
+        p.Hire=ThreadPool.schedule(()=>End(p),seconds*1000);return true;
+    }
+    /// <summary>The time is over. Nobody falls where landing is forbidden: the wyvern carries its rider to town first.</summary>
+    static void End(Player p)
+    {
+        if(!p.Present||!p.isMounted())return;
+        if(p.getMountType()==MountType.WYVERN&&p.isInsideZone(ZoneId.NO_LANDING))p.teleToLocation(TeleportWhereType.TOWN,null);
+        p.dismount();
+    }
+}
 internal static class PetManager
 {
     const int SPARKLE=2046;

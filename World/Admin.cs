@@ -180,7 +180,7 @@ internal static partial class Admin
         {
             if(c.Rest.Length==0)c.Say("Syntax: //announce <text to announce here>");
             else if(c.Name=="announce_screen")foreach(var p in World.getPlayers())p.sendPacket(new ExShowScreenMessage(c.Rest,10000));
-            else{var line=Bulletins.Line(c.Rest,c.Name=="announce_crit");foreach(var p in World.getPlayers())p.Post(line);}
+            else{var line=Bulletins.Line(c.Rest+(GeneralConfig.GM_ANNOUNCER_NAME?$" [{c.GM.getName()}]":""),c.Name=="announce_crit");foreach(var p in World.getPlayers())p.Post(line);}
             return c.Show("gm_menu.htm");
         });
         On("announces",null,c=>{Bulletins.Manage(c.GM,c.Words[1..]);return true;});

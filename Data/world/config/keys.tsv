@@ -148,7 +148,7 @@ FreeMountsConfig	ENABLE_FREE_STRIDER	Boolean	Custom/FreeMounts.ini	EnableFreeStr
 FreeMountsConfig	ENABLE_FREE_WYVERN	Boolean	Custom/FreeMounts.ini	EnableFreeWyvern	false	1.0
 HellboundStatusConfig	HELLBOUND_STATUS	Boolean	Custom/HellboundStatus.ini	HellboundStatus	false	1.0
 MerchantZeroSellPriceConfig	MERCHANT_ZERO_SELL_PRICE	Boolean	Custom/MerchantZeroSellPrice.ini	MerchantZeroSellPrice	false	1.0
-MultilingualSupportConfig	MULTILANG_DEFAULT	String	Custom/MultilingualSupport.ini	MultiLangDefault	en").toLowerCase(	1.0
+MultilingualSupportConfig	MULTILANG_DEFAULT	String	Custom/MultilingualSupport.ini	MultiLangDefault	en	1.0
 MultilingualSupportConfig	MULTILANG_ENABLE	Boolean	Custom/MultilingualSupport.ini	MultiLangEnable	false	1.0
 MultilingualSupportConfig	MULTILANG_VOICED_ALLOW	Boolean	Custom/MultilingualSupport.ini	MultiLangVoiceCommand	true	1.0
 NoblessMasterConfig	NOBLESS_MASTER_ENABLED	Boolean	Custom/NoblessMaster.ini	Enabled	false	1.0
@@ -275,7 +275,7 @@ RebirthConfig	REBIRTH_ITEM_AMOUNT	Int	Custom/Rebirth.ini	RebirthItemAmount	3000	
 RebirthConfig	REBIRTH_MAX_SELECTED_SKILLS	Int	Custom/Rebirth.ini	RebirthMaxSelectedSkills	3	1.0
 RebirthConfig	REBIRTH_REWARD_ITEM_ID	Int	Custom/Rebirth.ini	RebirthRewardItemId	57	1.0
 RebirthConfig	REBIRTH_REWARD_ITEM_AMOUNT	Int	Custom/Rebirth.ini	RebirthRewardItemAmount	1	1.0
-RebirthConfig	REBIRTH_SKILL_REFUND_MODE	String	Custom/Rebirth.ini	RebirthSkillRefundMode	MID").trim().toUpperCase(	1.0
+RebirthConfig	REBIRTH_SKILL_REFUND_MODE	String	Custom/Rebirth.ini	RebirthSkillRefundMode	MID	1.0
 RebirthConfig	REBIRTH_FINISH_SOCIAL_ID	Int	Custom/Rebirth.ini	RebirthFinishSocialId	3	1.0
 RebirthConfig	REBIRTH_FINISH_EFFECT_SKILL_ID	Int	Custom/Rebirth.ini	RebirthFinishEffectSkillId	2024	1.0
 RebirthConfig	REBIRTH_FINISH_EFFECT_SKILL_LVL	Int	Custom/Rebirth.ini	RebirthFinishEffectSkillLevel	1	1.0
@@ -284,7 +284,7 @@ RebirthConfig	REBIRTH_SELECT_EFFECT_SKILL_ID	Int	Custom/Rebirth.ini	RebirthSelec
 RebirthConfig	REBIRTH_SELECT_EFFECT_SKILL_LVL	Int	Custom/Rebirth.ini	RebirthSelectEffectSkillLevel	1	1.0
 RebirthConfig	REBIRTH_SCREEN_MESSAGE_ENABLED	Boolean	Custom/Rebirth.ini	RebirthScreenMessageEnabled	true	1.0
 RebirthConfig	REBIRTH_SCREEN_MESSAGE	String	Custom/Rebirth.ini	RebirthScreenMessage	Congratulations %player%! Rebirth status acquired. [%rebirth_count%/%max_rebirth%]	1.0
-RebirthConfig	REBIRTH_SCREEN_MESSAGE_POSITION	String	Custom/Rebirth.ini	RebirthScreenMessagePosition	TOP_CENTER").trim().toUpperCase(	1.0
+RebirthConfig	REBIRTH_SCREEN_MESSAGE_POSITION	String	Custom/Rebirth.ini	RebirthScreenMessagePosition	TOP_CENTER	1.0
 RebirthConfig	REBIRTH_SCREEN_MESSAGE_TIME	Int	Custom/Rebirth.ini	RebirthScreenMessageTime	5000	1.0
 RebirthConfig	REBIRTH_GLOBAL_ANNOUNCEMENT_ENABLED	Boolean	Custom/Rebirth.ini	RebirthGlobalAnnouncementEnabled	true	1.0
 RebirthConfig	REBIRTH_GLOBAL_ANNOUNCEMENT	String	Custom/Rebirth.ini	RebirthGlobalAnnouncement	Player %player% has reached Rebirth %rebirth_count% of %max_rebirth%!	1.0
@@ -638,7 +638,7 @@ GeneralConfig	HELLBOUND_WITHOUT_QUEST	Boolean	General.ini	HellboundWithoutQuest	
 GeneralConfig	NORMAL_ENCHANT_COST_MULTIPLIER	Int	General.ini	NormalEnchantCostMultipiler	1	1.0
 GeneralConfig	SAFE_ENCHANT_COST_MULTIPLIER	Int	General.ini	SafeEnchantCostMultipiler	5	1.0
 GeneralConfig	BOTREPORT_ENABLE	Boolean	General.ini	EnableBotReportButton	false	1.0
-GeneralConfig	BOTREPORT_RESETPOINT_HOUR	String	General.ini	BotReportPointsResetHour	00:00").split(":	1.0
+GeneralConfig	BOTREPORT_RESETPOINT_HOUR	String	General.ini	BotReportPointsResetHour	00:00	1.0
 GeneralConfig	BOTREPORT_REPORT_DELAY	Int	General.ini	BotReportDelay	30	60000.0
 GeneralConfig	BOTREPORT_ALLOW_REPORTS_FROM_SAME_CLAN_MEMBERS	Boolean	General.ini	AllowReportsFromSameClanMembers	false	1.0
 GeneralConfig	ENABLE_PRIME_SHOP	Boolean	General.ini	EnablePrimeShop	false	1.0
@@ -1082,7 +1082,7 @@ ServerConfig	RESTART_ON_DEADLOCK	Boolean	Server.ini	RestartOnDeadlock	false	1.0
 ServerConfig	SERVER_RESTART_SCHEDULE_ENABLED	Boolean	Server.ini	ServerRestartScheduleEnabled	false	1.0
 ServerConfig	SERVER_RESTART_SCHEDULE_MESSAGE	Boolean	Server.ini	ServerRestartScheduleMessage	false	1.0
 ServerConfig	SERVER_RESTART_SCHEDULE_COUNTDOWN	Int	Server.ini	ServerRestartScheduleCountdown	600	1.0
-ServerConfig	SERVER_RESTART_SCHEDULE	String	Server.ini	ServerRestartSchedule	08:00").split(",	1.0
+ServerConfig	SERVER_RESTART_SCHEDULE	String	Server.ini	ServerRestartSchedule	08:00	1.0
 ServerConfig	PRECAUTIONARY_RESTART_ENABLED	Boolean	Server.ini	PrecautionaryRestartEnabled	false	1.0
 ServerConfig	PRECAUTIONARY_RESTART_CPU	Boolean	Server.ini	PrecautionaryRestartCpu	true	1.0
 ServerConfig	PRECAUTIONARY_RESTART_MEMORY	Boolean	Server.ini	PrecautionaryRestartMemory	false	1.0

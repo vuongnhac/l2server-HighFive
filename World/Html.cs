@@ -36,7 +36,12 @@ internal sealed class HtmCache
         foreach(string key in cache.Keys.Where(k=>k.Replace('\\','/').StartsWith(path,StringComparison.Ordinal)).ToArray())cache.Remove(key);
         return true;
     }
-    public string? getHtm(Player? player,string path)=>Read(path);
+    public string? getHtm(Player? player,string path)
+    {
+        // The staff sees which file a page comes from.
+        if(GeneralConfig.GM_DEBUG_HTML_PATHS&&player?.isGM()==true)player.Post(Wire.Packet((int)ServerPackets.SAY2,0,0,"HTML",-1,path.StartsWith("data/",StringComparison.Ordinal)?path[5..]:path));
+        return Read(path);
+    }
 }
 /// <summary>Which dialog file each kind of town NPC opens.</summary>
 internal static class NpcDialogs

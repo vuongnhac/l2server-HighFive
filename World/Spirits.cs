@@ -99,6 +99,9 @@ internal sealed partial class Player
     internal void Call(int agathion){Agathion=agathion;Changed();}
     /// <summary>Lying on the ground and pretending.</summary>
     internal bool Feigning {get;private set;}
+    /// <summary>Until when monsters take no notice of someone who has just stood up from feigned death.</summary>
+    long risenUntil;
+    internal bool JustRisen=>risenUntil>GameWorld.Now;
     internal void Feign()
     {
         if(Feigning||isDead())return;
@@ -108,7 +111,7 @@ internal sealed partial class Player
     internal void Arise()
     {
         if(!Feigning)return;
-        Feigning=false;Effects.Remove(b=>(b.Flags&EffectFlag.FAKE_DEATH)!=0);
+        Feigning=false;if(PlayerConfig.PLAYER_FAKEDEATH_UP_PROTECTION>0)risenUntil=GameWorld.Now+PlayerConfig.PLAYER_FAKEDEATH_UP_PROTECTION*1000L;Effects.Remove(b=>(b.Flags&EffectFlag.FAKE_DEATH)!=0);
         Pose(3);broadcastPacket(new RawPacket(Packet(1,ObjectId)));
     }
     /// <summary>Whether the one hit by a blow of a player loses combat points first, and who takes a part of it instead. Returns what life has to bear.</summary>

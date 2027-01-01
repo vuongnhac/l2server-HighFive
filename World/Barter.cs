@@ -41,7 +41,7 @@ internal sealed class Barter
         if(GameWorld.Current.Objects.GetValueOrDefault(id) is not {} thing||thing.InstanceId!=p.InstanceId)return false;
         if(thing==p){p.sendPacket(M.THAT_IS_AN_INCORRECT_TARGET);return false;}
         if(thing is not Player to){p.sendPacket(M.INVALID_TARGET);return false;}
-        if(Penalties.Jailed(p)||Penalties.Jailed(to)){p.sendMessage("You cannot trade while you are in Jail.");return false;}
+        if(GeneralConfig.JAIL_DISABLE_TRANSACTION&&(Penalties.Jailed(p)||Penalties.Jailed(to))){p.sendMessage("You cannot trade while you are in Jail.");return false;}
         if(!PlayerConfig.ALT_GAME_KARMA_PLAYER_CAN_TRADE&&(p.getKarma()>0||to.getKarma()>0)){p.sendMessage(p.getKarma()>0?"You cannot trade while you are in a chaotic state.":"You cannot request a trade while your target is in a chaotic state.");return false;}
         if(to.NoTrade){p.sendMessage("That person is in trade refusal mode.");return false;}
         if(p.InOlympiad||to.InOlympiad){p.sendMessage("A user currently participating in the Olympiad cannot accept or request a trade.");return false;}
@@ -69,11 +69,15 @@ internal sealed class Barter
         {
             who.addScript(barter);who.Desk.EndEnchant();
             who.sendPacket(new SystemMessage(M.YOU_BEGIN_TRADING_WITH_C1).addPcName(with));
-            var goods=ItemDesk.Available(who,true,false).ToArray();
+            var goods=ItemDesk.Available(who,true,Unbound(who)).ToArray();
             who.Post(Packet((int)ServerPackets.TRADE_START,[with.ObjectId,(short)goods.Length,..goods.SelectMany(i=>WorldPackets.Entry(i))]));
         }
         return true;
     }
+
+    /// <summary>The staff may hand over what is bound to others (GMTradeRestrictedItems).</summary>
+    static bool Unbound(Player p)=>GeneralConfig.GM_TRADE_RESTRICTED_ITEMS&&p.isGM();
+    static bool Passes(Player p,ItemStack i)=>ItemDesk.Tradeable(i)||Unbound(p);
 
     // Haggling
     internal static bool Add(Player p,int oid,long count)
@@ -83,7 +87,7 @@ internal sealed class Barter
         if(!other.Who.Present){p.sendPacket(M.THAT_PLAYER_IS_NOT_ONLINE);Cancel(p);return false;}
         if(mine.Agreed||other.Agreed){p.sendPacket(M.YOU_MAY_NO_LONGER_ADJUST_ITEMS_IN_THE_TRADE_BECAUSE_THE_TRADE_HAS_BEEN_CONFIRMED);return false;}
         if(ItemDesk.Pick(p,oid,1) is not {} i){p.sendPacket(M.NOTHING_HAPPENED);return false;}
-        if(!ItemDesk.Tradeable(i)||i.Worn||i.T!.IsQuestItem||count>i.Count||mine.Goods.Any(g=>g.Item==i))return false;
+        if(!Passes(p,i)||i.Worn||i.T!.IsQuestItem||count>i.Count||mine.Goods.Any(g=>g.Item==i))return false;
         mine.Goods.Add((i,count));
         byte[] Line(ServerPackets op,params object[] head)=>Packet((int)op,[..head,..WorldPackets.TradeEntry(i,count)]);
         p.Post(Line(ServerPackets.TRADE_OWN_ADD,(short)1));
@@ -107,7 +111,7 @@ internal sealed class Barter
         }
         b.Exchange();return true;
     }
-    static bool Sound(Side s)=>s.Goods.All(g=>ItemDesk.Pick(s.Who,g.Item.Oid,g.Count)==g.Item&&!g.Item.Worn&&ItemDesk.Tradeable(g.Item));
+    static bool Sound(Side s)=>s.Goods.All(g=>ItemDesk.Pick(s.Who,g.Item.Oid,g.Count)==g.Item&&!g.Item.Worn&&Passes(s.Who,g.Item));
     void Exchange()
     {
         var both=new[]{(From:one,To:two),(From:two,To:one)};

@@ -282,7 +282,7 @@ internal sealed class ClanAirShip:AirShip
 /// <summary>Every ship of the realm: ferries on their schedule, the airship to Gracia and those of the clans.</summary>
 internal sealed class Vessels
 {
-    const int TALKER=801,BUSY_RETRY=5000,SHOUT_EVERY=35,HEARD=20000,JUMP_WAIT=5000,ANNOUNCED=600;
+    const int TALKER=801,BUSY_RETRY=5000,SHOUT_EVERY=35,JUMP_WAIT=5000,ANNOUNCED=600;
     readonly Dictionary<int,Vessel> fleet=[];
     readonly Dictionary<int,Boat> docks=[];
     internal AirShip? Gracia {get;private set;}
@@ -326,7 +326,7 @@ internal sealed class Vessels
     static void Shout(Ferry f,params byte[][] packets)
     {
         foreach(var p in GameWorld.Current.Everyone)
-            if(f.Heard.Any(h=>double.Hypot((double)p.X-h.getX(),(double)p.Y-h.getY())<HEARD))foreach(var packet in packets)p.Post(packet);
+            if(f.Heard.Any(h=>double.Hypot((double)p.X-h.getX(),(double)p.Y-h.getY())<GeneralConfig.BOAT_BROADCAST_RADIUS))foreach(var packet in packets)p.Post(packet);
     }
     static byte[] Say(M text)=>Wired.Plain(ServerPackets.SAY2,0,11,TALKER,(int)text);
     void Run(Ferry f)

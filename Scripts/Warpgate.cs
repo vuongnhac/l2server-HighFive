@@ -95,7 +95,7 @@ internal sealed class Warpgate : NpcScript
 			return false;
 		}
 		
-		if (false)
+		if (HighFiveWorld.GeneralConfig.HELLBOUND_WITHOUT_QUEST)
 		{
 			return true;
 		}

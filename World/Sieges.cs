@@ -26,7 +26,7 @@ internal static class SiegeCalendar
 internal sealed partial class Siege
 {
     const int LENGTH=120*60000,DAY=86400000,MOST_FLAGS=1,CAMP_GAP=400;
-    const int TAKEN=1500,DEFENDED=750,LOST=3000,WRECK=13003,FLAME_WRECK=13005;
+    const int WRECK=13003,FLAME_WRECK=13005;
     /// <summary>The headquarters of an attacking clan, one of the few things siege weapons may fire at.</summary>
     internal static bool IsCamp(Creature c)=>c.getId()==Camps.HEADQUARTERS;
     const int ENGRAVE=246,CAMP=247,STRONG_CAMP=326;
@@ -150,13 +150,7 @@ internal sealed partial class Siege
             Tell(at>=60?new SystemMessage(M.S1_MINUTE_S_UNTIL_CASTLE_SIEGE_CONCLUSION).addInt(at/60):new SystemMessage(M.THIS_CASTLE_SIEGE_WILL_END_IN_S1_SECOND_S).addInt(at),true);
         }
         var inside=castle.Zone.getPlayersInside().Where(p=>checkIsAttacker(p.getClan())||checkIsDefender(p.getClan())).ToHashSet();
-        foreach(var p in fighters.Keys.Where(p=>!inside.Contains(p)).ToArray())fighters.Remove(p);
-        foreach(var p in inside)
-        {
-            if(!fighters.TryGetValue(p,out long since)){fighters[p]=GameWorld.Now;continue;}
-            if(GameWorld.Now-since<PlayerConfig.CASTLE_ZONE_FAME_TASK_FREQUENCY*1000L)continue;
-            fighters[p]=GameWorld.Now;if(p.Detached&&!OfflineTradeConfig.OFFLINE_FAME)continue;p.setFame(p.getFame()+PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS);p.sendPacket(new SystemMessage(M.YOU_HAVE_ACQUIRED_S1_REPUTATION).addInt(PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS));
-        }
+        BattleFame.Beat(fighters,inside,PlayerConfig.CASTLE_ZONE_FAME_TASK_FREQUENCY,PlayerConfig.CASTLE_ZONE_FAME_AQUIRE_POINTS);
     }
     Npc? Raise(int id,int x,int y,int z,int heading=0)
     {
@@ -218,11 +212,11 @@ internal sealed partial class Siege
     void Honour(Clan? owner)
     {
         void Gain(Clan c,int points){c.addReputationScore(points);foreach(var p in Members([c.Id]))p.sendPacket(new SystemMessage(M.SINCE_YOUR_CLAN_EMERGED_VICTORIOUS_FROM_THE_SIEGE_S1_POINTS_HAVE_BEEN_ADDED_TO_YOUR_CLAN_S_REPUTATION_SCORE).addInt(points));c.broadcastClanStatus();}
-        if(Of(first) is not {} former){if(owner!=null)Gain(owner,TAKEN);return;}
-        if(former==owner){Gain(former,DEFENDED);return;}
-        int most=Math.Max(0,former.Reputation);former.addReputationScore(-LOST);
-        if(owner!=null)Gain(owner,Math.Min(TAKEN,most));
-        foreach(var p in Members([former.Id]))p.sendPacket(new SystemMessage(M.SINCE_YOUR_CLAN_WAS_DEFEATED_IN_A_SIEGE_S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_YOUR_CLAN_S_REPUTATION_SCORE_AND_GIVEN_TO_THE_OPPOSING_CLAN).addInt(LOST));
+        if(Of(first) is not {} former){if(owner!=null)Gain(owner,FeatureConfig.TAKE_CASTLE_POINTS);return;}
+        if(former==owner){Gain(former,FeatureConfig.CASTLE_DEFENDED_POINTS);return;}
+        int most=Math.Max(0,former.Reputation);former.addReputationScore(-FeatureConfig.LOOSE_CASTLE_POINTS);
+        if(owner!=null)Gain(owner,Math.Min(FeatureConfig.TAKE_CASTLE_POINTS,most));
+        foreach(var p in Members([former.Id]))p.sendPacket(new SystemMessage(M.SINCE_YOUR_CLAN_WAS_DEFEATED_IN_A_SIEGE_S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_YOUR_CLAN_S_REPUTATION_SCORE_AND_GIVEN_TO_THE_OPPOSING_CLAN).addInt(FeatureConfig.LOOSE_CASTLE_POINTS));
         former.broadcastClanStatus();
     }
 
@@ -242,7 +236,7 @@ internal sealed partial class Siege
     internal void Crown(Clan clan)
     {
         var before=DefendingClans.ToHashSet();
-        if(castle.getOwner() is {} old){old.Castle=0;old.broadcastClanStatus();}
+        if(castle.getOwner() is {} old){Circlets.Take(old,old.Castle);old.Castle=0;old.broadcastClanStatus();}
         if(clan.Fort>0){clan.Fort=0;clan.ContractedCastle=0;}
         clan.Castle=castle.getResidenceId();clan.broadcastClanStatus();CastleManager.getInstance().Watch();Discharge();
         Inner.Attackers.Remove(clan.Id);

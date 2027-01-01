@@ -160,6 +160,7 @@ internal sealed partial class Adventure:W.IWorldSession
             avatar.sendPacket(SystemMessageId.YOUR_LEVEL_HAS_INCREASED);W.Nevit.Add(avatar,2000);
         }
         if(before!=h.Level)shared!.Players.Raise(W.EventType.ON_PLAYER_LEVEL_CHANGED,avatar,new W.OnPlayerLevelChanged(avatar,before,h.Level));
+        if(player.P.AcademyMember&&player.classTier()>=2)W.Graduation.Of(avatar);
         if(avatar.KnownClass!=player.getClassId())
         {
             avatar.KnownClass=player.getClassId();
@@ -306,7 +307,10 @@ internal sealed partial class Adventure:W.IWorldSession
     {
         if(command.StartsWith("admin_"))return W.Admin.Run(avatar!,command.TrimEnd());
         if(command.StartsWith("_diary?")||command.StartsWith("_match?"))return W.Heroes.Follow(avatar!,command);
+        if(W.SellBuffs.Knows(command))return W.SellBuffs.Run(avatar!,command);
         if(command.StartsWith("voice .",StringComparison.Ordinal))return Offered(command)&&W.Voiced.Run(avatar!,command[6..].TrimEnd());
+        if(W.Captcha.Knows(command))return W.Captcha.Run(avatar!,command);
+        if(W.Rebirth.Knows(command))return W.Rebirth.Run(avatar!,command);
         if(W.NpcView.Knows(command))return (avatar!.isGM()||Offered(command))&&W.NpcView.Run(avatar,command);
         if(W.Boards.Knows(command))return W.Boards.Follow(avatar!,command);
         const string move="_olympiad?command=move_op_field&field=";
@@ -332,6 +336,7 @@ internal sealed partial class Adventure:W.IWorldSession
             else n.showChatWindow(avatar!,0);
         }
         finally{offerQuests=false;}
+        avatar.StillUntil=W.GameWorld.Now+W.PlayerConfig.PLAYER_MOVEMENT_BLOCK_TIME;
         player.Post([31]);
     }
     void Consult(Hero h,W.Npc n,Quest quest,string[] parts,bool greet=false)
@@ -537,7 +542,7 @@ internal sealed partial class Adventure:W.IWorldSession
             case ClientPackets.REQUEST_BYPASS_TO_SERVER:
                 string command=r.Text(512);
                 if(Free(command) is {} known)return known||Refuse();
-                if(links.Contains(command)||!Offered(command))return Leave();
+                if(links.Contains(command)||!Offered(command)&&!(talker?.getId()==W.Transmog.ZUMZI&&command.StartsWith("Script Transmog ",StringComparison.Ordinal)))return Leave();
                 Follow(h,command);return true;
             case ClientPackets.REQUEST_TUTORIAL_QUESTION_MARK:
                 shared!.Players.Raise(W.EventType.ON_PLAYER_PRESS_TUTORIAL_MARK,avatar,new W.OnPlayerPressTutorialMark(avatar,r.ReadInt32()));return Leave();

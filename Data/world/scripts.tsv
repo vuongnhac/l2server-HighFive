@@ -141,3 +141,8 @@ MasterOfEnchanting	events/MasterOfEnchanting
 SavingSanta	events/SavingSanta
 TheValentineEvent	events/TheValentineEvent
 WatermelonNinja	events/WatermelonNinja
+DelevelManager	custom/DelevelManager
+NoblessMaster	custom/NoblessMaster
+RaidbossInfo	custom/RaidbossInfo
+FactionSystem	custom/FactionSystem
+Transmog	custom/Transmog

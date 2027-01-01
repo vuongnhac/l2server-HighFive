@@ -30,6 +30,7 @@ internal sealed partial class Species
         if(!lessons.Value.TryGetValue(Id,out var classes))return false;
         return classes.Contains(HighFiveWorld.PlayerClasses.level(job)==3?(int)HighFiveWorld.PlayerClasses.getParent(job)!:(int)job);
     }
+    internal IEnumerable<int> Pupils=>lessons.Value.GetValueOrDefault(Id)??[];
     HighFiveWorld.StatSet? parameterSet;
     /// <summary>Shared template parameters. Spawns copy them before changing anything.</summary>
     public HighFiveWorld.StatSet getParameters()=>parameterSet??=HighFiveWorld.StatSet.Parse(RawParameters);

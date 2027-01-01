@@ -83,7 +83,7 @@ internal static class NpcView
             ("ai_clan",Row("Clan & Range:",string.Join(", ",n.T.Clans)+" "+n.T.Help,false)),("ai_enemy_clan",Row("Aggro range:",n.T.AggroRange,true)),("route",""));
     }
 
-    static string Gauge(long now,long most,string kind)
+    internal static string Gauge(long now,long most,string kind)
     {
         long current=Math.Min(now,most);int half=(GAUGE-10)/2;
         return $"<table width={GAUGE} cellpadding=0 cellspacing=0><tr><td background=\"L2UI_CT1.Gauges.Gauge_DF_Large_{kind}_bg_Center\"><img src=\"L2UI_CT1.Gauges.Gauge_DF_Large_{kind}_Center\" width={(long)((double)current/Math.Max(1,most)*GAUGE)} height=17></td></tr>"

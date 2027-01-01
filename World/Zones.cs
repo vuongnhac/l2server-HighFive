@@ -171,8 +171,9 @@ internal class ZoneType(int id,string name,Shape shape)
 internal class MarkZone(int id,string name,Shape shape,ZoneId[] marks):ZoneType(id,name,shape)
 {
     internal override ZoneId[] Marks=>marks;
-    protected override void Entered(Creature c){if(c is Player p&&marks.Contains(ZoneId.PEACE))Nevit.Pause(p);Wet(c);}
-    protected override void Left(Creature c)=>Wet(c);
+    protected override void Entered(Creature c){if(c is Player p){if(marks.Contains(ZoneId.PEACE))Nevit.Pause(p);if(Cell)p.sendPacket(SystemMessageId.YOU_HAVE_ENTERED_A_COMBAT_ZONE);}Wet(c);}
+    bool Cell=>marks.Contains(ZoneId.JAIL)&&marks.Contains(ZoneId.PVP);
+    protected override void Left(Creature c){if(c is Player p&&Cell)p.sendPacket(SystemMessageId.YOU_HAVE_LEFT_A_COMBAT_ZONE);Wet(c);}
     /// <summary>The client shows who passes for a player swimming or not by what it is told of it.</summary>
     void Wet(Creature c){if(c is Npc{T.Look:not null} n&&marks.Contains(ZoneId.WATER))ThreadPool.schedule(()=>{if(n.Present)n.broadcastInfo();},100);}
 }
@@ -462,7 +463,7 @@ internal sealed class ZoneManager
                 "CastleZone"=>new ResidenceZone(id,name,shape,ZoneId.CASTLE),"FortZone"=>new ResidenceZone(id,name,shape,ZoneId.FORT),"SiegeZone"=>new ResidenceZone(id,name,shape,ZoneId.SIEGE),
                 "ResidenceTeleportZone"=>new ResidenceZone(id,name,shape,ZoneId.NO_SUMMON_FRIEND),"ClanHallZone" or "SiegableHallZone"=>new ResidenceZone(id,name,shape,ZoneId.CLAN_HALL),
                 "ResidenceHallTeleportZone"=>new HallWaitingZone(id,name,shape),"HqZone"=>new MarkZone(id,name,shape,[ZoneId.HQ]),"TownZone"=>new TownZone(id,name,shape),"WaterZone"=>new MarkZone(id,name,shape,[ZoneId.WATER]),
-                "NoLandingZone"=>new MarkZone(id,name,shape,[ZoneId.NO_LANDING]),"LandingZone"=>new MarkZone(id,name,shape,[ZoneId.LANDING]),"JailZone"=>new MarkZone(id,name,shape,[ZoneId.JAIL]),
+                "NoLandingZone"=>new MarkZone(id,name,shape,[ZoneId.NO_LANDING]),"LandingZone"=>new MarkZone(id,name,shape,[ZoneId.LANDING]),"JailZone"=>new MarkZone(id,name,shape,GeneralConfig.JAIL_IS_PVP?[ZoneId.JAIL,ZoneId.PVP]:[ZoneId.JAIL]),
                 "NoSummonFriendZone"=>new MarkZone(id,name,shape,[ZoneId.NO_SUMMON_FRIEND]),"NoStoreZone"=>new MarkZone(id,name,shape,[ZoneId.NO_STORE]),
                 "ConditionZone"=>new MarkZone(id,name,shape,[..Conditions(z)]),
                 "DerbyTrackZone"=>new MarkZone(id,name,shape,[ZoneId.PEACE,ZoneId.MONSTER_TRACK]),"MotherTreeZone"=>new MotherTreeZone(id,name,shape),

@@ -131,7 +131,10 @@ internal static class Rewards
     internal static DroppedItem? Drop(Npc npc,Player? to,int item,long amount)
     {
         if(amount<=0||ItemData.getInstance().getTemplate(item)==null)return null;
-        return new(npc,item,amount,to,npc.isRaid());
+        var finders=npc.isRaid()&&!PlayerConfig.AUTO_LOOT_RAIDS?npc.Finders:null;
+        // Things that do not stack fall one by one.
+        if(amount>1&&GeneralConfig.MULTIPLE_ITEM_DROP&&!ItemStack.Stackable(item))for(;amount>1;amount--)_=new DroppedItem(npc,item,1,to,npc.isRaid(),finders);
+        return new(npc,item,amount,to,npc.isRaid(),finders);
     }
     internal static void Roll(Npc npc,Player? to){if(npc.T.Kind!="FestivalMonster"||Festival.Bled(npc,to))Roll(npc,Table(npc.T,npc.Unlocked),to);}
     /// <summary>A treasure chest that was broken open instead of unlocked holds poorer things.</summary>

@@ -66,17 +66,17 @@ internal sealed class ClanTrader : NpcScript
 			}
 			case "exchange-ba":
 			{
-				htmltext = giveReputation(npc, player, 500, BLOOD_ALLIANCE, BLOOD_ALLIANCE_COUNT);
+				htmltext = giveReputation(npc, player, HighFiveWorld.FeatureConfig.BLOODALLIANCE_POINTS, BLOOD_ALLIANCE, BLOOD_ALLIANCE_COUNT);
 				break;
 			}
 			case "exchange-bo":
 			{
-				htmltext = giveReputation(npc, player, 200, BLOOD_OATH, BLOOD_OATH_COUNT);
+				htmltext = giveReputation(npc, player, HighFiveWorld.FeatureConfig.BLOODOATH_POINTS, BLOOD_OATH, BLOOD_OATH_COUNT);
 				break;
 			}
 			case "exchange-ke":
 			{
-				htmltext = giveReputation(npc, player, 20, KNIGHTS_EPAULETTE, KNIGHTS_EPAULETTE_COUNT);
+				htmltext = giveReputation(npc, player, HighFiveWorld.FeatureConfig.KNIGHTSEPAULETTE_POINTS, KNIGHTS_EPAULETTE, KNIGHTS_EPAULETTE_COUNT);
 				break;
 			}
 		}

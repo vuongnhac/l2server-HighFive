@@ -7,6 +7,8 @@ namespace HighFiveWorld;
 /// <summary>The item windows a character has open and the item business it is in the middle of. Nothing here outlives the session.</summary>
 internal sealed class Desk
 {
+    /// <summary>The kind of goods and their order asked for at the warehouse.</summary>
+    internal (string Kind,string Order)? Order;
     /// <summary>The enchant scroll in use, the bonus item next to it, and when the target was laid down (0 before that).</summary>
     internal ItemStack? Scroll,Support;
     internal long EnchantSince;
@@ -45,6 +47,7 @@ internal static class ItemConditions
 {
     internal static bool Meets(Player p,ItemTemplate t,bool tell)
     {
+        if(p.isGM()&&!GeneralConfig.GM_ITEM_RESTRICTION)return true;
         foreach(var group in t.Conditions)
         {
             if(group.Elements().All(e=>Test(p,e)))continue;
@@ -150,8 +153,8 @@ internal static class ItemDesk
     /// <summary>What trade, store and warehouse windows offer from the bag.</summary>
     internal static IEnumerable<ItemStack> Available(Player p,bool adena,bool bound,Func<ItemStack,bool>? also=null)=>
         p.P.Bag.Items.Where(i=>!i.Worn&&i.T is {} t&&!t.IsQuestItem&&(adena||i.Id!=57)&&(bound||Tradeable(i))&&Movable(p,i)&&(also==null||also(i)));
-    internal static bool Tradeable(ItemStack i)=>i.T is {Tradeable:true}&&i.Augment==0;
-    internal static bool Sellable(ItemStack i)=>i.T is {Sellable:true}&&i.Augment==0;
+    internal static bool Tradeable(ItemStack i)=>i.T is {Tradeable:true}&&(i.Augment==0||PlayerConfig.ALT_ALLOW_AUGMENT_TRADE);
+    internal static bool Sellable(ItemStack i)=>i.T is {Sellable:true}&&(i.Augment==0||PlayerConfig.ALT_ALLOW_AUGMENT_TRADE);
     /// <summary>A trade, a request for one, or an open store.</summary>
     internal static bool Occupied(Player p)=>p.Stall!=null||Barter.Busy(p);
 
@@ -282,12 +285,12 @@ internal static class ItemDesk
     {
         if(p.isFishing()){p.sendPacket(M.YOU_CANNOT_DO_THAT_WHILE_FISHING_2);return false;}
         if(Barred(p))return false;
-        var i=p.P.Bag.Find(oid);
-        if(i?.T is not {} t||count==0||!Movable(p,i)||!t.Dropable||i.Augment!=0||p.isInsideZone(ZoneId.NO_ITEM_DROP))
+        var i=p.P.Bag.Find(oid);bool any=GeneralConfig.GM_TRADE_RESTRICTED_ITEMS&&p.isGM();
+        if(i?.T is not {} t||count==0||!Movable(p,i)||!GeneralConfig.ALLOW_DISCARDITEM&&!p.isGM()||!t.Dropable&&!any||i.Augment!=0&&!PlayerConfig.ALT_ALLOW_AUGMENT_TRADE||p.isInsideZone(ZoneId.NO_ITEM_DROP)||GeneralConfig.JAIL_DISABLE_TRANSACTION&&Penalties.Jailed(p))
         {
             p.sendPacket(i?.Augment>0?M.THE_AUGMENTED_ITEM_CANNOT_BE_DISCARDED:M.THIS_ITEM_CANNOT_BE_DISCARDED);return false;
         }
-        if(t.IsQuestItem)return false;
+        if(t.IsQuestItem&&!any)return false;
         if(count>i.Count||p.isInvul()){p.sendPacket(M.THIS_ITEM_CANNOT_BE_DISCARDED);return false;}
         if(count<0||count>1&&!t.isStackable())return false;
         if(Occupied(p)){p.sendPacket(M.WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM);return false;}
@@ -312,7 +315,7 @@ internal static class ItemDesk
         if(Barred(p))return false;
         var i=p.P.Bag.Find(oid);
         if(i?.T is not {} t||p.isCastingNow()&&p.Casting?.getItemConsumeId()==i.Id||p.Desk.Scroll==i||p.Desk.Stone==i){p.sendPacket(M.THIS_ITEM_CANNOT_BE_DISCARDED);return false;}
-        if(!t.Destroyable){p.sendPacket(t.Heroic?M.HERO_WEAPONS_CANNOT_BE_DESTROYED:M.THIS_ITEM_CANNOT_BE_DISCARDED);return false;}
+        if(!GeneralConfig.DESTROY_ALL_ITEMS&&(!p.isGM()&&(!t.Destroyable||i.Augment!=0&&!PlayerConfig.ALT_ALLOW_AUGMENT_DESTROY)||Curses.Is(i.Id))){p.sendPacket(t.Heroic?M.HERO_WEAPONS_CANNOT_BE_DESTROYED:M.THIS_ITEM_CANNOT_BE_DISCARDED);return false;}
         if(!t.isStackable()&&count>1)return false;
         if(Tied(p,i)){p.sendPacket(M.AS_YOUR_PET_IS_CURRENTLY_OUT_ITS_SUMMONING_ITEM_CANNOT_BE_DESTROYED);return false;}
         count=Math.Min(count,i.Count);
@@ -329,7 +332,7 @@ internal static class ItemDesk
         if(skill<=0){p.sendPacket(M.YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW);return false;}
         if(Barred(p))return false;
         var i=p.P.Bag.Find(oid);
-        if(i?.T is not {} t||t.Heroic||!Movable(p,i)||i.Mana>=0||i.Expires>0||t.Crystals<=0||t.CrystalId==0)return false;
+        if(i?.T is not {} t||t.Heroic||i.Augment!=0&&!PlayerConfig.ALT_ALLOW_AUGMENT_DESTROY||!Movable(p,i)||i.Mana>=0||i.Expires>0||t.Crystals<=0||t.CrystalId==0)return false;
         if(skill<=t.BaseGrade switch{"C"=>1,"B"=>2,"A"=>3,"S"=>4,_=>0}){p.sendPacket(M.YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW);return false;}
         int crystals=t.CrystalsAt(i.Enchant);
         if(i.Worn)TakeOff(p,i.Slot);
@@ -344,8 +347,10 @@ internal static class ItemDesk
     /// <summary>The merchant whose counter is open, provided it is still in reach.</summary>
     static Npc? Merchant(Player p,int list)=>p.Counter is {Npc:{} npc} c&&c.List==list&&npc.Present&&npc.InstanceId==p.InstanceId&&npc.isInsideRadius3D(p,INTERACTION+50)?npc:null;
     /// <summary>Whether goods can change hands: at the merchant, or in the shop of the staff.</summary>
-    static bool Trading(Player p,int list)=>p.Counter is {Npc:null} c?c.List==list&&p.isGM():Merchant(p,list)!=null;
-    internal static long SellPrice(ItemStack i)=>(i.T?.getReferencePrice()??0)/2;
+    static bool Trading(Player p,int list)=>p.Counter is {Npc:null} c?c.List==list&&Direct(p,list):Merchant(p,list)!=null;
+    /// <summary>Shops without a merchant: those of the staff and the one on the community board.</summary>
+    internal static bool Direct(Player p,int list)=>p.isGM()||list==Boards.SHOP&&Boards.Sells(p);
+    internal static long SellPrice(ItemStack i)=>MerchantZeroSellPriceConfig.MERCHANT_ZERO_SELL_PRICE?0:(i.T?.getReferencePrice()??0)/2;
     /// <summary>The selling half of a shop window: goods to sell and goods to take back.</summary>
     internal static byte[] SellWindow(Player p,bool done)
     {
@@ -367,6 +372,7 @@ internal static class ItemDesk
         var back=p.Desk.Refund;
         foreach(var (i,count) in goods)if(p.P.Bag.Take(i,count) is {} part)
         {
+            if(!GeneralConfig.ALLOW_REFUND)continue;
             back.Put(part);
             while(back.Items.Count>Desk.REFUND_SIZE)back.Take(back.Items[0],back.Items[0].Count);
         }
@@ -376,7 +382,7 @@ internal static class ItemDesk
     internal static bool TakeBack(Player p,int list,int[] places)
     {
         var goods=p.Desk.Refund.Items.ToArray();
-        if(places.Length==0||goods.Length==0||!Trading(p,list)||places.Any(i=>(uint)i>=goods.Length)||places.Distinct().Count()!=places.Length)return false;
+        if(!GeneralConfig.ALLOW_REFUND||places.Length==0||goods.Length==0||!Trading(p,list)||places.Any(i=>(uint)i>=goods.Length)||places.Distinct().Count()!=places.Length)return false;
         var wanted=places.Select(i=>goods[i]).ToArray();
         if(!Fits(p,wanted.Select(i=>(i,i.Count))))return false;
         if(!p.reduceAdena(ItemProcessType.FEE,wanted.Sum(i=>SellPrice(i)*i.Count),null,false)){p.sendPacket(M.YOU_DO_NOT_HAVE_ENOUGH_ADENA);return false;}
@@ -440,10 +446,9 @@ internal static class ItemDesk
 
     // Try-on
     static long WEAR_PRICE=>GeneralConfig.WEAR_PRICE;
-    const int WEAR_SECONDS=5;
     internal static void TryOnWindow(Player p,Npc npc,int list)
     {
-        if(BuyList.Stocked(npc,list) is not {} goods){p.sendPacket(ActionFailed.STATIC_PACKET);return;}
+        if(!GeneralConfig.ALLOW_WEAR||BuyList.Stocked(npc,list) is not {} goods){p.sendPacket(ActionFailed.STATIC_PACKET);return;}
         int skill=GearSheet.Expertise(p.getLevel());
         var shown=goods.Select(g=>ItemData.getInstance().getTemplate(g)).Where(t=>t is {Equipable:true}&&t.GradeLevel<=skill).ToArray();
         p.Counter=(npc,list);
@@ -453,7 +458,7 @@ internal static class ItemDesk
     static readonly int[] previewOrder=[Doll.UNDER,Doll.REAR,Doll.LEAR,Doll.NECK,Doll.RFINGER,Doll.LFINGER,Doll.HEAD,Doll.RHAND,Doll.LHAND,Doll.GLOVES,Doll.CHEST,Doll.LEGS,Doll.FEET,Doll.CLOAK,Doll.RHAND,Doll.HAIR,Doll.HAIR2,Doll.RBRACELET,Doll.LBRACELET];
     internal static bool TryOn(Player p,int list,int[] ids)
     {
-        if(ids.Length==0||Merchant(p,list) is not {} npc||BuyList.Stocked(npc,list) is not {} goods||ids.Any(i=>!goods.Contains(i)))return false;
+        if(!GeneralConfig.ALLOW_WEAR||ids.Length==0||Merchant(p,list) is not {} npc||BuyList.Stocked(npc,list) is not {} goods||ids.Any(i=>!goods.Contains(i)))return false;
         var worn=new int[Doll.TOTAL];
         int n=0;
         foreach(int id in ids)
@@ -465,8 +470,8 @@ internal static class ItemDesk
         if(n==0)return false;
         if(!p.reduceAdena(ItemProcessType.FEE,n*WEAR_PRICE,npc,false)){p.sendPacket(M.YOU_DO_NOT_HAVE_ENOUGH_ADENA);return false;}
         p.Post(Packet((int)ServerPackets.SHOP_PREVIEW_INFO,Doll.TOTAL,previewOrder.Select(s=>worn[s]).ToArray()));
-        p.Desk.PreviewUntil=GameWorld.Now+WEAR_SECONDS*1000;
-        ThreadPool.schedule(()=>{if(p.Present){p.sendPacket(M.YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2);p.Changed();}},WEAR_SECONDS*1000);
+        p.Desk.PreviewUntil=GameWorld.Now+GeneralConfig.WEAR_DELAY*1000L;
+        ThreadPool.schedule(()=>{if(p.Present){p.sendPacket(M.YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2);p.Changed();}},GeneralConfig.WEAR_DELAY*1000L);
         return true;
     }
 }
@@ -489,6 +494,7 @@ internal static class Shots
         bool soul=kind==SOUL,fish=kind==FISH,auto=p.Desk.AutoShots.Contains(shot.Id);
         var w=Weapon(p);
         bool Say(M id){if(!auto)p.sendPacket(id);return false;}
+        if(kind==BLESSED&&p.isInOlympiadMode()&&OlympiadConfig.OLYMPIAD_DISABLE_BLESSED_SPIRITSHOTS)return Say(M.YOU_CANNOT_USE_THAT_ITEM_IN_A_GRAND_OLYMPIAD_MATCH);
         if(fish)
         {
             if(w?.T!.GearType!="FISHINGROD"||(w.Shots&FISH)!=0)return false;
@@ -643,7 +649,7 @@ internal static class Shots
     static void Fire(Player p,Creature on,string when,Skill? cause)
     {
         foreach(var (skill,chance,at) in Triggers(p).ToArray())
-            if(at==when&&!on.isDead()&&(cause==null||cause.isBad()==skill.isBad())&&Rnd.nextDouble()*100<chance)SkillCaster.triggerCast(p,skill.isBad()?on:null,skill);
+            if(at==when&&!on.isDead()&&(cause==null||cause.isBad()==skill.isBad())&&(!PlayerConfig.ALT_VALIDATE_TRIGGER_SKILLS||!skill.isBad()||!on.isPlayable()||on!=p&&!Outlaws.Peaceful(p,on)&&on.asPlayer()?.isAutoAttackable(p)==true)&&Rnd.nextDouble()*100<chance)SkillCaster.triggerCast(p,skill.isBad()?on:null,skill);
     }
     internal static void Struck(Player p,Creature on,bool critical)=>Fire(p,on,critical?"critical_skill":"attack_skill",null);
     internal static void Spelled(Player p,Creature on,Skill cause){if(cause.isMagic()&&!cause.isToggle())Fire(p,on,"magic_skill",cause);}

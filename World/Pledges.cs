@@ -266,7 +266,7 @@ internal static class Pledges
         from.sendPacket(M.THAT_PERSON_HAS_BEEN_SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST);p.sendPacket(M.YOU_HAVE_ACCEPTED_THE_ALLIANCE);
         Refresh(c);p.store();return true;
     }
-    static void Part(Clan c,AllyBan why){c.AllyId=0;c.AllianceName=null;c.AllyCrestId=0;c.AllianceCooldown=why==AllyBan.None?0:After(why==AllyBan.Was_Dismissed?PlayerConfig.ALT_ALLY_JOIN_DAYS_WHEN_DISMISSED:PlayerConfig.ALT_ALLY_JOIN_DAYS_WHEN_LEAVED);c.AllianceBan=why;Refresh(c);}
+    static void Part(Clan c,AllyBan why){c.AllyId=0;c.AllianceName=null;c.AllyCrestId=0;c.AllianceCooldown=why==AllyBan.None?0:After(why==AllyBan.Was_Dismissed?PlayerConfig.ALT_ALLY_JOIN_DAYS_WHEN_DISMISSED:why==AllyBan.Dissolved?PlayerConfig.ALT_CREATE_ALLY_DAYS_WHEN_DISSOLVED:PlayerConfig.ALT_ALLY_JOIN_DAYS_WHEN_LEAVED);c.AllianceBan=why;Refresh(c);}
     static bool Withdraw(Player p)
     {
         if(p.getClan() is not {} c)return No(p,M.YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION);
@@ -284,7 +284,7 @@ internal static class Pledges
         if(other==c)return No(p,M.ALLIANCE_LEADERS_CANNOT_WITHDRAW);
         if(other.AllyId!=c.AllyId)return No(p,M.DIFFERENT_ALLIANCE);
         if(Fighting(p,other))return No(p,M.YOU_CANNOT_BANISH_A_CLAN_FROM_AN_ALLIANCE_WHILE_THE_CLAN_IS_PARTICIPATING_IN_A_SIEGE);
-        c.AllianceCooldown=After(PlayerConfig.ALT_ALLY_JOIN_DAYS_WHEN_DISMISSED);c.AllianceBan=AllyBan.Dismissed_Someone;Part(other,AllyBan.Was_Dismissed);p.store();
+        c.AllianceCooldown=After(PlayerConfig.ALT_ACCEPT_CLAN_DAYS_WHEN_DISMISSED);c.AllianceBan=AllyBan.Dismissed_Someone;Part(other,AllyBan.Was_Dismissed);p.store();
         return Yes(p,M.YOU_HAVE_SUCCEEDED_IN_EXPELLING_THE_CLAN);
     }
     static bool Dissolve(Player p)

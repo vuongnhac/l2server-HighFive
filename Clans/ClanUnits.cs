@@ -50,7 +50,7 @@ internal sealed partial class ClanRegistry
         }
         bool royal=args[0]=="create_royal";
         if(!royal&&args[0]!="create_knight"||c.Level<(royal?6:7)||!Valid(args[1]))return false;
-        int fee=royal?5000:10000;
+        int fee=royal?HighFiveWorld.FeatureConfig.ROYAL_GUARD_COST:HighFiveWorld.FeatureConfig.KNIGHT_UNIT_COST;
         int[] choices=royal?[100,200]:[1001,1002,2001,2002];
         int unit=choices.FirstOrDefault(k=>!c.Units.ContainsKey(k));
         if(unit==0||c.Reputation<fee)return false;

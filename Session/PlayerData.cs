@@ -11,7 +11,7 @@ public sealed class PlayerData
     readonly Dictionary<int, Equipment[]> gear;
     readonly Dictionary<int, StartKey[]> keys;
     public IReadOnlyDictionary<int, ClassInfo> Classes { get; }
-    public int MaxLevel => experience.Length - 2;
+    public int MaxLevel => Math.Min(experience.Length - 2, HighFiveWorld.PlayerConfig.PLAYER_MAXIMUM_LEVEL);
     public int MaxPetLevel { get; }
 
     /// <summary>Starting values, growth tables and first skills of characters.</summary>

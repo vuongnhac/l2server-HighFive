@@ -6,12 +6,12 @@ internal sealed class HellboundLoader():AreaLoader("Hellbound")
     {
         if(script=="AdminHellbound"){admin=true;return true;}
         if(script!="Hellbound")return false;
-        voice=Environment.GetEnvironmentVariable("HF_HELLBOUND_STATUS")!="0";
+        voice=true;
         return true;
     }
     internal bool Command(Player player,HellboundEngine engine,string line)
     {
-        if(line==".hellbound"&&voice||line=="//hellbound"&&admin&&player.isGM()){
+        if(line==".hellbound"&&voice&&HighFiveWorld.HellboundStatusConfig.HELLBOUND_STATUS||line=="//hellbound"&&admin&&player.isGM()){
             string text=engine.isLocked()?"Hellbound is currently locked.":$"Hellbound level: {engine.Level} trust: {engine.Trust}"+(engine.getMaxTrust()>0?"/"+engine.getMaxTrust():"");
             player.Pending.Add(Wire.Packet(74,0,10,"",-1,text));return true;
         }

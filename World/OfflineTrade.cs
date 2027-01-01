@@ -17,6 +17,8 @@ internal sealed record TraderRow(int Id,long Count,long Price);
 /// <summary>Stores and workshops that stay open when their owner leaves the game (OfflineTraderTable).</summary>
 internal static class OfflineTrade
 {
+    /// <summary>How a sale of blessings is written down.</summary>
+    const int BLESSINGS=9;
     static List<TraderRecord> All=>GameWorld.Current.Save.OfflineTraders;
     static bool Trades(Player p)=>p.Stall?.Type is Stall.SELL or Stall.BUY or Stall.PACKAGE;
     internal static bool Open(Player p)=>Trades(p)||p.Stall?.Type==Stall.CRAFT;
@@ -48,11 +50,12 @@ internal static class OfflineTrade
     static void Record(Player p)
     {
         Forget(p.ObjectId);if(!Open(p))return;
-        var s=p.Shelf;int type=p.Stall!.Type;
+        var s=p.Shelf;int type=p.Stall!.Buffs?BLESSINGS:p.Stall.Type;
         All.Add(new(){Id=p.ObjectId,Since=p.StoreSince,Type=type,Title=type switch{Stall.BUY=>s.BuyTitle,Stall.CRAFT=>s.CraftTitle,_=>s.SellTitle},
             Rows=type switch
             {
                 Stall.CRAFT=>[..s.Crafts.Select(c=>new TraderRow(c.Key,0,c.Value))],
+                BLESSINGS=>[..s.Buffs.Select(b=>new TraderRow(b.Skill,1,b.Price))],
                 Stall.BUY=>[..s.Buys.Select(o=>new TraderRow(o.Item.Id,o.Count,o.Price))],
                 _=>[..s.Sells.Select(o=>new TraderRow(o.Item.Oid,o.Count,o.Price))]
             }});
@@ -92,12 +95,13 @@ internal static class OfflineTrade
             switch(row.Type)
             {
                 case Stall.CRAFT:if(p.P.Recipes.Contains(id))s.Crafts[id]=price;break;
+                case BLESSINGS:if(SellBuffsConfig.SELLBUFF_ENABLED&&p.getKnownSkill(id)!=null)s.Buffs.Add((id,price));break;
                 case Stall.BUY:s.Buys.Add(new(new ItemStack{Id=id,Count=count},count,price));break;
                 default:if(p.P.Bag.Find(id) is {} item&&count>0)s.Sells.Add(new(item,Math.Min(count,item.Count),price));break;
             }
-        if(s.Crafts.Count+s.Buys.Count+s.Sells.Count==0){Forget(p.ObjectId);return false;}
+        if(s.Crafts.Count+s.Buys.Count+s.Sells.Count+s.Buffs.Count==0){Forget(p.ObjectId);return false;}
         switch(row.Type){case Stall.BUY:s.BuyTitle=row.Title;break;case Stall.CRAFT:s.CraftTitle=row.Title;break;default:s.SellTitle=row.Title;s.Package=row.Type==Stall.PACKAGE;break;}
-        p.Detached=true;p.StoreSince=row.Since;p.SitDown();p.Stall=new(row.Type);Paint(p);return true;
+        p.Detached=true;p.StoreSince=row.Since;p.SitDown();p.Stall=new(row.Type==BLESSINGS?Stall.PACKAGE:row.Type){Buffs=row.Type==BLESSINGS};Paint(p);return true;
     }
     /// <summary>The .offline command.</summary>
     internal static bool Ask(Player p)

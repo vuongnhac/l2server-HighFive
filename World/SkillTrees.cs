@@ -24,13 +24,15 @@ internal sealed class SkillLearn
     public int getSkillLevel()=>(int)e.Attribute("skillLevel")!;
     public int getGetLevel()=>(int?)e.Attribute("getLevel")??1;
     public int getLevelUpSp()=>(int?)e.Attribute("levelUpSp")??0;
+    /// <summary>Lessons of another profession cost more, most of all when a fighter learns magic or the other way round.</summary>
+    internal int SpFor(Player p)=>getLevelUpSp()*(SkillLists.Lesson(p) is var job&&job==p.getPlayerClass()?1:PlayerClasses.isMage(job)!=PlayerClasses.isMage(p.getPlayerClass())?3:2);
     public bool isAutoGet()=>(bool?)e.Attribute("autoGet")??false;
     public bool isLearnedByFS()=>(bool?)e.Attribute("learnedByFS")??false;
     /// <summary>The social rank a clan member needs, null for everybody.</summary>
     internal string? getSocialClass()=>e.Element("socialClass")?.Value.Trim();
     internal bool Residential=>(bool?)e.Attribute("residenceSkill")??false;
     public bool isLearnedByNpc()=>(bool?)e.Attribute("learnedByNpc")??false;
-    public List<ItemHolder> getRequiredItems()=>[..items];
+    public List<ItemHolder> getRequiredItems()=>getSkillId()==SkillTreeData.DIVINE_INSPIRATION&&!PlayerConfig.DIVINE_SP_BOOK_NEEDED?[]:[..items];
     public List<SkillHolder> getPreReqSkills()=>[..before];
     public List<Race> getRaces()=>[..races];
 }
@@ -58,6 +60,14 @@ internal sealed class SkillTreeData
         return map;
     }
     static int Key(int id,int level)=>id*1021+level;
+    /// <summary>Whether a skill belongs to one of the groups the configuration names.</summary>
+    internal bool Holds(string group,Player p,int id,int level)=>group switch
+    {
+        "STARTING_CLASS"=>classes.Value.GetValueOrDefault(Realm.Jobs[p.Q.InitialJob].Job)?.Values.Any(s=>s.getSkillId()==id)==true,
+        "FISHING"=>fishing.ContainsKey(Key(id,level)),"NOBLE"=>Array.Exists(Noble,s=>s.Id==id),"HERO"=>Array.Exists(Hero,s=>s.Id==id),"CLAN"=>pledge.ContainsKey(Key(id,level)),"COLLECT"=>collect.ContainsKey(Key(id,level)),
+        "SUBCLASS"=>subClass.ContainsKey(Key(id,level)),"SUBPLEDGE"=>squad.ContainsKey(Key(id,level)),"TRANSFORM"=>transform.ContainsKey(Key(id,level)),
+        "TRANSFER"=>getTransferSkillTree(p.getPlayerClass())?.ContainsKey(Key(id,level))==true,_=>false
+    };
     static bool Next(Player p,SkillLearn s)=>p.Skills.TryGetValue(s.getSkillId(),out var known)?known.getLevel()==s.getSkillLevel()-1:s.getSkillLevel()==1;
     public List<SkillLearn> getAvailableSubClassSkills(Player p)
     {
@@ -89,6 +99,9 @@ internal sealed class SkillTreeData
     }
     /// <summary>Skills a trainer offers now: the next level of each, forgotten scrolls and automatic ones left out.</summary>
     public List<SkillLearn> getAvailableSkills(Player p,PlayerClass job)=>getCompleteClassSkillTree(job).Values.Where(s=>s.isLearnedByNpc()&&p.getLevel()>=s.getGetLevel()&&Next(p,s)).ToList();
+    HashSet<int>? books;
+    /// <summary>The books and amulets that lessons of any profession ask for.</summary>
+    internal HashSet<int> Books=>books??=classes.Value.Values.SelectMany(t=>t.Values).SelectMany(s=>s.getRequiredItems()).Select(i=>i.Id).ToHashSet();
     public Map<int,SkillLearn> getCollectSkillTree()=>collect;
     public Map<int,SkillLearn> getFishingSkillTree()=>fishing;
     public List<SkillLearn> getAvailableFishingSkills(Player p)=>fishing.Values.Where(s=>s.isLearnedByNpc()&&p.getLevel()>=s.getGetLevel()&&(s.getRaces().Count==0||s.getRaces().Contains(p.getRace()))&&Next(p,s)).ToList();
@@ -105,14 +118,14 @@ internal sealed class SkillTreeData
     internal SkillHolder[] getMaxPledgeSkills(Clan clan,bool includeSquad)
         =>pledge.Values.Where(s=>!s.Residential).Concat(includeSquad?squad.Values:[]).Where(s=>clan.Level>=s.getGetLevel()).GroupBy(s=>s.getSkillId()).Select(g=>g.MaxBy(s=>s.getSkillLevel())!)
             .Where(s=>Math.Max(clan.PledgeSkills.GetValueOrDefault(s.getSkillId()),clan.SquadSkills.GetValueOrDefault(s.getSkillId()))<s.getSkillLevel()).Select(s=>new SkillHolder(s.getSkillId(),s.getSkillLevel())).ToArray();
-    const int DIVINE_INSPIRATION=1405;
+    internal const int DIVINE_INSPIRATION=1405;
     /// <summary>The highest level of everything the class can know at this level (getAllAvailableSkills), without what is already known.</summary>
     internal List<Skill> getAllAvailableSkills(Player p,bool forgotten,bool auto,bool items)
     {
         var reached=new Dictionary<int,int>();
         foreach(var s in getCompleteClassSkillTree(p.getPlayerClass()).Values.Where(s=>s.getGetLevel()<=p.getLevel()).OrderBy(s=>s.getSkillLevel()))
         {
-            int id=s.getSkillId();if(id==DIVINE_INSPIRATION&&auto&&!p.isGM())continue;
+            int id=s.getSkillId();if(id==DIVINE_INSPIRATION&&auto&&!PlayerConfig.AUTO_LEARN_DIVINE_INSPIRATION&&!p.isGM())continue;
             if(!(auto&&s.isAutoGet())&&!s.isLearnedByNpc()&&!(forgotten&&s.isLearnedByFS()))continue;
             if(!items&&!s.isLearnedByFS()&&s.getRequiredItems().Count>0)continue;
             if(reached.GetValueOrDefault(id,p.getSkillLevel(id))==s.getSkillLevel()-1)reached[id]=s.getSkillLevel();
@@ -124,7 +137,7 @@ internal sealed class SkillTreeData
     public SkillLearn? getSkillLearn(AcquireSkillType type,int id,int level,Player p)
     {
         var tree=type switch{AcquireSkillType.TRANSFORM=>transform,AcquireSkillType.SUBPLEDGE=>squad,AcquireSkillType.PLEDGE=>pledge,AcquireSkillType.TRANSFER=>getTransferSkillTree(p.getPlayerClass()),AcquireSkillType.SUBCLASS=>subClass,
-            AcquireSkillType.CLASS=>getCompleteClassSkillTree(p.getPlayerClass()),AcquireSkillType.COLLECT=>collect,AcquireSkillType.FISHING=>fishing,_=>null};
+            AcquireSkillType.CLASS=>getCompleteClassSkillTree(SkillLists.Lesson(p)),AcquireSkillType.COLLECT=>collect,AcquireSkillType.FISHING=>fishing,_=>null};
         return tree?.GetValueOrDefault(Key(id,level));
     }
 }
@@ -133,7 +146,7 @@ internal static class RequestAcquireSkill
 {
     static readonly string[] CertificateVariables=["EmergentAbility65-","EmergentAbility70-","ClassAbility75-","ClassAbility80-"];
     const int ONYX_BEAST=617;
-    public static bool canTransform(Player p)=>p.getQuestState("Q00136_MoreThanMeetsTheEye") is {} qs&&qs.isCompleted();
+    public static bool canTransform(Player p)=>PlayerConfig.ALLOW_TRANSFORM_WITHOUT_QUEST||p.getQuestState("Q00136_MoreThanMeetsTheEye") is {} qs&&qs.isCompleted();
     public static void showSubUnitSkillList(Player p)
     {
         var list=new AcquireSkillList(AcquireSkillType.SUBPLEDGE);
@@ -150,8 +163,8 @@ internal static class RequestAcquireSkill
         if(!Teaches(type))return false;
         if(!trainer.canInteract(p)||SkillTreeData.getInstance().getSkillLearn(type,id,level,p) is not {} s)return true;
         if(type is AcquireSkillType.SUBPLEDGE or AcquireSkillType.PLEDGE&&!p.isClanLeader()||s.Residential)return true;
-        var items=s.getRequiredItems();
-        p.sendPacket(new RawPacket(Wired.Plain(ServerPackets.ACQUIRE_SKILL_INFO,[id,level,s.getLevelUpSp(),(int)type,items.Count,..items.SelectMany(i=>new object[]{99,i.Id,i.Count,50})])));
+        var items=type==AcquireSkillType.PLEDGE&&!PlayerConfig.LIFE_CRYSTAL_NEEDED?[]:s.getRequiredItems();
+        p.sendPacket(new RawPacket(Wired.Plain(ServerPackets.ACQUIRE_SKILL_INFO,[id,level,type==AcquireSkillType.CLASS?s.SpFor(p):s.getLevelUpSp(),(int)type,items.Count,..items.SelectMany(i=>new object[]{99,i.Id,i.Count,50})])));
         return true;
     }
     internal static bool Learn(Player p,Npc trainer,int id,int level,AcquireSkillType type)
@@ -178,8 +191,8 @@ internal static class RequestAcquireSkill
                 break;
             case AcquireSkillType.TRANSFER:if(Pay(p,trainer,s))Give(p,trainer,skill,type);break;
             case AcquireSkillType.CLASS:
-                if(!s.isLearnedByNpc()||!trainer.T.canTeach(p.getPlayerClass()))break;
-                if(Pay(p,trainer,s)){Give(p,trainer,skill,type);SkillLists.Show(p,trainer);}
+                if(!s.isLearnedByNpc()||!trainer.T.canTeach(SkillLists.Lesson(p)))break;
+                if(Pay(p,trainer,s,s.SpFor(p))){Give(p,trainer,skill,type);SkillLists.Show(p,trainer);}
                 break;
             case AcquireSkillType.COLLECT:if(trainer.getId()==SkillLists.TOLONIS&&Pay(p,trainer,s)){Give(p,trainer,skill,type);SkillLists.Show(p,trainer);}break;
             case AcquireSkillType.FISHING:if(trainer.T.Kind=="Fisherman"&&Pay(p,trainer,s)){Give(p,trainer,skill,type);FishingContest.Lessons(p);}break;
@@ -225,10 +238,10 @@ internal static class RequestAcquireSkill
         PledgeSkills.Add(clan,new SkillHolder(s.getSkillId(),s.getSkillLevel()));clan.broadcastToOnlineMembers(new(clan));
         p.sendPacket(new RawPacket(Packets.AcquireSkillDone()));showSubUnitSkillList(p);
     }
-    static bool Pay(Player p,Npc trainer,SkillLearn s)
+    static bool Pay(Player p,Npc trainer,SkillLearn s,int? price=null)
     {
         if(s.getGetLevel()>p.getLevel()){p.sendPacket(SystemMessageId.YOU_DO_NOT_MEET_THE_SKILL_LEVEL_REQUIREMENTS);return false;}
-        int sp=s.getLevelUpSp();
+        int sp=price??s.getLevelUpSp();
         if(sp>0&&sp>p.getSp()){p.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL);return false;}
         foreach(var need in s.getPreReqSkills())
             if(p.getSkillLevel(need.Id)<need.Level)
@@ -254,20 +267,38 @@ internal static class RequestAcquireSkill
 internal static class SkillLists
 {
     internal const int TOLONIS=32611;
+    /// <summary>The profession whose skills are being taught: another one than its own only where the settings allow it.</summary>
+    internal static PlayerClass Lesson(Player p)=>PlayerConfig.ALT_GAME_SKILL_LEARN&&p.Lessons is {} other?other:p.getPlayerClass();
+    /// <summary>The professions a trainer knows, for those who may learn from any.</summary>
+    internal static void Choose(Player p,Npc npc)
+    {
+        p.Lessons=null;var own=p.getPlayerClass();var taught=npc.T.Pupils.Select(c=>(PlayerClass)c).ToArray();
+        bool Before(PlayerClass c){for(PlayerClass? k=own;k!=null;k=PlayerClasses.getParent(k.Value))if(k==c)return true;return false;}
+        var b=new System.Text.StringBuilder("<html><body><center>Skill learning:</center><br>");
+        if(!taught.Any(Before))b.Append($"Skills of your class are the easiest to learn.<br>Skills of another class of your race are a little harder.<br>Skills for classes of another race are extremely difficult.<br>But the hardest of all to learn are the {(PlayerClasses.isMage(own)?"fighter":"mage")} skills!<br>");
+        int count=0;
+        for(PlayerClass? at=own;count==0&&at!=null;at=PlayerClasses.getParent(at.Value))
+            foreach(var c in taught.Where(c=>PlayerClasses.level(c)<=PlayerClasses.level(at.Value)&&SkillTreeData.getInstance().getAvailableSkills(p,c).Count>0))
+            {
+                b.Append($"<a action=\"bypass -h npc_{npc.ObjectId}_SkillList {(int)c}\">Learn {c}'s class Skills</a><br>\n");count++;
+            }
+        if(taught.Length==0)b.Append("No Skills.<br>");
+        p.sendPacket(new NpcHtmlMessage(npc.ObjectId,b+"</body></html>"));p.sendPacket(ActionFailed.STATIC_PACKET);
+    }
     internal static void Show(Player p,Npc npc)
     {
         var data=SkillTreeData.getInstance();
-        bool collector=npc.getId()==TOLONIS;
-        if(!collector&&!npc.T.canTeach(p.getPlayerClass())){npc.showNoTeachHtml(p);return;}
-        var rows=collector?data.getAvailableCollectSkills(p):data.getAvailableSkills(p,p.getPlayerClass());
+        bool collector=npc.getId()==TOLONIS;var job=Lesson(p);
+        if(!collector&&!npc.T.canTeach(job)){npc.showNoTeachHtml(p);return;}
+        var rows=collector?data.getAvailableCollectSkills(p):data.getAvailableSkills(p,job);
         var list=new AcquireSkillList(collector?AcquireSkillType.COLLECT:AcquireSkillType.CLASS);bool any=false;
         foreach(var s in rows)
             if(SkillData.getInstance().getSkill(s.getSkillId(),s.getSkillLevel())!=null)
             {
-                list.addSkill(s.getSkillId(),s.getSkillLevel(),s.getSkillLevel(),collector?0:s.getLevelUpSp(),collector?1:0);any=true;
+                list.addSkill(s.getSkillId(),s.getSkillLevel(),s.getSkillLevel(),collector?0:s.SpFor(p),collector?1:0);any=true;
             }
         if(any){p.sendPacket(list);return;}
-        int next=data.getMinLevelForNewSkill(p,collector?data.getCollectSkillTree():data.getCompleteClassSkillTree(p.getPlayerClass()));
+        int next=data.getMinLevelForNewSkill(p,collector?data.getCollectSkillTree():data.getCompleteClassSkillTree(job));
         p.sendPacket(next>0?new SystemMessage(SystemMessageId.YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_WHEN_YOU_HAVE_REACHED_LEVEL_S1).addInt(next):new SystemMessage(SystemMessageId.THERE_ARE_NO_OTHER_SKILLS_TO_LEARN));
     }
 }
@@ -277,6 +308,7 @@ internal static class NpcLinks
     internal static bool Run(Player p,Npc npc,string command)
     {
         string verb=command.Split(' ')[0].ToLowerInvariant(),rest=command[Math.Min(command.Length,verb.Length)..].Trim();
+        if(npc.T.Kind==SchemeBuffer.KIND&&SchemeBuffer.Run(p,npc,command))return true;
         if(Stewards.Run(p,npc,command))return true;
         switch(verb)
         {
@@ -292,7 +324,12 @@ internal static class NpcLinks
             case "multisell" or "exc_multisell" when int.TryParse(rest,out int shop):
                 MultisellData.getInstance().separateAndSend(shop,p,npc,verb=="exc_multisell");return true;
             case "buy" when int.TryParse(rest,out int list):npc.showBuyWindow(p,list);return true;
-            case "skilllist":SkillLists.Show(p,npc);return true;
+            case "rentpet":return PetStable.Run(p,npc,rest);
+            case "skilllist":
+                if(!PlayerConfig.ALT_GAME_SKILL_LEARN||npc.getId()==SkillLists.TOLONIS)SkillLists.Show(p,npc);
+                else if(!int.TryParse(rest,out int job))SkillLists.Choose(p,npc);
+                else if(Enum.IsDefined((PlayerClass)job)){p.Lessons=(PlayerClass)job;SkillLists.Show(p,npc);}
+                return true;
             case "fishskilllist" or "fishingchampionship" or "fishingreward":return FishingContest.Link(p,npc,verb);
             case "itemauction":return ItemAuctions.Own.Link(p,npc,rest);
             case "supportmagic" or "supportmagicservitor":return Novices.Bless(p,npc,verb=="supportmagicservitor");
@@ -307,9 +344,10 @@ internal static class NpcLinks
             case "shownoblesselect" when npc.T.Kind=="Teleporter":npc.showChatWindow(p,"data/html/teleporter/"+(p.isNoble()?"nobles_select":"not_nobles")+".htm");return true;
             case "showteleports" when npc.T.Kind=="Teleporter":TeleporterData.getInstance().getHolder(npc.getId(),rest.Length==0?"NORMAL":rest.Split(' ')[0])?.showTeleportList(p,npc);return true;
             case "territorystatus":Territory(p,npc);return true;
+            case "withdrawp" or "withdrawc" when Depot.Choose(p,npc,verb=="withdrawc"):return true;
             case "withdrawp" or "depositp" or "withdrawc" or "depositc" or "package_withdraw" or "package_deposit":return Depot.Link(p,npc,verb);
-            case "withdrawsortedp":return Depot.Link(p,npc,"withdrawp");
-            case "withdrawsortedc":return Depot.Link(p,npc,"withdrawc");
+            case "withdrawsortedp":return Depot.Sorted(p,npc,false,rest);
+            case "withdrawsortedc":return Depot.Sorted(p,npc,true,rest);
             case "sell":p.Counter=(npc,0);p.Post(ItemDesk.SellWindow(p,false));return true;
             case "wear" when int.TryParse(rest,out int look):ItemDesk.TryOnWindow(p,npc,look);return true;
             case "buyshadowitem":npc.showChatWindow(p,"data/html/common/shadow_item"+(p.getLevel()<40?"-lowlevel":p.getLevel()<46?"_d":p.getLevel()<52?"_c":"_b")+".htm");return true;
@@ -327,6 +365,7 @@ internal static class NpcLinks
             case "register" or "cancel" or "bestteam" or "listteams" or "coliseum" when npc.T.Kind is "UCManager" or "UCHelper":return Coliseum.Own.Link(p,npc,verb,rest);
             case "loto":return Lottery.Own.Link(p,npc,rest);
             case "buyticket" or "showodds" or "showinfo" or "showtickets" or "showticket" or "calculatewin" or "viewhistory" when npc.T.Kind=="RaceManager":return MonsterRace.Own.Link(p,npc,verb,rest);
+            case "findpvp":return PvpFinder.Run(p,npc);
             case "releaseattribute":return Attributes.CancelWindow(p);
         }
         return false;

@@ -177,15 +177,17 @@ internal abstract class Creature:WorldObject
     internal (bool Soul,int Spirit) Boost=(false,1);
     /// <summary>The harm of blows that are struck but have not landed yet.</summary>
     internal long Coming;
-    public int getPAtk()=>Java.Int(Stat("pAtk"));
-    public int getMAtk()=>Java.Int(Stat("mAtk"));
+    public int getPAtk()=>Java.Int(Math.Min(Stat("pAtk"),PlayerConfig.MAX_PATK));
+    public int getMAtk()=>Java.Int(Math.Min(Stat("mAtk"),PlayerConfig.MAX_MATK));
     public int getPDef()=>Math.Max(1,Java.Int(Stat("pDef")));
     public int getMDef()=>Math.Max(1,Java.Int(Stat("mDef")));
     public int getPAtkSpd()=>Math.Max(1,Java.Int(StatCaps.Of("pAtkSpd",Stat("pAtkSpd"),isPlayer(),isGM())));
     public int getMAtkSpd()=>Math.Max(1,Java.Int(StatCaps.Of("mAtkSpd",Stat("mAtkSpd"),isPlayer(),isGM())));
-    public double getRunSpeed()=>StatCaps.Of("runSpd",Stat("runSpd"),isPlayer(),isGM());
+    public double getRunSpeed()=>StatCaps.Of("runSpd",Stat("runSpd")+Boosted,isPlayer(),isGM());
     /// <summary>Whatever changes the speed changes it for running and walking alike (Java MOVE_SPEED).</summary>
-    public double getWalkSpeed()=>StatCaps.Of("runSpd",Effects.Modify("runSpd",BaseStat("walkSpd")),isPlayer(),isGM());
+    public double getWalkSpeed()=>StatCaps.Of("runSpd",Effects.Modify("runSpd",BaseStat("walkSpd"))+Boosted,isPlayer(),isGM());
+    /// <summary>What the configuration gives every player in speed.</summary>
+    int Boosted=>isPlayer()?PlayerConfig.RUN_SPD_BOOST:0;
     public virtual double getMoveSpeed()=>Running?getRunSpeed():getWalkSpeed();
     public virtual double getCurrentHp()=>hp;
     public virtual double getCurrentMp()=>mp;
@@ -436,9 +438,9 @@ internal abstract class Creature:WorldObject
         var at=geo.getValidLocation(x,y,z,tx,ty,z,InstanceId);return (at.getX(),at.getY(),Settle(at.getX(),at.getY(),at.getZ()));
     }
     public void teleToLocation(IPositionable at,int offset)=>teleToLocation(at.getX(),at.getY(),at.getZ(),at.getHeading(),offset);
-    public void teleToLocation(IPositionable at,bool randomOffset)=>teleToLocation(at,randomOffset?PlayerConfig.MAX_OFFSET_ON_TELEPORT:0);
-    public void teleToLocation(int x,int y,int z,bool randomOffset)=>teleToLocation(x,y,z,Heading,randomOffset?PlayerConfig.MAX_OFFSET_ON_TELEPORT:0);
-    public void teleToLocation(int x,int y,int z,int heading,bool randomOffset)=>teleToLocation(x,y,z,heading,randomOffset?PlayerConfig.MAX_OFFSET_ON_TELEPORT:0);
+    public void teleToLocation(IPositionable at,bool randomOffset)=>teleToLocation(at,randomOffset&&PlayerConfig.OFFSET_ON_TELEPORT_ENABLED?PlayerConfig.MAX_OFFSET_ON_TELEPORT:0);
+    public void teleToLocation(int x,int y,int z,bool randomOffset)=>teleToLocation(x,y,z,Heading,randomOffset&&PlayerConfig.OFFSET_ON_TELEPORT_ENABLED?PlayerConfig.MAX_OFFSET_ON_TELEPORT:0);
+    public void teleToLocation(int x,int y,int z,int heading,bool randomOffset)=>teleToLocation(x,y,z,heading,randomOffset&&PlayerConfig.OFFSET_ON_TELEPORT_ENABLED?PlayerConfig.MAX_OFFSET_ON_TELEPORT:0);
     /// <summary>Moves into the given instance, or into the open world when it is null.</summary>
     public void teleToLocation(int x,int y,int z,WorldInstance? instance){setInstanceId(instance?.getId()??0);teleToLocation(x,y,z);}
     public void teleToLocation(TeleportWhereType where)=>teleToLocation(MapRegionData.getInstance().getTeleToLocation(this,where));

@@ -424,12 +424,13 @@ internal sealed class Fort
     {
         if(!siege.isInProgress())return;
         siege.Announce(new SystemMessage(SystemMessageId.THE_FORTRESS_BATTLE_OF_S1_HAS_FINISHED).addCastleId(id));
-        if(getOwnerClan() is {} old&&old!=clan){old.Fort=0;old.ContractedCastle=0;}
+        if(getOwnerClan() is {} old&&old!=clan){old.Fort=0;old.ContractedCastle=0;if(FeatureConfig.LOOSE_FORT_POINTS!=0)old.addReputationScore(-FeatureConfig.LOOSE_FORT_POINTS);}
         if(clan.Castle>0)
         {
             siege.Announce(new SystemMessage(SystemMessageId.THE_REBEL_ARMY_RECAPTURED_THE_FORTRESS));
             Watch();siege.endSiege();return;
         }
+        if(clan.Fort!=id&&FeatureConfig.TAKE_FORT_POINTS!=0){clan.addReputationScore(FeatureConfig.TAKE_FORT_POINTS);clan.broadcastClanStatus();}
         clan.Fort=id;Watch();
     }
     public int getOwnerId()=>getOwnerClan()?.Id??0;
@@ -587,6 +588,13 @@ internal sealed class FortSiege:IBattlefield
             },CountDown*60000L);
         }
     }
+    readonly Dictionary<Player,long> fighters=[];
+    /// <summary>Whoever holds out in the battle gains fame from time to time.</summary>
+    internal void March()
+    {
+        if(running)BattleFame.Beat(fighters,fort.Zone.getPlayersInside().Where(p=>checkIsAttacker(p.getClan())||checkIsDefender(p.getClan())).ToHashSet(),PlayerConfig.FORTRESS_ZONE_FAME_TASK_FREQUENCY,PlayerConfig.FORTRESS_ZONE_FAME_AQUIRE_POINTS);
+        else if(fighters.Count>0)fighters.Clear();
+    }
     public void endSiege()
     {
         if(!running)return;
@@ -609,7 +617,7 @@ internal sealed class FortManager
 {
     public static FortManager getInstance()=>GameWorld.Current.Service<FortManager>();
     readonly List<Fort> forts=ResidenceData.Rows("forts.tsv").Select(r=>new Fort(ResidenceData.I(r[0]),r[1],ResidenceData.I(r[2]))).ToList();
-    public FortManager()=>ThreadPool.scheduleAtFixedRate(()=>{foreach(var f in forts)f.Watch();},1000,1000);
+    public FortManager()=>ThreadPool.scheduleAtFixedRate(()=>{foreach(var f in forts){f.Watch();f.getSiege().March();}},1000,1000);
     public List<Fort> getForts()=>forts;
     public Fort? getFortById(int id)=>forts.Find(f=>f.getResidenceId()==id);
     internal Fort? Near(int x,int y,int z)=>forts.Find(f=>f.Zone.isInsideZone(x,y,z));

@@ -179,7 +179,7 @@ internal static class SummonRequestHolder
         if(target.isFlyingMounted()||target.isOnEvent()||Festival.Takes(target))return Refuse(new(SystemMessageId.YOUR_TARGET_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING));
         if(target.isInsideZone(ZoneId.NO_SUMMON_FRIEND)||target.isInsideZone(ZoneId.JAIL))
             return Refuse(new SystemMessage(SystemMessageId.C1_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING).addString(target.getName()));
-        if(caller.getWorldInstance() is {} place&&!place.isPlayerSummonAllowed())return Refuse(new(SystemMessageId.YOU_MAY_NOT_SUMMON_FROM_YOUR_CURRENT_LOCATION));
+        if(caller.getWorldInstance() is {} place&&(!GeneralConfig.ALLOW_SUMMON_IN_INSTANCE||!place.isPlayerSummonAllowed()))return Refuse(new(SystemMessageId.YOU_MAY_NOT_SUMMON_FROM_YOUR_CURRENT_LOCATION));
         if(caller.P.InSevenSignsDungeon)
         {
             var signs=SevenSigns.getInstance();int side=signs.getPlayerCabal(target.ObjectId);
@@ -236,7 +236,7 @@ internal sealed class MapRegionData
         return region;
     }
     public Location getSpawnLocByRegionName(string name)=>Any(regions[name].Points);
-    static Location Any(List<Location> points)=>points[Rnd.get(points.Count)].clone();
+    static Location Any(List<Location> points)=>points[PlayerConfig.RANDOM_RESPAWN_IN_TOWN_ENABLED?Rnd.get(points.Count):0].clone();
     public Location getTeleToLocation(Creature who,TeleportWhereType where)
     {
         if(who is Player p)
@@ -265,6 +265,7 @@ internal sealed class MapRegionData
             if(p.getWorldInstance()?.getExitLocation(p) is {} exit)return exit;
         }
         if(who is Player{P.Karma:>0} outlaw&&Nearest(outlaw,who.X,who.Y).Chaotic is {Count:>0} den)return Any(den);
+        if(who is Player soldier&&Factions.Refuge(soldier) is {} home)return home;
         if(who is Player runner&&ZoneManager.getInstance().getZone<RespawnZone>(who)?.PointFor(runner.getRace()) is {} named&&regions.TryGetValue(named,out var fixedRegion))return Any(fixedRegion.Points);
         return Any(Nearest(who as Player,who.X,who.Y).Points);
     }
@@ -283,7 +284,7 @@ internal sealed class SubClassSkills:WorldScript
     public void onEnterWorld(OnPlayerLogin e)
     {
         var p=e.getPlayer();
-        if(!GeneralConfig.SKILL_CHECK_ENABLE)return;
+        if(!GeneralConfig.SKILL_CHECK_ENABLE||p.isGM()&&!GeneralConfig.SKILL_CHECK_GM)return;
         var owned=p.getAllSkills().Where(s=>certified.Contains(s.getId())).ToArray();
         if(owned.Length==0)return;
         void Drop(Skill s,string why)

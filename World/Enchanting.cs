@@ -105,7 +105,7 @@ internal static class Enchanting
         if(Scroll(scroll) is not {} tool)return false;
         var support=p.Desk.Support;Tool? help=null;
         if(support!=null&&(Here(p,support)==null||(help=tools.Value.Supports.GetValueOrDefault(support.Id))==null))return Stop(p,M.INAPPROPRIATE_ENCHANT_CONDITIONS);
-        if(!Works(tool,item,help)||Chance(tool,item) is not (>=0 and var chance))return Stop(p,M.INAPPROPRIATE_ENCHANT_CONDITIONS);
+        if(!Works(tool,item,help)||PlayerConfig.DISABLE_OVER_ENCHANTING&&tool.Max>0&&item.Enchant>=tool.Max||Chance(tool,item) is not (>=0 and var chance))return Stop(p,M.INAPPROPRIATE_ENCHANT_CONDITIONS);
         if(!p.Desk.Enchanting||GameWorld.Now-p.Desk.EnchantSince<PATIENCE)return Stop(p);
         p.Desk.EndEnchant();
         bag.Take(scroll,1);if(support!=null)bag.Take(support,1);
@@ -240,7 +240,7 @@ internal static class Augmenting
     }
     static bool Suits(ItemStack i)
     {
-        if(i.T is not {} t||i.Augment!=0||t.Heroic||i.Mana>=0||t.Common||i.Expires>0||t.Pvp||t.GradeLevel<2||never.Contains(t.Id))return false;
+        if(i.T is not {} t||i.Augment!=0||t.Heroic||i.Mana>=0||t.Common||i.Expires>0||t.Pvp&&!PlayerConfig.ALT_ALLOW_AUGMENT_PVP_ITEMS||t.GradeLevel<2||never.Contains(t.Id))return false;
         return t.isWeapon()?t.GearType is not ("NONE" or "" or "FISHINGROD"):t.isArmor()&&t.getBodyPart() is Part.LR_FINGER or Part.LR_EAR or Part.NECK;
     }
     static bool Suits(Player p,ItemStack i,ItemStack stone)=>Suits(i)&&Stone(stone.Id) is {} s&&(i.T!.isWeapon()?s.Grade!=ACCESSORY:s.Grade==ACCESSORY)&&p.getLevel()>=levels[s.Step];
@@ -297,11 +297,49 @@ internal static class Augmenting
     }
     static int Roll(ItemTemplate t,int stone)
     {
+        if(!(t.isWeapon()?PlayerConfig.RETAIL_LIKE_AUGMENTATION:PlayerConfig.RETAIL_LIKE_AUGMENTATION_ACCESSORY))return t.isWeapon()?Mixed(Stone(stone)!.Value):Strung(t.getBodyPart(),Math.Min(Stone(stone)!.Value.Step,9));
         if(!table.Value.TryGetValue((t.isWeapon()&&t.MagicWeapon,stone),out var all))throw new InvalidDataException("No options for life stone "+stone);
         int c=Rnd.get(100);
-        c=t.isWeapon()?c<55?55:c<90?35:c<97?7:3:c<55?55:c<90?35:c<99?9:1;
+        // The colours are named after their usual chances in the table.
+        int[] odds=t.isWeapon()?PlayerConfig.AUGMENT_CHANCES[Math.Clamp(Stone(stone)!.Value.Grade,0,3)]:[];
+        c=t.isWeapon()?c<odds[0]?55:c<odds[0]+odds[1]?35:c<odds[0]+odds[1]+odds[2]?7:3:c<55?55:c<90?35:c<99?9:1;
         int first=Draw(all.Where(o=>o.Variation==1)),second=Draw(all.Where(o=>o.Variation!=1&&(int)o.Category==c));
         return (second<<16)+first;
+    }
+
+    // The older rules, with chances of their own (RetailLikeAugmentation = False)
+    const int BLOCK=3640,SUB=91,FIRST_SKILL=14561,SKILLS=178,STR=16341,MEN=16344;
+    /// <summary>Skills by colour (1 blue, 2 purple, 3 red) and step of the life stone.</summary>
+    static readonly Table<ILookup<(int Colour,int Step),int>> skills=new(()=>XElement.Load(Path.Combine(AppContext.BaseDirectory,"Data","augmentation","augmentation_skillmap.xml")).Elements("augmentation")
+        .Select(a=>(Id:(int)a.Attribute("id")!,Colour:((string?)a.Element("type")?.Attribute("val"))?.ToLowerInvariant() switch{null or "blue"=>1,"purple"=>2,_=>3})).ToLookup(a=>(a.Colour,(a.Id-FIRST_SKILL)/SKILLS),a=>a.Id));
+    static bool Luck(int percent)=>Rnd.get(1,100)<=percent;
+    internal static int Mixed((int Grade,int Step) stone)
+    {
+        int step=Math.Min(stone.Step,9),grade=stone.Grade;
+        bool skill=Luck(grade switch{0=>PlayerConfig.AUGMENTATION_NG_SKILL_CHANCE,1=>PlayerConfig.AUGMENTATION_MID_SKILL_CHANCE,2=>PlayerConfig.AUGMENTATION_HIGH_SKILL_CHANCE,_=>PlayerConfig.AUGMENTATION_TOP_SKILL_CHANCE});
+        bool glow=Luck(grade switch{0=>PlayerConfig.AUGMENTATION_NG_GLOW_CHANCE,1=>PlayerConfig.AUGMENTATION_MID_GLOW_CHANCE,2=>PlayerConfig.AUGMENTATION_HIGH_GLOW_CHANCE,_=>PlayerConfig.AUGMENTATION_TOP_GLOW_CHANCE});
+        int second=!skill&&Luck(PlayerConfig.AUGMENTATION_BASESTAT_CHANCE)?Rnd.get(STR,MEN):0,colour=Rnd.get(0,100);
+        colour=second==0&&!skill?colour<=15*grade+40?1:0:colour<=10*grade+5||second!=0?3:colour<=10*grade+10?1:2;
+        if(skill&&skills.Value[(colour,step)].ToArray() is {Length:>0} choice)second=choice[Rnd.get(choice.Length)];
+        int first;
+        if(second==0)
+        {
+            int half=Rnd.get(2,3);
+            second=Rnd.get(0,SUB-1)+step*SUB+colour*10*SUB+half*BLOCK+1;
+            first=step*SUB+(half-2)*BLOCK+(glow&&grade>=2?grade:Rnd.get(0,1))*10*SUB+1;
+        }
+        else first=step*SUB+Rnd.get(0,1)*BLOCK+(glow?(grade+colour)/2*10*SUB:0)+1;
+        return (second<<16)+first+Rnd.get(0,SUB-1);
+    }
+    internal static int Strung(int part,int step)
+    {
+        const int STATS=21,RING=16669;int own=part==Part.NECK?24:18,size=own+4*STATS,ears=RING+10*(18+4*STATS);
+        int start=(part==Part.LR_FINGER?RING:part==Part.LR_EAR?ears:ears+10*(18+4*STATS))+size*step;
+        int colour=Rnd.get(0,3),first=Rnd.get(STATS),second=0;
+        if(Luck(PlayerConfig.AUGMENTATION_ACC_SKILL_CHANCE)&&start+Rnd.get(own) is var won&&GearData.HasSkill(won))second=won;
+        int plain=start+own+STATS*colour;
+        if(second==0)second=plain+(first+1+Rnd.get(STATS-1))%STATS;
+        return (second<<16)+plain+first;
     }
 
     // Taking an augmentation off
@@ -317,7 +355,7 @@ internal static class Augmenting
     {
         if(!Free(p)||p.P.Bag.Find(oid) is not {T:{} t} i)return false;
         if(i.Augment==0)return Say(p,M.AUGMENTATION_REMOVAL_CAN_ONLY_BE_DONE_ON_AN_AUGMENTED_ITEM);
-        if(t.Pvp)return Say(p,M.THIS_IS_NOT_A_SUITABLE_ITEM);
+        if(t.Pvp&&!PlayerConfig.ALT_ALLOW_AUGMENT_PVP_ITEMS)return Say(p,M.THIS_IS_NOT_A_SUITABLE_ITEM);
         if(Price(i) is not (>0 and var price))return false;
         p.Post(WorldPackets.Extended(ServerPackets.EX_PUT_ITEM_RESULT_FOR_VARIATION_CANCEL,oid,i.Id,(int)(short)i.Augment,i.Augment>>16,price,1));return true;
     }
@@ -326,7 +364,7 @@ internal static class Augmenting
         bool End(int how){p.Post(WorldPackets.Extended(ServerPackets.EX_VARIATION_CANCEL_RESULT,how));return true;}
         if(p.P.Bag.Find(oid) is not {T:{} t} i)return End(0);
         if(i.Augment==0){p.sendPacket(M.AUGMENTATION_REMOVAL_CAN_ONLY_BE_DONE_ON_AN_AUGMENTED_ITEM);return End(0);}
-        if(!Free(p)||t.Pvp||Price(i) is not (>0 and var price)||!p.reduceAdena(ItemProcessType.FEE,price,null,true))return End(0);
+        if(!Free(p)||t.Pvp&&!PlayerConfig.ALT_ALLOW_AUGMENT_PVP_ITEMS||Price(i) is not (>0 and var price)||!p.reduceAdena(ItemProcessType.FEE,price,null,true))return End(0);
         if(i.Worn)ItemDesk.TakeOff(p,i.Slot,false);
         i.Augment=0;p.Changed();return End(1);
     }

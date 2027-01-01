@@ -9,7 +9,7 @@ internal sealed class DimensionalItem{public int Id {get;set;} public long Count
 /// <summary>The shop for game points (PrimeShop). The shipped configuration keeps it closed; its windows are then empty.</summary>
 internal static class PrimeShop
 {
-    internal static bool Open=false;
+    internal static bool Open=GeneralConfig.ENABLE_PRIME_SHOP;
     internal sealed record Product(int Id,int Category,int Price,int Item,int Count);
     const int OK=1,POOR=-1,WRONG=-2,FULL=-4,MOST=99;
     static readonly Table<Product[]> goods=new(()=>XElement.Load(DataFile.At("PrimeShop.xml")).Elements("product").Select(p=>new Product((int)p.Attribute("id")!,(int)p.Attribute("category")!,(int)p.Attribute("points")!,(int)p.Attribute("item")!,(int)p.Attribute("count")!)).DistinctBy(p=>p.Id).ToArray());
@@ -17,7 +17,7 @@ internal static class PrimeShop
     static Dictionary<string,long> Purses=>GameWorld.Current.Save.GamePoints;
     /// <summary>Points belong to the account, so all its characters share them.</summary>
     static string Purse(Player p)=>Penalties.Account(p.ObjectId)??p.ObjectId.ToString();
-    internal static long Points(Player p)=>Purses.GetValueOrDefault(Purse(p));
+    internal static long Points(Player p)=>GeneralConfig.PRIME_SHOP_ITEM_ID!=-1?p.P.Bag.GetValueOrDefault(GeneralConfig.PRIME_SHOP_ITEM_ID):Purses.GetValueOrDefault(Purse(p));
     internal static void Set(Player p,long points){Purses[Purse(p)]=Math.Max(0,points);GameWorld.Current.SaveRequested=true;}
     internal static bool Balance(Player p){p.Post(Packets.ExBrGamePoint(p.ObjectId,Points(p)));return true;}
     static readonly object[] always=[0,0,(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,0,0];
@@ -44,7 +44,8 @@ internal static class PrimeShop
         long price=(long)g.Price*count,amount=(long)g.Count*count;
         if(price>Points(p))return Answer(POOR);
         if(!p.getInventory().validateCapacity(t.isStackable()?1:amount)||!p.getInventory().validateWeight(t.getWeight()*amount))return Answer(FULL);
-        Set(p,Points(p)-price);p.addItem(ItemProcessType.BUY,g.Item,amount,p,true);
+        if(GeneralConfig.PRIME_SHOP_ITEM_ID==-1)Set(p,Points(p)-price);else if(!p.destroyItemByItemId(ItemProcessType.FEE,GeneralConfig.PRIME_SHOP_ITEM_ID,price,p,false))return Answer(POOR);
+        p.addItem(ItemProcessType.BUY,g.Item,amount,p,true);
         var book=GameWorld.Current.Save.Purchases;if(!book.TryGetValue(p.ObjectId,out var own))book[p.ObjectId]=own=[];
         own.Remove(id);own.Add(id);Balance(p);return Answer(OK);
     }

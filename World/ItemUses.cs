@@ -150,7 +150,7 @@ internal static class ItemUses
 /// <summary>"My Teleports": places a character has marked and can return to with a scroll.</summary>
 internal static class Bookmarks
 {
-    const int FLAG=20033,SCROLL=13016,SKILL=2588,MOST=9,NAME=50;
+    const int SCROLL=13016,SKILL=2588,MOST=9,NAME=50;
     static bool No(Player p,M id){p.sendPacket(id);return false;}
     internal static byte[] List(Progress p)=>WorldPackets.Extended(ServerPackets.EX_GET_BOOKMARK_INFO,[0,p.BookmarkSlots,p.Bookmarks.Count,..p.Bookmarks.SelectMany(b=>new object[]{b.Id,b.X,b.Y,b.Z,b.Name,b.Icon,b.Tag})]);
     static bool Send(Player p){p.Post(List(p.P));return true;}
@@ -186,7 +186,8 @@ internal static class Bookmarks
                 if(name.Length>NAME||tag.Length>NAME)return false;
                 if(Prevents(p,true) is {} why)return No(p,why);
                 if(p.P.Bookmarks.Count>=p.P.BookmarkSlots)return No(p,M.YOU_HAVE_NO_SPACE_TO_SAVE_THE_TELEPORT_LOCATION);
-                if(!p.destroyItemByItemId(ItemProcessType.FEE,FLAG,1,p,false))return No(p,M.YOU_CANNOT_BOOKMARK_THIS_LOCATION_BECAUSE_YOU_DO_NOT_HAVE_A_MY_TELEPORT_FLAG);
+                if(GeneralConfig.BOOKMARK_CONSUME_ITEM_ID is >0 and var flag&&!p.destroyItemByItemId(ItemProcessType.FEE,flag,1,p,false))
+                    return No(p,flag==20033?M.YOU_CANNOT_BOOKMARK_THIS_LOCATION_BECAUSE_YOU_DO_NOT_HAVE_A_MY_TELEPORT_FLAG:M.INCORRECT_ITEM_COUNT_2);
                 p.P.Bookmarks.Add(new(Enumerable.Range(1,MOST).First(n=>!p.P.Bookmarks.Exists(b=>b.Id==n)),p.X,p.Y,p.Z,icon,tag,name));
                 return Send(p);
             case 2:

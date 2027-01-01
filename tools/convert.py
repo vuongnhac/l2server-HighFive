@@ -197,7 +197,7 @@ def convert(src):
     a=re.sub(r'World.getVisibleObjectsInRange\((\w+), (Monster|Npc|Attackable)\.class, (\w+)\)',lambda m:m[1]+'.Nearby('+m[3]+', '+('false' if m[2]=='Npc' else 'true')+')',a)
     a=re.sub(r'World.getVisibleObjects(InRange)?\((\w+), Player.class(?:, (\w+))?\)',lambda m:m[2]+'.NearbyPlayers('+(m[3] or '1800')+')',a)
     a=re.sub(r'\b(Monster|Attackable) (\w+)',r'Npc \2',a).replace('List<Monster>', 'List<Npc>')
-    a=a.replace("static readonly Dictionary<int, Location> TRIOL_PAWN_LOC","readonly Dictionary<int, Location> TRIOL_PAWN_LOC").replace("DoorData.getInstance()", "Scene").replace("GeneralConfig.HELLBOUND_WITHOUT_QUEST","false")
+    a=a.replace("static readonly Dictionary<int, Location> TRIOL_PAWN_LOC","readonly Dictionary<int, Location> TRIOL_PAWN_LOC").replace("DoorData.getInstance()", "Scene").replace("GeneralConfig.HELLBOUND_WITHOUT_QUEST","HighFiveWorld.GeneralConfig.HELLBOUND_WITHOUT_QUEST")
     a=a.replace('onEnterZone(Creature creature, ZoneType zone)','onEnterZone(Player creature, ZoneType zone)')
     a=a.replace('IPositionable COFFIN_LOC', 'Location COFFIN_LOC')
     if name.startswith(('Q00420_', 'Q00640_')):
@@ -235,7 +235,7 @@ def convert(src):
         a=a.replace('string htmltext = null;', 'if(!player.hasAccess(ClanAccess.MEMBER_FAME))return null; string htmltext = null;')
     if name=='ForgeOfTheGods':a=a.replace('static int _npcCount','int _npcCount')
     a=a.replace("case PlayerClass.BLACK_MARKETEER_OF_MAMMON:", "case BLACK_MARKETEER_OF_MAMMON:")
-    a=a.replace('FeatureConfig.BLOODALLIANCE_POINTS','500').replace('FeatureConfig.BLOODOATH_POINTS','200').replace('FeatureConfig.KNIGHTSEPAULETTE_POINTS','20')
+    for k in('BLOODALLIANCE','BLOODOATH','KNIGHTSEPAULETTE'):a=a.replace('FeatureConfig.'+k+'_POINTS','HighFiveWorld.FeatureConfig.'+k+'_POINTS')
     a=a.replace('!targets.isEmpty()', 'targets.Count>0').replace('targets.get(0)','targets[0]')
     if name=='ForgeOfTheGods':a=a.replace('startScriptTimer("refresh", REFRESH * 1000, true);','}\n public override void Initialize(){ startScriptTimer("refresh", REFRESH * 1000, true);')
     a=a.replace('NpcVariables ', 'Npc ').replace('.getAppearance().getVisibleName()', '.getName()')

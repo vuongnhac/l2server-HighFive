@@ -34,8 +34,8 @@ Bản chuyển từng phần từ L2J_Mobius_CT_2.6_HighFive. Có thể dùng cl
 - **Chết và PvP:** mất kinh nghiệm, cờ PvP, karma, rơi đồ, vitality.
 - **Phụ bản:** Seven Signs, Jinia, Freya, Kamaloka, Rim Kamaloka, Zaken, Crystal Caverns, Chambers of Delusion, Dark Cloud Mansion, Mithril Mine, Nornil's Garden và ngục lâu đài.
 - **Clan hall:** đấu giá, tiền thuê, chức năng, cửa, trang quản lý.
-- **Cấu hình:** đọc tệp trong Data/world/config/ini. Khoảng 400 trên 1.097 khóa có tác dụng.
-- Bộ world-test có 340 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md).
+- **Cấu hình:** đọc tệp trong Data/world/config/ini. 1.035 trên 1.106 khóa được mã dùng tới; 71 khóa còn lại được liệt kê trong REMAINING_ISSUES.
+- Bộ world-test có 505 bài. Phần chưa có nằm trong [REMAINING_ISSUES.md](docs/REMAINING_ISSUES.md).
 
 ## Đợt điều kiện và hiệu ứng kỹ năng
 

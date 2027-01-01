@@ -20,7 +20,7 @@ internal static class WorldPackets
     static int[] Paper(Hero h,Func<ItemStack,int>? read=null)
     {
         Inventory(h);var worn=new int[Doll.TOTAL];
-        foreach(var item in h.Progress.Bag.Wearing)worn[item.Slot]=read==null?item.Id:read(item);
+        foreach(var item in h.Progress.Bag.Wearing)worn[item.Slot]=read==null?HighFiveWorld.Wardrobe.Shown(item):read(item);
         return order.Select(slot=>worn[slot]).ToArray();
     }
     /// <summary>The glow of the weapon.</summary>
@@ -37,7 +37,7 @@ internal static class WorldPackets
     }
     public static byte[] List(string name,int key,Hero[] heroes)
     {
-        List<object> f=[heroes.Length,7,false];
+        List<object> f=[heroes.Length,HighFiveWorld.ServerConfig.MAX_CHARACTERS_NUMBER_PER_ACCOUNT,false];
         foreach(var h in heroes)
         {
             var sheet=new GearSheet(h.Progress,h.Frame);double hp=(int)sheet.Total("maxHp"),mp=(int)sheet.Total("maxMp");
@@ -72,7 +72,7 @@ internal static class WorldPackets
             haste.Move,haste.Attack,Girth(h,shape,true),Girth(h,shape,false),
             h.Progress.HairStyle??h.Hair,h.Progress.HairColor??h.Color,h.Progress.FaceStyle??h.Face,HighFiveWorld.Access.Staff(p.AccessLevel)?1:0,seen is {} s&&s.isGM()&&s.isInvisible()?"[Invisible]":p.Shape?.Title??p.Title,p.ClanId,clan?.CrestId??0,clan?.AllyId??0,clan?.AllyCrestId??0,seen==null?0:(seen.isClanLeader()?0x40:0)|seen.getSiegeState()switch{1=>0x180,2=>0x80,_=>0},(byte)(seen?.getMountType()??0),(byte)(seen?.Stall?.Type??0),p.Learned.ContainsKey(248),p.PkKills,p.PvpKills,Cubes(seen),
             false,seen==null?0:seen.isInvisible()?seen.Effects.VisualMask|HighFiveWorld.AbnormalVisualEffect.STEALTH:seen.Effects.VisualMask,(byte)(seen?.isInsideZone(HighFiveWorld.ZoneId.WATER)==true?1:seen?.isFlyingMounted()==true?2:0),clan?.PowersOf(h.Id,p)??0,(short)p.EsteemLeft,(short)p.Esteem,seen?.getMountNpcId() is >0 and var ride?ride+1000000:0,(short)Places(h),h.Profession,0,cp,(int)(seen?.getCurrentCp()??cp),seen?.isMounted()==true||seen?.Vessel is HighFiveWorld.ClanAirShip craft&&craft.IsCaptain(seen)?(byte)0:Glow(h),team,clan?.CrestLargeId??0,
-            h.Progress.Noble,h.Progress.HeroStatus,seen?.isFishing()==true,Hook(seen)?.getX()??0,Hook(seen)?.getY()??0,Hook(seen)?.getZ()??0,p.NameColor,seen?.Walking!=true,seen==null?0:HighFiveWorld.PledgeSkills.ClassOf(seen.Q),p.AcademyMember?-1:p.ClanUnitId,p.TitleColor,HighFiveWorld.Curses.LevelOf(seen),seen?.FormDisplay??0,(short)(element<0?-2:element),(short)power,Resists(sheet),seen?.Agathion??0,p.Fame,1,p.Vitality,seen?.Effects.SpecialMask??0);
+            h.Progress.Noble,h.Progress.HeroStatus||HighFiveWorld.GeneralConfig.GM_HERO_AURA&&HighFiveWorld.Access.Staff(h.Progress.AccessLevel),seen?.isFishing()==true,Hook(seen)?.getX()??0,Hook(seen)?.getY()??0,Hook(seen)?.getZ()??0,p.NameColor,seen?.Walking!=true,seen==null?0:HighFiveWorld.PledgeSkills.ClassOf(seen.Q),p.AcademyMember?-1:p.ClanUnitId,p.TitleColor,HighFiveWorld.Curses.LevelOf(seen),seen?.FormDisplay??0,(short)(element<0?-2:element),(short)power,Resists(sheet),seen?.Agathion??0,p.Fame,1,p.Vitality,seen?.Effects.SpecialMask??0);
     }
     /// <summary>Speeds in the air, as fast as on foot.</summary>
     static int[] Wings(HighFiveWorld.Player? p,GearSheet s){int run=(int)s.BarePace("runSpd"),walk=(int)s.BarePace("walkSpd");return p?.isFlying()==true?[run,walk,run,walk]:new int[4];}

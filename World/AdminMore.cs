@@ -297,7 +297,7 @@ internal static class PvpColours
 {
     internal static void Update(Player p)
     {
-        if(!PvpTitleColorConfig.PVP_COLOR_SYSTEM_ENABLED)return;
+        if(!PvpTitleColorConfig.PVP_COLOR_SYSTEM_ENABLED||Factions.On)return;
         int n=p.getPvpKills();
         (string Title,int Colour)? look=n>=PvpTitleColorConfig.PVP_AMOUNT5?(PvpTitleColorConfig.TITLE_FOR_PVP_AMOUNT5,PvpTitleColorConfig.NAME_COLOR_FOR_PVP_AMOUNT5)
             :n>=PvpTitleColorConfig.PVP_AMOUNT4?(PvpTitleColorConfig.TITLE_FOR_PVP_AMOUNT4,PvpTitleColorConfig.NAME_COLOR_FOR_PVP_AMOUNT4)

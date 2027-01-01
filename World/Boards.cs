@@ -43,7 +43,7 @@ internal sealed class BoardArchive
 internal static class Boards
 {
     /// <summary>The board with shops, teleports and blessings, off unless the server owner wants it (CustomCommunityBoard).</summary>
-    internal static bool Custom {get;set;}
+    internal static bool Custom {get=>CommunityBoardConfig.CUSTOM_CB_ENABLED;set=>CommunityBoardConfig.CUSTOM_CB_ENABLED=value;}
     const string DIR="data/html/CommunityBoard/",ANNOUNCEMENT="Announcement",FREE="Free Board";
     const int PART=16250,FORM=8192,BOOKMARKS=100,MEMOS=100,PER_PAGE=12,CLANS=7,TITLE=128,MOST=16000;
     static readonly int[] regions=[1049,1052,1053,1057,1060,1059,1248,1247,1056];
@@ -72,13 +72,15 @@ internal static class Boards
     static void Mark(Player p,string title,string command)=>p.Desk.BoardPage=(title,command);
 
     static readonly string[] stock=["_bbshome","_bbstop","_bbsgetfav","bbs_add_fav","_bbsdelfav_","_bbsloc","_bbsclan","_bbslink","_maillist","_friendlist","_friendblocklist","_bbsmemo","_bbstopics","_bbsposts"],
-        extra=["_bbsexcmultisell","_bbsmultisell","_bbsteleport","_bbsbuff","_bbsheal","_bbs_search_item","_bbs_search_drop","_bbs_npc_trace"];
+        extra=["_bbsexcmultisell","_bbsmultisell","_bbsteleport","_bbsbuff","_bbsheal","_bbssell","_bbsdelevel","_bbspremium","_bbs_search_item","_bbs_search_drop","_bbs_npc_trace"];
     internal static bool Knows(string command)=>stock.Any(c=>command.StartsWith(c,StringComparison.OrdinalIgnoreCase))||Custom&&extra.Any(c=>command.StartsWith(c,StringComparison.OrdinalIgnoreCase));
     internal static bool Follow(Player p,string command)
     {
         if(command.Length>256||command.Any(char.IsControl))return false;
+        if(!GeneralConfig.ENABLE_COMMUNITY_BOARD){p.sendPacket(SystemMessageId.THE_COMMUNITY_SERVER_IS_CURRENTLY_OFFLINE);return true;}
         var f=command.Split(';');
         if(Custom&&extra.Any(c=>command.StartsWith(c,StringComparison.Ordinal)))return Extra(p,command,f);
+        if(f[0] is "_bbshome" or "_bbstop"&&Shut(p) is {} why){p.sendMessage(why);return false;}
         switch(f[0])
         {
             case "_bbshome" or "_bbstop" when f.Length==1:
@@ -170,6 +172,7 @@ internal static class Boards
 
     // Clans
     internal static NoticeRecord Notice(Clan clan){if(!All.Notices.TryGetValue(clan.Id,out var n))All.Notices[clan.Id]=n=new();return n;}
+    internal static bool HasNotice(Player p)=>p.getClan() is {} clan&&All.Notices.GetValueOrDefault(clan.Id) is {On:true};
     /// <summary>Members read the notice of their leader when they enter the game.</summary>
     internal static void Entered(Player p)
     {
@@ -297,21 +300,41 @@ internal static class Boards
     }
 
     // The board of servers that sell comfort
-    static readonly Dictionary<int,int> buffs=new(){[1077]=3,[1240]=3,[1086]=2,[1032]=3,[1073]=2,[1036]=2,[1035]=4,[1068]=3,[1040]=3,[1044]=3,[1182]=3,[1191]=3,[1033]=3,[1189]=3,[1392]=3,[1393]=3,[1303]=2,[1059]=3,[1242]=3,[1268]=4};
-    static readonly Dictionary<string,(int X,int Y,int Z)> towns=new()
-    {
-        ["Giran"]=(82698,148638,-3473),["Aden"]=(147450,27064,-2208),["Goddard"]=(147725,-56517,-2780),["Rune"]=(44070,-50243,-796),["Dion"]=(18748,145437,-3132),["Oren"]=(82321,55139,-1529),["Gludio"]=(-14225,123540,-3121),
-        ["Schuttgart"]=(87358,-141982,-1341),["Heine"]=(111115,219017,-3547),["Gludin"]=(-83063,150791,-3133),["Hunters"]=(116589,76268,-2734),["TalkingIsland"]=(-82687,243157,-3734),["Dwarven"]=(116551,-182493,-1525),
-        ["Orc"]=(-44211,-113521,-241),["DarkElven"]=(12428,16551,-4588),["Elven"]=(45873,49288,-3064),["Kamael"]=(-116934,46616,368)
-    };
     static string Framed(Player p,string page)=>page.Contains("..")?"":Read(p,"Custom/"+page+".html").Replace("%navigation%",Read(p,"Custom/navigation.html"));
     static bool Shown(Player p,string page)=>Framed(p,page) is {Length:>0} html&&Send(p,html);
+    internal const int SHOP=423;
+    static bool Offers(string verb)=>verb switch
+    {
+        "_bbsmultisell" or "_bbsexcmultisell" or "_bbssell"=>CommunityBoardConfig.COMMUNITYBOARD_ENABLE_MULTISELLS,"_bbsteleport"=>CommunityBoardConfig.COMMUNITYBOARD_ENABLE_TELEPORTS,"_bbsbuff"=>CommunityBoardConfig.COMMUNITYBOARD_ENABLE_BUFFS,
+        "_bbsheal"=>CommunityBoardConfig.COMMUNITYBOARD_ENABLE_HEAL,"_bbsdelevel"=>CommunityBoardConfig.COMMUNITYBOARD_ENABLE_DELEVEL,"_bbspremium"=>PremiumSystemConfig.PREMIUM_SYSTEM_ENABLED&&CommunityBoardConfig.COMMUNITY_PREMIUM_SYSTEM_ENABLED,_=>false
+    };
+    /// <summary>Why the board stays shut for somebody, or null.</summary>
+    static string? Shut(Player p)=>CommunityBoardConfig.COMMUNITYBOARD_KARMA_DISABLED&&p.getKarma()>0?"Players with Karma cannot use the Community Board."
+        :CommunityBoardConfig.COMMUNITYBOARD_PEACE_ONLY&&!p.isInsideZone(ZoneId.PEACE)?"Community Board cannot be used out of peace zone.":null;
+    static bool Busy(Player p)=>p.InOlympiad||p.Watching!=null||p.InstanceId!=0||Penalties.Jailed(p)||p.isDead()
+        ||CommunityBoardConfig.COMMUNITYBOARD_COMBAT_DISABLED&&(p.isCastingNow()||p.isInCombat()||p.isInDuel()||p.isInsideZone(ZoneId.SIEGE)||p.isInsideZone(ZoneId.PVP)||p.Flagged||p.isAlikeDead()||p.isOnEvent()||p.Stall!=null);
+    /// <summary>Whether the shop of the board serves somebody right now.</summary>
+    internal static bool Sells(Player p)=>Custom&&Offers("_bbssell")&&!Busy(p)&&Shut(p)==null;
+    static bool Pay(Player p,long price,int coin)
+    {
+        if(price<=0)return true;
+        if(p.P.Bag.GetValueOrDefault(coin)>=price&&p.destroyItemByItemId(ItemProcessType.FEE,coin,price,p,true))return true;
+        p.sendMessage("Not enough currency!");return false;
+    }
+    static bool Pay(Player p,long price)=>Pay(p,price,CommunityBoardConfig.COMMUNITYBOARD_CURRENCY);
+    static Creature[] Cared(Player p)=>p.Beast is {} beast?[p,beast]:[p];
     static bool Extra(Player p,string command,string[] f)
     {
         if(command.StartsWith("_bbs_"))return Finds(p,command.Split(' '));
-        if(p.isCastingNow()||p.isInCombat()||p.isInDuel()||p.InOlympiad||p.Watching!=null||p.isInsideZone(ZoneId.SIEGE)||p.isInsideZone(ZoneId.PVP)||p.isDead()||p.isOnEvent()||p.Stall!=null||p.InstanceId!=0)
+        if(!Offers(f[0]))return false;
+        if(Busy(p)){p.sendMessage("You can't use the Community Board right now.");return false;}
+        if(Shut(p) is {} why){p.sendMessage(why);return false;}
+        if(f[0]=="_bbsdelevel")
         {
-            p.sendMessage("You can't use the Community Board right now.");return false;
+            int level=p.getLevel();
+            if(level<=1){p.sendMessage("You are at minimum level!");return false;}
+            if(!Pay(p,CommunityBoardConfig.COMMUNITYBOARD_DELEVEL_PRICE))return false;
+            p.Forfeit(p.getExp()-Realm.Data.ExpForLevel(level-1));p.setCurrentHp(p.getMaxHp());p.setCurrentMp(p.getMaxMp());p.setCurrentCp(p.getMaxCp());p.broadcastUserInfo();return Shown(p,"delevel/complete");
         }
         if(f.Length<2)return false;
         switch(f[0])
@@ -320,17 +343,35 @@ internal static class Boards
                 var shop=f[1].Split(',');
                 if(shop.Length!=2||!int.TryParse(shop[0],out int list)||!Shown(p,shop[1]))return false;
                 ThreadPool.schedule(()=>{if(p.isOnline())MultisellData.getInstance().separateAndSend(list,p,null,f[0]=="_bbsexcmultisell");},100);return true;
+            case "_bbssell":
+                if(!Shown(p,f[1]))return false;
+                ThreadPool.schedule(()=>{if(p.isOnline()&&Sells(p))BuyList.Show(null,p,SHOP);},100);return true;
             case "_bbsteleport":
-                if(!towns.TryGetValue(f[1],out var to)||p.isMovementDisabled())return false;
-                Close(p);p.setInstanceId(0);p.teleToLocation(to.X,to.Y,to.Z,0,0);return true;
+                if(!CommunityBoardConfig.COMMUNITY_AVAILABLE_TELEPORTS.TryGetValue(f[1],out var to)||p.isMovementDisabled()||!Pay(p,CommunityBoardConfig.COMMUNITYBOARD_TELEPORT_PRICE))return false;
+                Close(p);p.P.InSevenSignsDungeon=false;p.setInstanceId(0);p.teleToLocation(to.getX(),to.getY(),to.getZ(),0,0);return true;
             case "_bbsbuff":
-                foreach(string one in f[1..^1])
-                    if(one.Split(',') is [var a,var b]&&int.TryParse(a,out int id)&&int.TryParse(b,out int level)&&buffs.TryGetValue(id,out int allowed)&&allowed==level&&SkillData.getInstance().getSkill(id,level) is {} skill)
-                        foreach(var on in p.Beast is {} beast?new Creature[]{p,beast}:[p])skill.applyEffects(p,on);
-                return Shown(p,f[^1]);
+                // Only blessings the page offers at that level: the client could ask for any.
+                string page=Framed(p,f[^1]);
+                var skills=f[1..^1].Where(one=>page.Contains("_bbsbuff;"+one+";")||page.Contains(";"+one+";")).Select(one=>one.Split(',')).Where(one=>one.Length==2&&int.TryParse(one[0],out int id)&&int.TryParse(one[1],out _)&&CommunityBoardConfig.COMMUNITY_AVAILABLE_BUFFS.Contains(id))
+                    .Select(one=>SkillData.getInstance().getSkill(int.Parse(one[0]),int.Parse(one[1]))).OfType<Skill>().ToArray();
+                if(skills.Length>0&&Pay(p,(long)CommunityBoardConfig.COMMUNITYBOARD_BUFF_PRICE*skills.Length))
+                    foreach(var skill in skills)foreach(var on in Cared(p))
+                    {
+                        skill.applyEffects(p,on);
+                        if(CommunityBoardConfig.COMMUNITYBOARD_CAST_ANIMATIONS)p.sendPacket(new MagicSkillUse(p,on,skill.getId(),skill.getLevel(),skill.getHitTime(),skill.getReuseDelay()));
+                    }
+                return page.Length>0&&Send(p,page);
             case "_bbsheal":
-                foreach(var on in p.Beast is {} beast?new Creature[]{p,beast}:[p]){on.setCurrentHp(on.getMaxHp());on.setCurrentMp(on.getMaxMp());}
-                p.sendMessage("You used heal!");return Shown(p,f[1]);
+                if(Pay(p,CommunityBoardConfig.COMMUNITYBOARD_HEAL_PRICE))
+                {
+                    foreach(var on in Cared(p)){on.setCurrentHp(on.getMaxHp());on.setCurrentMp(on.getMaxMp());}
+                    p.setCurrentCp(p.getMaxCp());p.sendMessage("You used heal!");
+                }
+                return Shown(p,f[1]);
+            case "_bbspremium":
+                if(!int.TryParse(f[1],out int days)||days is <1 or >30){p.sendMessage("Not enough currency!");return false;}
+                if(!Pay(p,(long)CommunityBoardConfig.COMMUNITY_PREMIUM_PRICE_PER_DAY*days,CommunityBoardConfig.COMMUNITY_PREMIUM_COIN_ID))return false;
+                Premium.Add(Premium.Key(p),days);p.sendMessage("You will now have premium status until "+Stamp(Premium.Until(Premium.Key(p)),"dd.MM.yyyy HH:mm")+".");return Shown(p,"premium/thankyou");
         }
         return false;
     }

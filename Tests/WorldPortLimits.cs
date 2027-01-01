@@ -12,6 +12,9 @@ internal static partial class WorldPortChecks
             Same((int.MaxValue,int.MinValue,0,-3),(Java.Int(1e20),Java.Int(-1e20),Java.Int(double.NaN),Java.Int(-3.9)),"as Java turns numbers");
             var t=TestWorld.With();var a=new Seat(t,"Anna",85,Steppe,123);Pass(t,500,a);
             var bow=Give(a,15912);bow.Enchant=50000;Give(a,9637,1000);UseIt(a,bow);Pass(t,1000,a);Check(bow.Worn,"worn");
+            Same(999999,a.World.getPAtk(),"no more than MaxPAtk");int most=PlayerConfig.MAX_PATK;PlayerConfig.MAX_PATK=int.MaxValue;
+            try
+            {
             Check(a.World.getPAtk()>1_000_000,"strength "+a.World.getPAtk());
             // What the staff's speed adds multiplies it once more: that is how it went over the edge.
             t.W.Activate();SkillData.getInstance().getSkill(7029,4)!.applyEffects(a.World,a.World);Same(int.MaxValue,a.World.getPAtk(),"as much as there is");a.Packets.Clear();a.Game.Refresh(a.Hero).Wait();a.Turn();
@@ -19,6 +22,8 @@ internal static partial class WorldPortChecks
             var prey=Put(t,20120,a.World,60);t.Run(500);a.Turn();double hp=prey.getCurrentHp();Fit(a);
             for(int i=0;i<60&&!prey.isDead();i++){if(i%10==0)a.Send(ClientPackets.ATTACK_REQUEST,prey.ObjectId,a.Hero.X,a.Hero.Y,a.Hero.Z,(byte)0);Pass(t,250,a);}
             Check(prey.isDead()||prey.getCurrentHp()<hp,$"blows of {strength} hurt");
+            }
+            finally{PlayerConfig.MAX_PATK=most;}
         });
         Add("Limits","twenty blessings and twelve songs, more with Divine Inspiration, the oldest go first",()=>
         {

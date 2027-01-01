@@ -3,12 +3,12 @@ using HighFiveQuests;
 /// <summary>What the list of servers says about this one, and whom it lets in (LoginServerThread).</summary>
 internal sealed class Reception
 {
-    /// <summary>As many connections as this server serves unless the staff wants another number.</summary>
+    /// <summary>As many connections as this server serves at least, whatever the staff wants.</summary>
     internal const int USUAL=32;
     const int DOWN=0,UP=1;
     static readonly string[] kinds=["Normal","Relax","Test","NoLabel","Restricted","Event","Free"];
     internal bool StaffOnly=GeneralConfig.SERVER_GMONLY;
-    internal int MaxPlayers=USUAL,Age=ServerConfig.SERVER_LIST_AGE,Kind=KindOf(Settings.Text("Server.ini","ServerListType","Free").Split(',',StringSplitOptions.TrimEntries));
+    internal int MaxPlayers=ServerConfig.MAXIMUM_ONLINE_USERS,Age=ServerConfig.SERVER_LIST_AGE,Kind=KindOf(Settings.Text("Server.ini","ServerListType","Free").Split(',',StringSplitOptions.TrimEntries));
     internal static int KindOf(IEnumerable<string> words)=>words.Select(w=>Array.FindIndex(kinds,k=>k.Equals(w,StringComparison.OrdinalIgnoreCase))).Where(i=>i>=0).Aggregate(0,(all,i)=>all|1<<i);
     internal static string NameOf(int kind)=>string.Join('+',kinds.Where((_,i)=>(kind>>i&1)!=0));
     internal bool Admits(int access,int playing)=>access>0||!StaffOnly&&playing<MaxPlayers;

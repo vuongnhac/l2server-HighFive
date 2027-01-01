@@ -59,7 +59,7 @@ internal static class Combat
         foreach(var e in from.Effects.Working(effect))if(e.Text("position","FRONT")==name)all*=1+e.Number("amount")/100;
         return all;
     }
-    static double Spread()=>1+(Rnd.nextDouble()*2-1)*.1;
+    static double Spread(bool on)=>on?1+(Rnd.nextDouble()*2-1)*.1:1;
 
     /// <summary>How the shield of the target does: 0 not at all, 1 it takes part of the blow, 2 all of it.</summary>
     internal static int Shield(Creature from,Creature to,bool critical)
@@ -79,7 +79,7 @@ internal static class Combat
     static double Armour(Creature from,Creature to,Skill? skill,int shield)
     {
         double def=to.getPDef();
-        if(shield==1)def+=to.Stat("sDef");
+        if(shield==1&&!PlayerConfig.ALT_GAME_SHIELD_BLOCKS)def+=to.Stat("sDef");
         if(Pvp(from,to))def*=to.Effects.Modify(skill==null?"pvpPhysDef":"pvpPhysSkillsDef",1);
         return Math.Max(1,def);
     }
@@ -94,7 +94,7 @@ internal static class Combat
         int near=resist?3:2;
         if(to is not Npc prey||!prey.isAttackable()||prey.isRaid()||prey.isRaidMinion()||from.asPlayer() is not {} hunter)return 1;
         int gap=to.getLevel()-hunter.getLevel();
-        if(gap<near||to.getLevel()<Rows(resist?"MinNPCLevelForMagicPenalty":"MinNPCLevelForDmgPenalty","78")[0])return 1;
+        if(gap<near||to.getLevel()<(resist?NpcConfig.MIN_NPC_LEVEL_MAGIC_PENALTY:NpcConfig.MIN_NPC_LEVEL_DMG_PENALTY))return 1;
         // As in Java the first entry is skipped for damage: two levels take the second one.
         var steps=Rows(row,usual);return steps[Math.Min(gap-near+1,steps.Length-1)];
     }
@@ -111,7 +111,8 @@ internal static class Combat
             damage*=2*from.Effects.Modify("critDmg",1)*Placed(from,side,"CriticalDamagePosition")*to.Effects.Modify("defCritDamage",1);
             damage+=from.Effects.Modify("critDmgAdd",0)*77/def+to.Effects.Modify("defCritDamageAdd",0);
         }
-        damage*=Traits.Blow(from,to)*Spread();
+        damage*=Traits.Blow(from,to)*Spread(skill==null?PlayerConfig.RANDOMIZE_AUTO_ATTACK_DAMAGE:PlayerConfig.RANDOMIZE_PHYSICAL_SKILL_DAMAGE);
+        if(shield>0&&PlayerConfig.ALT_GAME_SHIELD_BLOCKS)damage=Math.Max(0,damage-to.Stat("sDef"));
         if(skill!=null)damage*=from.Effects.Modify("physicalSkillPower",1);
         if(Pvp(from,to))damage*=from.Effects.Modify(skill==null?"pvpPhysDmg":"pvpPhysSkillsDmg",1);
         damage*=skill!=null?SkillGap(from,to):BlowGap(from,to,critical);
@@ -141,7 +142,7 @@ internal static class Combat
         double damage=77*power/def*sharp*Near(side)*(Pvp(from,to)?from.Effects.Modify("pvpPhysSkillsDmg",1):1)
             +from.Effects.Modify("critDmgAdd",0)*6.1*77/def+to.Effects.Modify("defCritDamageAdd",0);
         if(!backstab)damage*=Traits.OfWeapon(from,to);
-        return Math.Max(1,damage*Traits.General(from,to,skill.Trait,false)*Attribute(from,to,skill)*Spread()*SkillGap(from,to));
+        return Math.Max(1,damage*Traits.General(from,to,skill.Trait,false)*Attribute(from,to,skill)*Spread(PlayerConfig.RANDOMIZE_PHYSICAL_SKILL_DAMAGE)*SkillGap(from,to));
     }
     /// <summary>Whether a blow, or a skill of the body with a rate of its own, strikes a weak point.</summary>
     internal static bool Critical(Creature from,Creature to,Skill? skill)
@@ -176,6 +177,7 @@ internal static class Combat
             (to as Player)?.sendPacket(new SystemMessage(drain?M.YOU_RESISTED_C1_S_DRAIN:M.YOU_RESISTED_C1_S_MAGIC).addString(from.getName()));
         }
         else if(critical)damage*=(from.isPlayer()&&to.isPlayer()?2.5:3)*from.Effects.Modify("mCritPower",1);
+        if(!cubic&&damage>1)damage*=Spread(PlayerConfig.RANDOMIZE_MAGICAL_SKILL_DAMAGE);
         if(pvp)damage*=from.Effects.Modify(magic?"pvpMagicalDmg":"pvpPhysSkillsDmg",1);
         return Math.Max(1,damage*Attribute(from,to,skill)*SkillGap(from,to));
     }
@@ -244,10 +246,15 @@ internal static class Combat
     /// <summary>A hard blow breaks the concentration of someone casting a spell.</summary>
     internal static void Break(Creature to,double damage)
     {
-        if(!to.isCastingNow()||to.Launched||to.Casting is not {} spell||spell.Channelled||!spell.isMagic()||to.isRaid()||to.isInvul())return;
+        if(to.isRaid()||to.isInvul())return;
+        bool spell=PlayerConfig.ALT_GAME_CANCEL_CAST&&to.isCastingNow()&&!to.Launched&&to.Casting is {Channelled:false} cast&&cast.isMagic();
+        bool draw=PlayerConfig.ALT_GAME_CANCEL_BOW&&to.StrikesUntil>GameWorld.Now&&Traits.Arm(to)=="BOW";
+        if(!spell&&!draw)return;
         int calm=(int)(to is Npc n?n.T.Men:to.Stat("MEN"));
         double rate=to.Effects.Modify("cancel",15+Math.Sqrt(13*damage)-(GearData.Bonus("MEN",calm)*100-100));
-        if(Rnd.get(100)<Math.Clamp(rate,1,99))to.abortCast();
+        if(Rnd.get(100)>=Math.Clamp(rate,1,99))return;
+        if(spell)to.abortCast();
+        if(draw&&to is Player archer){archer.sendPacket(ActionFailed.STATIC_PACKET);archer.sendPacket(M.YOUR_ATTACK_HAS_FAILED);}
     }
     /// <summary>What an ordinary blow gives back to both sides once it has struck: thorns, life and mana taken.</summary>
     internal static void Aftermath(Creature from,Creature to,double damage)
@@ -269,7 +276,9 @@ internal static class Combat
             return (0,false,MISSED);
         }
         bool critical=Critical(from,to,null);int shield=Shield(from,to,critical);
-        return (Java.Int(Physical(from,to,null,critical,shield)),critical,(critical?32:0)|(shield>0?SHIELDED:0));
+        double damage=Physical(from,to,null,critical,shield);
+        if(PlayerConfig.CALCULATE_DISTANCE_BOW_DAMAGE&&Traits.Arm(from) is "BOW" or "CROSSBOW")damage*=from.calculateDistance3D(to)/4000+.8;
+        return (Java.Int(damage),critical,(critical?32:0)|(shield>0?SHIELDED:0));
     }
     internal static void AutoAttack(Creature from,Creature to)
     {

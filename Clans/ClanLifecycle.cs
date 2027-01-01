@@ -32,6 +32,7 @@ internal sealed partial class ClanRegistry
         var member=c.Online.Values.FirstOrDefault(m=>m.Name.Equals(name[1],StringComparison.OrdinalIgnoreCase));
         if(member==null||member==p||member.P.AcademyMember)return "Invalid successor.";
         if(c.Successor!=0)return "9000-07-in-progress.htm";
+        if(HighFiveWorld.PlayerConfig.ALT_CLAN_LEADER_INSTANT_ACTIVATION)return Succeed(c,member.getObjectId())?"9000-07-success.htm":"Invalid successor.";
         c.Successor=member.getObjectId();return "9000-07-success.htm";
     }
     internal void ApplyLeadershipRequests()

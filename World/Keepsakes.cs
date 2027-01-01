@@ -28,6 +28,7 @@ namespace HighFiveWorld
         static long Unix(long tick)=>GameWorld.Millis+tick-GameWorld.Now;
         internal static void Store(Player p,bool buffs=true)
         {
+            if(PlayerConfig.STORE_RECIPE_SHOPLIST)p.P.Workshop=new(p.Shelf.Crafts);
             if(!PlayerConfig.STORE_SKILL_COOLTIME)return;
             var kept=new Keepsake{Rests=p.Waits().ToDictionary(w=>w.Id,w=>Unix(w.Until))};
             if(buffs)
@@ -43,11 +44,13 @@ namespace HighFiveWorld
         }
         internal static void Restore(Player p)
         {
+            if(PlayerConfig.STORE_RECIPE_SHOPLIST)foreach(var (id,price) in p.P.Workshop)if(p.P.Recipes.Contains(id))p.Shelf.Crafts.TryAdd(id,price);
             if(!PlayerConfig.STORE_SKILL_COOLTIME)return;
             long now=GameWorld.Millis;
             foreach(var (id,until) in p.P.ItemRests)if(until-now>LEAST)p.Desk.Wait(id,GameWorld.Now+until-now);
             p.P.ItemRests.Clear();
             if(!p.P.Keepsakes.Remove(p.P.ClassIndex,out var kept))return;
+            p.Waking=true;
             foreach(var (id,until) in kept.Rests)if(until-now>LEAST)p.Wait(id,GameWorld.Now+until-now);
             if(!p.isDead())
                 foreach(var b in kept.Buffs)
@@ -56,6 +59,7 @@ namespace HighFiveWorld
                         p.Effects.Add(new(p,p,s,b.Seconds<0?long.MaxValue:GameWorld.Now+b.Seconds*1000L));
                         if(s.Effects.FirstOrDefault(e=>e.Name=="Transformation") is {} form)p.transform(form.Int("id"),b.Seconds);
                     }
+            p.Waking=false;
             if(p.Resting().Any())p.Post(p.CoolTime());
         }
         /// <summary>A character takes up another class. Its waits go with the old one, except those of heroes and nobles, which belong to the character.</summary>

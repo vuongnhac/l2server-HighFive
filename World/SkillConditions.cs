@@ -5,13 +5,11 @@ namespace HighFiveWorld;
 /// <summary>What has to be true before a skill can be used, or for a passive one to count (handlers/skillconditions).</summary>
 internal static class SkillConditions
 {
-    /// <summary>A corpse about to vanish can no longer be worked on.</summary>
-    const int FRESH=2000;
     internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string,int> Unknown=[];
     /// <summary>The first condition not met, null when all are. Tells the player why, as each condition does.</summary>
     internal static string? Fails(Creature who,Skill skill,Creature target)
     {
-        if(skill.Conditions.Length==0||who.isGM())return null;
+        if(skill.Conditions.Length==0||who.isGM()&&!GeneralConfig.GM_SKILL_RESTRICTION)return null;
         foreach(var c in skill.Conditions)
         {
             if(Met(who,skill,target,c))continue;
@@ -125,7 +123,7 @@ internal static class SkillConditions
         {
             if(n.Spoiler==0){p.sendPacket(M.SWEEPER_FAILED_TARGET_NOT_SPOILED);continue;}
             can=Rewards.Spoiled(p,n,true);
-            if(can&&n.CorpseLeft<FRESH){p.sendPacket(M.THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED);can=false;}
+            if(can&&n.CorpseLeft<NpcConfig.CORPSE_CONSUME_SKILL_ALLOWED_TIME_BEFORE_DECAY){p.sendPacket(M.THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED);can=false;}
             if(can&&n.Sweep is {} loot&&!Rewards.Room(p,loot,true))can=false;
         }
         return can;

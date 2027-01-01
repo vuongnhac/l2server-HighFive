@@ -289,6 +289,8 @@ internal static class AutoPlay
         if(!p.Hunting.On)return "You need to enable auto play before exiting.";
         if(p.Vessel!=null||p.isInsideZone(ZoneId.PEACE)){p.sendPacket(M.YOU_MAY_NOT_LOG_OUT_FROM_THIS_LOCATION);return "You may not log out from this location.";}
         if(p.InstanceId!=0)return "You cannot enter offline play inside an instance.";
+        int usual=Premium.Has(p)&&DualboxCheckConfig.DUALBOX_CHECK_MAX_OFFLINEPLAY_PREMIUM_PER_IP>0?DualboxCheckConfig.DUALBOX_CHECK_MAX_OFFLINEPLAY_PREMIUM_PER_IP:DualboxCheckConfig.DUALBOX_CHECK_MAX_OFFLINEPLAY_PER_IP;
+        if(p.Address.Length>0&&DualboxCheckConfig.Most(usual,p.Address) is {} most&&GameWorld.Current.Everyone.Count(o=>o.Hunts&&o.Detached&&o.Address==p.Address)>=most)return $"Only {most} offline players allowed per IP.";
         return p.isRegisteredOnEvent()?"Cannot use this command while registered on an event.":null;
     }
     internal static bool AskToStay(Player p)

@@ -241,12 +241,12 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                             case ExClientPackets.REQUEST_EX_2ND_PASSWORD_VERIFY or ExClientPackets.REQUEST_EX_2ND_PASSWORD_REQ:break;
                             case ExClientPackets.REQUEST_GOTO_LOBBY when me.World==null:await Characters();break;
                             case ExClientPackets.REQUEST_KEY_MAPPING when me.Hero!=null:
-                                byte[] mapping=me.Hero.Mapping??[];
+                                byte[] mapping=HighFiveWorld.PlayerConfig.STORE_UI_SETTINGS?me.Hero.Mapping??[]:[];
                                 await Send(Extended(ServerPackets.EX_UI_SETTING,mapping.Length,mapping));break;
                             case ExClientPackets.REQUEST_SAVE_KEY_MAPPING when me.Hero!=null:
                                 int size=r.ReadInt32();
                                 if(size<0||size>8192||size!=bytes.Length-7)throw new InvalidDataException();
-                                me.Hero=me.Hero with {Mapping=r.ReadBytes(size)};break;
+                                if(HighFiveWorld.PlayerConfig.STORE_UI_SETTINGS)me.Hero=me.Hero with {Mapping=r.ReadBytes(size)};break;
                             default:
                                 if(me.World==null)await Send([31]);
                                 else await Dispatch(w=>{if(!w.Extension(me.Hero!,extension,r))w.Actor.Outbox.Enqueue([31]);return Task.CompletedTask;});
@@ -271,6 +271,11 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                         var heroes=realm.Heroes(name);
                         if((uint)slot>=heroes.Length||heroes[slot].DeleteAt!=0){await Send([31]);break;}
                         if(HighFiveWorld.Penalties.Barred(name,heroes[slot].Id)){await Send(Packets.LeaveWorld());return;}
+                        byte[]? crowded;lock(realm.gate)crowded=HighFiveWorld.Factions.Crowded(heroes[slot].Progress.Faction)?HighFiveWorld.Factions.Refusal(heroes[slot].Progress.Faction):null;
+                        if(crowded!=null){await Send(crowded);break;}
+                        string from=((s as NetworkStream)?.Socket.RemoteEndPoint as IPEndPoint)?.Address.ToString()??"";
+                        lock(realm.gate)crowded=from.Length>0?HighFiveWorld.Doorway.Crowded(from):null;
+                        if(crowded!=null){await Send(crowded);break;}
                         // Whoever stayed behind comes back as the saved character.
                         lock(realm.gate)stayers.End(heroes[slot].Id);
                         me.Hero=realm.Heroes(name)[slot];
@@ -300,6 +305,10 @@ internal sealed class Server(Realm realm,int loginPort=2106,int gamePort=7777)
                     case ClientPackets.MOVE_TO_LOCATION when me.Hero!=null:
                         if(me.World==null||me.World.Dead||me.World.Rooted||me.World.Bound){await Send([31]);break;}
                         int x=r.ReadInt32(),y=r.ReadInt32(),z=r.ReadInt32();
+                        // The last number says whether the mouse led the way.
+                        if(!HighFiveWorld.PlayerConfig.ENABLE_KEYBOARD_MOVEMENT&&bytes.Length>=29&&BitConverter.ToInt32(bytes,25)==0){await Send([31]);break;}
+                        if(HighFiveWorld.PlayerConfig.PLAYER_MOVEMENT_BLOCK_TIME>0&&me.World.Avatar is {} listener&&!listener.isGM()&&listener.StillUntil>HighFiveWorld.GameWorld.Now)
+                        {await Dispatch(_=>{listener.sendPacket(SystemMessageId.YOU_CANNOT_MOVE_WHILE_SPEAKING_TO_AN_NPC_ONE_MOMENT_PLEASE);listener.Post([31]);return Task.CompletedTask;});break;}
                         if(me.World.Avatar is {Leaps:3} artist){await Dispatch(_=>{HighFiveWorld.Admin.Corner(artist,x,y,z);artist.Post([31]);return Task.CompletedTask;});break;}
                         if(me.World.Avatar is {Leaps:>0} staff){await Dispatch(w=>{if(staff.Leaps==1)staff.Leaps=0;staff.teleToLocation(x,y,z);return Task.CompletedTask;});break;}
                         me.World.Stop();

@@ -17,7 +17,7 @@ internal sealed class Q00350_EnhanceYourWeapon : Quest
             if(!rules.TryGetValue(id,out var table))rules[id]=table=[];
             foreach(var d in mob.Elements("detail"))
             {
-                var rule=new Rule((int?)d.Attribute("chance")??5,(bool?)d.Attribute("skill")??false,(string?)d.Attribute("absorbType")??"LAST_HIT");
+                var rule=new Rule((int)Math.Min(100,((int?)d.Attribute("chance")??5)*HighFiveWorld.PlayerConfig.SOUL_CRYSTAL_CHANCE_MULTIPLIER),(bool?)d.Attribute("skill")??false,(string?)d.Attribute("absorbType")??"LAST_HIT");
                 var levels=d.Attribute("maxLevel") is {} max?Enumerable.Range(0,(int)max+1):d.Attribute("levelList")!.Value.Split(',').Select(int.Parse);
                 foreach(int level in levels)table[level]=rule;
             }

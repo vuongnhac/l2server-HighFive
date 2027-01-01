@@ -77,8 +77,9 @@ internal static class PledgeSkills
         if(!p.isClanLeader()||p.getClan() is not {} c||c.Level<s.getGetLevel()||c.PledgeSkills.GetValueOrDefault(s.getSkillId())+1!=s.getSkillLevel())return;
         int cost=s.getLevelUpSp();
         if(c.Reputation<cost){p.sendPacket(M.THE_ATTEMPT_TO_ACQUIRE_THE_SKILL_HAS_FAILED_BECAUSE_OF_AN_INSUFFICIENT_CLAN_REPUTATION_SCORE);Show(p);return;}
-        if(s.getRequiredItems().Any(i=>p.P.Bag.GetValueOrDefault(i.Id)<i.Count)){p.sendPacket(M.YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL);Show(p);return;}
-        foreach(var i in s.getRequiredItems())
+        var needed=PlayerConfig.LIFE_CRYSTAL_NEEDED?s.getRequiredItems():[];
+        if(needed.Any(i=>p.P.Bag.GetValueOrDefault(i.Id)<i.Count)){p.sendPacket(M.YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL);Show(p);return;}
+        foreach(var i in needed)
         {
             p.destroyItemByItemId(ItemProcessType.FEE,i.Id,i.Count,null,false);
             p.sendPacket(new SystemMessage(M.S2_S1_HAS_DISAPPEARED).addItemName(i.Id).addLong(i.Count));

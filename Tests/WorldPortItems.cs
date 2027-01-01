@@ -182,7 +182,7 @@ internal static partial class WorldPortChecks
             var t=TestWorld.With();var a=new Seat(t,"Magda",80,Field,10);var foe=Put(t,20432,Field,100);Pass(t,1000,a);
             var w=Give(a,6366);UseIt(a,w);Check(w.Worn,"staff");var shot=Give(a,3952,20);UseIt(a,shot);Check((w.Shots&Shots.BLESSED)!=0,"loaded");
             var bolt=SkillData.getInstance().getSkill(1177,1)!;double Hit(int k){a.World.Boost=(false,k);double v=Combat.Magical(a.World,foe,bolt,false);a.World.Boost=(false,1);return v;}
-            /* now and then a spell is resisted */double Full(int k)=>Enumerable.Range(0,20).Max(_=>Hit(k));Check(Math.Abs(Full(4)/Full(1)-2)<.01,"square root of four");
+            /* now and then a spell is resisted */double Full(int k)=>Enumerable.Range(0,20).Max(_=>Hit(k));Tuned(typeof(PlayerConfig),"Player.ini",()=>Check(Math.Abs(Full(4)/Full(1)-2)<.01,"square root of four"),("RandomizeMagicalSkillDamage","False"));
             Shots.Empowered(a.World,bolt,()=>Same(4,a.World.Boost.Spirit,"charge at work"));Same(0,w.Shots&Shots.BLESSED,"spent");Same(1,a.World.Boost.Spirit,"over");
         });
         Add("ItemShots","old spells of a high caster land unless they are measured by their own level",()=>
@@ -363,7 +363,7 @@ internal static partial class WorldPortChecks
         for(int part=0;part<4;part++)
         {
             int seed=1000+part;
-            Add("PacketStorm","random requests never break the session, copy items or make adena, seed "+seed,()=>Storm(seed));
+            Add("PacketStorm","random requests never break the session, copy items or make adena, seed "+seed,()=>Tuned(typeof(PrivateStoreRangeConfig),"Custom/PrivateStoreRange.ini",()=>Storm(seed),("ShopMinRangeFromPlayer","0"),("ShopMinRangeFromNpc","0")));
         }
     }
     /// <summary>Two characters send every item, trade and mail request with values that are often almost right.</summary>

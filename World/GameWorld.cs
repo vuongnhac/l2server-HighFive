@@ -36,6 +36,8 @@ internal sealed class WorldSave
     public Dictionary<int,HallRecord> Halls {get;set;}=[];
     public List<HallAuction> HallAuctions {get;set;}=[];
     public ManorRecord? Manor {get;set;}
+    /// <summary>What lies on the ground, when it is to outlast a restart.</summary>
+    public List<GroundRecord> Ground {get;set;}=[];
     public Dictionary<int,int> SwordTreasury {get;set;}=[];
 
     /// <summary>Names pets already carry, by the kind of their collar.</summary>
@@ -58,6 +60,10 @@ internal sealed class WorldSave
     public List<HunterRecord> OfflineHunters {get;set;}=[];
     /// <summary>Until when an account or character has better rates, in unix milliseconds.</summary>
     public Dictionary<string,long> Premium {get;set;}=[];
+    /// <summary>Gear whose look an account or character may use.</summary>
+    public Dictionary<string,HashSet<int>> Looks {get;set;}=[];
+    /// <summary>Who was reported as a bot, by whom and when.</summary>
+    public Dictionary<int,Dictionary<int,long>> BotReports {get;set;}=[];
     /// <summary>NPCs the staff placed for good.</summary>
     public List<PlacedNpc> Placed {get;set;}=[];
     /// <summary>Points for raid bosses, by character and boss.</summary>
@@ -121,7 +127,7 @@ internal sealed class GameWorld
     internal GameWorld Start(Func<Type,bool>? only=null)
     {
         Current=this;
-        foreach(var type in ScriptTypes.Where(t=>only==null||only(t)))
+        foreach(var type in ScriptTypes.Where(t=>only==null?(GeneralConfig.ENABLE_BLOCK_CHECKER_EVENT||t!=typeof(HandysBlockCheckerEvent))&&!DevelopmentConfig.NO_QUESTS:only(t)))
         {
             WorldScript.Raise(type,s=>Scripts[s.getName()]=s);
         }
@@ -130,7 +136,7 @@ internal sealed class GameWorld
         // Shops, warehouses, trainers and gatekeepers answer to everyone, so they stand in the shared world too.
         if(only==null)
         {
-            foreach(var type in Zone.Types.Values.Where(t=>Stewards.Kinds.Contains(t.Kind)||t.Kind is "Merchant" or "Warehouse" or "Fisherman" or "PetManager" or "Teleporter" or "Trainer" or "Artefact" or "OlympiadManager" or "BroadcastingTower" or "DawnPriest" or "DuskPriest" or "SignsPriest" or "FestivalGuide" or "DungeonGatekeeper" or "RaceManager" or "UCManager" or "UCHelper" or "KrateisCubeManager" or "KrateisMatchManager"))Events.Claim(type.Id);
+            foreach(var type in Zone.Types.Values.Where(t=>Stewards.Kinds.Contains(t.Kind)||t.Kind is "Merchant" or SchemeBuffer.KIND or "Warehouse" or "Fisherman" or "PetManager" or "Teleporter" or "Trainer" or "Artefact" or "OlympiadManager" or "BroadcastingTower" or "DawnPriest" or "DuskPriest" or "SignsPriest" or "FestivalGuide" or "DungeonGatekeeper" or "RaceManager" or "UCManager" or "UCHelper" or "KrateisCubeManager" or "KrateisMatchManager"))Events.Claim(type.Id);
             foreach(int id in Henna.Artists)Events.Claim(id);
             foreach(int id in ItemAuctions.Own.Brokers)Events.Claim(id);Service<Daily>();
         }
@@ -140,7 +146,7 @@ internal sealed class GameWorld
         foreach(var type in Zone.Types.Values)if(!Events.Claimed.Contains(type.Id)&&type.Packs.Values.Any(p=>p.Any(m=>Events.Claimed.Contains(m.Id))))Events.Claim(type.Id);
         // Kinds that stand somewhere only when the settings ask for them.
         if(only==null&&FakePlayersConfig.FAKE_PLAYERS_ENABLED)foreach(var type in Zone.Types.Values.Where(t=>t.Look!=null))Events.Claim(type.Id);
-        SpawnData.getInstance().Populate();
+        if(!DevelopmentConfig.NO_SPAWNS)SpawnData.getInstance().Populate();
         Service<DayAndNight>().Open();
         Service<IslandPopulation>().Open();
         if(only==null)foreach(var fort in FortManager.getInstance().getForts())fort.Populate();
@@ -154,9 +160,11 @@ internal sealed class GameWorld
         if(only==null&&GeneralConfig.CHAR_DATA_STORE_INTERVAL>0)ThreadPool.scheduleAtFixedRate(()=>{foreach(var p in Everyone)Keepsakes.Store(p);},GeneralConfig.CHAR_DATA_STORE_INTERVAL,GeneralConfig.CHAR_DATA_STORE_INTERVAL);
         if(only==null&&OlympiadConfig.OLYMPIAD_ENABLED)Service<Olympiad>().Open();
         foreach(var one in Save.Placed)Guard(()=>Placing.Raise(one));
+        Guard(GroundKeeper.Open);
         if(only==null){Service<SignsKeeper>().Open();Mercenaries.Own.Open();Service<FishingContest>().Open();Lottery.Own.Open();MonsterRace.Own.Open();CubeHall.Own.Open();Coliseum.Own.Open();}
         foreach(var e in Scripts.Values.OfType<LongTimeEvent>())Guard(e.Open);
         Bulletins.Start();
+        if(only==null)Guard(Service<Restarts>().Open);
         return this;
     }
     internal static readonly Type[] ScriptTypes=typeof(WorldScript).Assembly.GetTypes().Where(t=>t.IsSubclassOf(typeof(WorldScript))&&!t.IsAbstract&&!t.IsNested&&t.GetCustomAttribute<HelperScript>()==null)
@@ -195,9 +203,9 @@ internal sealed class GameWorld
             if(p.Looked!=Cell(p.X,p.Y))See(p);
         }
         if(now>=nextSight){nextSight=now+500;foreach(var p in players.Values.ToArray())See(p);Events.LookAround();}
-        foreach(var p in players.Values.ToArray()){p.SyncForm();ItemDesk.Upkeep(p);PetRides.Tick(p);if(p.Beast is {} s)Guard(s.Keep);}
+        foreach(var p in players.Values.ToArray()){p.SyncForm();ItemDesk.Upkeep(p);Wardrobe.Watch(p);PetRides.Tick(p);Lungs.Tick(p);if(p.Beast is {} s)Guard(s.Keep);}
         if(now>=nextPost){nextPost=now+10000;Guard(Mail.Sweep);}
-        if(now>=nextWatch){nextWatch=now+1000;Guard(Penalties.Watch);}
+        if(now>=nextWatch){nextWatch=now+1000;Guard(Penalties.Watch);Guard(Doorway.Watch);}
         Service<Vessels>().Tick(now);
         var active=Active();
         foreach(var n in active)
@@ -205,6 +213,7 @@ internal sealed class GameWorld
             if(!n.Present)continue;
             n.Walk(now);
             if(n.Present&&!n.isDead()&&n.Thinks)Guard(()=>n.getAI().Think(now));
+            if(n.Present)n.Fidget(now);
         }
         foreach(var c in Fighters())c.Effects.Tick(now);
         if(now>=nextRegen)
@@ -213,8 +222,8 @@ internal sealed class GameWorld
             foreach(var n in active)
             {
                 if(n.isDead()||!n.Present||n.RegenStopped)continue;
-                if(n.getCurrentHp()<n.getMaxHp()&&n.Stat("regHp")>0)n.setCurrentHp(n.getCurrentHp()+n.Stat("regHp")*(n.isRaid()?NpcConfig.RAID_HP_REGEN_MULTIPLIER:PlayerConfig.HP_REGEN_MULTIPLIER));
-                if(n.getCurrentMp()<n.getMaxMp())n.setCurrentMp(n.getCurrentMp()+n.Stat("regMp")*(n.isRaid()?NpcConfig.RAID_MP_REGEN_MULTIPLIER:PlayerConfig.MP_REGEN_MULTIPLIER));
+                if(n.getCurrentHp()<n.getMaxHp()&&n.Stat("regHp")>0)n.setCurrentHp(n.getCurrentHp()+n.Stat("regHp")*(n.isRaid()?NpcConfig.RAID_HP_REGEN_MULTIPLIER:PlayerConfig.HP_REGEN_MULTIPLIER)*(n is Pet?NpcConfig.PET_HP_REGEN_MULTIPLIER:1));
+                if(n.getCurrentMp()<n.getMaxMp())n.setCurrentMp(n.getCurrentMp()+n.Stat("regMp")*(n.isRaid()?NpcConfig.RAID_MP_REGEN_MULTIPLIER:PlayerConfig.MP_REGEN_MULTIPLIER)*(n is Pet?NpcConfig.PET_MP_REGEN_MULTIPLIER:1));
             }
         }
         if(SaveRequested){SaveRequested=false;Realm?.SaveWorld();}
@@ -287,7 +296,7 @@ internal sealed class GameWorld
         InstanceManager.getInstance().Returned(p);ZoneManager.getInstance().Revalidate(p);
         Players.Raise(EventType.ON_PLAYER_LOGIN,p,new OnPlayerLogin(p));
         See(p);Show(p);Friends.Presence(p,true);Mail.Entered(p);if(p.P.Macros.Count>0)Macros.Send(p);
-        Keepsakes.Restore(p);PetCalls.Return(p);Audience.Entered(p);Boards.Entered(p);Access.Entered(p);StaffSkills.Entered(p);PvpColours.Update(p);Bulletins.Entered(p);RunningEvents.Entered(p);Esteem.Entered(p);Nevit.Entered(p);ClanHallTable.Entered(p);Curses.Entered(p);SignsKeeper.Entered(p);Rift.Entered(p);Festival.Discard(p);FortFlags.Lost(p);Premium.Entered(p);Couples.Entered(p);Voiced.Entered(p);AutoPlay.Entered(p);p.Recover();
+        Keepsakes.Restore(p);PetCalls.Return(p);Audience.Entered(p);Boards.Entered(p);Access.Entered(p);StaffSkills.Entered(p);PvpColours.Update(p);Bulletins.Entered(p);RunningEvents.Entered(p);Esteem.Entered(p);Nevit.Entered(p);ClanHallTable.Entered(p);Curses.Entered(p);SignsKeeper.Entered(p);Rift.Entered(p);Festival.Discard(p);FortFlags.Lost(p);Premium.Entered(p);Couples.Entered(p);Voiced.Entered(p);Factions.Entered(p);AutoPlay.Entered(p);Doorway.Entered(p);p.Recover();
         if(p.P.Dimensional.Count>0)p.Post(Packets.ExNotifyPremiumItem());
         if(p.getClan() is {} clan)p.Post(PledgeSkills.List(clan));
         return p;

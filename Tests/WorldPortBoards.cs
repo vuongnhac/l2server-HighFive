@@ -54,7 +54,7 @@ internal static partial class WorldPortChecks
             try
             {
                 Check(Board(a,"_bbshome").Length>100,"home");a.World.setCurrentHp(1);Board(a,"_bbsheal;home");Same(a.World.getMaxHp(),(int)a.World.getCurrentHp(),"healed");
-                Board(a,"_bbsbuff;1204,2;1040,3;home");Check(a.World.isAffectedBySkill(1040)&&!a.World.isAffectedBySkill(1204),"only what is on the list");
+                Board(a,"_bbsbuff;1204,2;1040,3;buffer/main");Check(a.World.isAffectedBySkill(1040)&&!a.World.isAffectedBySkill(1204),"only what is on the list");
                 Check(Board(a,"_bbs_search_item Bone").Contains("_bbs_search_drop"),"items");Check(Board(a,"_bbs_search_drop 1864 1").Contains("%"),"droppers");
                 a.World.doDie(null);Check(!Obeyed(a,ClientPackets.REQUEST_BYPASS_TO_SERVER,"_bbsteleport;Aden"),"not when dead");a.World.doRevive();Pass(t,2_000,a);Check(Obeyed(a,ClientPackets.REQUEST_BYPASS_TO_SERVER,"_bbsteleport;Aden"),"away");Pass(t,1000,a);Check(Near(a.World,147450,27064,200),"aden");
             }

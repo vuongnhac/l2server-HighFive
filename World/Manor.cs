@@ -76,7 +76,7 @@ internal sealed class CastleManorManager
         else if(hour==GeneralConfig.ALT_MANOR_REFRESH_TIME&&min>=GeneralConfig.ALT_MANOR_REFRESH_MIN&&min<ready)mode=ManorMode.MAINTENANCE;
         else mode=ManorMode.APPROVED;
         scheduleModeChange();
-        ThreadPool.scheduleAtFixedRate(()=>GameWorld.Current.SaveRequested=true,7200000,7200000);
+        if(!GeneralConfig.ALT_MANOR_SAVE_ALL_ACTIONS&&GeneralConfig.ALT_MANOR_SAVE_PERIOD_RATE*3600000L is >0 and var often)ThreadPool.scheduleAtFixedRate(()=>GameWorld.Current.SaveRequested=true,often,often);
     }
     void scheduleModeChange()
     {

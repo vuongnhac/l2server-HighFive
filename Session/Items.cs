@@ -39,6 +39,8 @@ internal sealed class ItemStack
     /// <summary>What the client shows of lottery and race tickets (Java customType1 and customType2).</summary>
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Kind1 {get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Kind2 {get;set;}
+    /// <summary>The item whose look it wears (Java transmogId).</summary>
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Look {get;set;}
     /// <summary>Paperdoll position, -1 in the bag.</summary>
     public int Slot {get;set;}=-1;
     /// <summary>The cell of the bag window the player put it in. Worn and newly received items have none, as in Java.</summary>

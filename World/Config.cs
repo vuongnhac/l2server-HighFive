@@ -14,6 +14,10 @@ internal static class AerialCleftConfig
 internal static class FeatureConfig
 {
     static FeatureConfig()=>Settings.Fill(typeof(FeatureConfig));
+    public static int TAKE_FORT_POINTS=200,LOOSE_FORT_POINTS=0,TAKE_CASTLE_POINTS=1500,LOOSE_CASTLE_POINTS=3000,CASTLE_DEFENDED_POINTS=750,HERO_POINTS=1000,ROYAL_GUARD_COST=5000,KNIGHT_UNIT_COST=10000;
+    /// <summary>What a clan gains when one of its students graduates: most for who joined young, least for who joined late.</summary>
+    public static int JOIN_ACADEMY_MIN_REP_SCORE=190,JOIN_ACADEMY_MAX_REP_SCORE=650;
+    public static int BLOODALLIANCE_POINTS=500,BLOODOATH_POINTS=200,KNIGHTSEPAULETTE_POINTS=20;
     public static bool ALLOW_MOUNTS_DURING_SIEGE=false;
     public static bool ALT_SEVENSIGNS_OPEN_CATACUMBS=false,ALT_SEVENSIGNS_OPEN_NECROPOLIS=false,ALT_GAME_CASTLE_DAWN=true,ALT_GAME_CASTLE_DUSK=true,ALT_STRICT_SEVENSIGNS=true;
     public static int ALT_FESTIVAL_MIN_PLAYER=5,ALT_MAXIMUM_PLAYER_CONTRIB=1000000,SSQ_JOIN_DAWN_ADENA_FEE=50000,FESTIVAL_WIN_POINTS=200;
@@ -156,6 +160,8 @@ internal static class FeatureConfig
 internal static class DualboxCheckConfig
 {
     static DualboxCheckConfig()=>Read();
+    public static int DUALBOX_CHECK_MAX_PLAYERS_PER_IP=0,DUALBOX_CHECK_MAX_OLYMPIAD_PARTICIPANTS_PER_IP=0,DUALBOX_CHECK_MAX_OFFLINEPLAY_PER_IP=0,DUALBOX_CHECK_MAX_OFFLINEPLAY_PREMIUM_PER_IP=0;
+    public static bool DUALBOX_COUNT_OFFLINE_TRADERS=false;
     static void Read()
     {
         Settings.Fill(typeof(DualboxCheckConfig));known.Clear();
@@ -170,7 +176,45 @@ internal static class DualboxCheckConfig
 internal static class GeneralConfig
 {
     static GeneralConfig()=>Settings.Fill(typeof(GeneralConfig));
+    public static bool GM_DEBUG_HTML_PATHS=true;
+    public static bool BOTREPORT_ENABLE=false,BOTREPORT_ALLOW_REPORTS_FROM_SAME_CLAN_MEMBERS=false;
+    public static string BOTREPORT_RESETPOINT_HOUR="00:00";
+    public static int BOTREPORT_REPORT_DELAY=1800000;
+    internal static (int Hour,int Minute) ReportReset=>BOTREPORT_RESETPOINT_HOUR.Split(':') is [var h,var m]&&int.TryParse(h,out int hour)&&int.TryParse(m,out int minute)&&hour is >=0 and <24&&minute is >=0 and <60?(hour,minute):(0,0);
+    /// <summary>Whether the staff has to meet the conditions of items and skills like everybody else.</summary>
+    public static bool GM_ITEM_RESTRICTION=true,GM_SKILL_RESTRICTION=true;
+    public static bool EVERYBODY_HAS_ADMIN_RIGHTS=false,GM_HERO_AURA=false,GM_ANNOUNCER_NAME=false,USE_SUPER_HASTE_AS_GM_SPEED=false,SKILL_CHECK_GM=true;
+    public static bool ALLOW_WEAR=true,RESTORE_PLAYER_INSTANCE=false,ALLOW_SUMMON_IN_INSTANCE=false,ALLOW_WATER=true,ALLOW_RENTPET=false,SERVER_NEWS=false;
+    public static int WEAR_DELAY=5,BOAT_BROADCAST_RADIUS=20000,BOOKMARK_CONSUME_ITEM_ID=-1;
+    /// <summary>Hours between two stores of the manor, unless every deed is stored at once.</summary>
+    public static int ALT_MANOR_SAVE_PERIOD_RATE=2;
+    public static bool ALT_MANOR_SAVE_ALL_ACTIONS=false;
+    public static bool ALT_ITEM_AUCTION_ENABLED=true;
+    /// <summary>Milliseconds by which late bids go on moving the end of an auction.</summary>
+    public static int ALT_ITEM_AUCTION_TIME_EXTENDS_ON_BID=0;
+    public static bool ONLY_GM_ITEMS_FREE=true,JAIL_IS_PVP=false,ENABLE_BLOCK_CHECKER_EVENT=false,HELLBOUND_WITHOUT_QUEST=false,CORRECT_PRICES=true,DEBUFF_DURATION_USES_RESISTS=true;
+    public static bool ENABLE_PRIME_SHOP=false;
+    /// <summary>The item the prime shop takes, or -1 for the points of the account.</summary>
+    public static int PRIME_SHOP_ITEM_ID=-1;
+    /// <summary>Seconds between two gestures of somebody who has nothing to do. Zero for the highest turns them off.</summary>
+    public static int MIN_NPC_ANIMATION=5,MAX_NPC_ANIMATION=60,MIN_MONSTER_ANIMATION=5,MAX_MONSTER_ANIMATION=60;
+    public static bool DESTROY_DROPPED_PLAYER_ITEM=false,DESTROY_EQUIPABLE_PLAYER_ITEM=false,DESTROY_ALL_ITEMS=false,MULTIPLE_ITEM_DROP=true;
+    /// <summary>Whether what lies on the ground outlasts a restart, and the milliseconds between two saves of it.</summary>
+    public static bool SAVE_DROPPED_ITEM=false,EMPTY_DROPPED_ITEM_TABLE_AFTER_LOAD=false,CLEAR_DROPPED_ITEM_TABLE=false;
+    public static int SAVE_DROPPED_ITEM_INTERVAL=3600000;
     public static bool SERVER_GMONLY=false;
+    public static bool GM_STARTUP_BUILDER_HIDE=true,GM_STARTUP_INVULNERABLE=true,GM_STARTUP_INVISIBLE=true,GM_STARTUP_SILENCE=false,GM_STARTUP_AUTO_LIST=false,GM_STARTUP_DIET_MODE=false;
+    /// <summary>Whether the staff may trade and drop what nobody else can.</summary>
+    public static bool GM_TRADE_RESTRICTED_ITEMS=false;
+    public static bool ALLOW_DISCARDITEM=true,ALLOW_MAIL=true,ALLOW_ATTACHMENTS=true,ALLOW_REFUND=true;
+    public static int MINIMUM_CHAT_LEVEL=0;
+    public static bool USE_SAY_FILTER=false;
+    public static string CHAT_FILTER_CHARS="^_^";
+    public static bool JAIL_DISABLE_CHAT=true,JAIL_DISABLE_TRANSACTION=false;
+    public static int NORMAL_ENCHANT_COST_MULTIPLIER=1,SAFE_ENCHANT_COST_MULTIPLIER=5;
+    public static long MULTISELL_AMOUNT_LIMIT=10000;
+    public static bool ENABLE_COMMUNITY_BOARD=true;
+    public static string BBS_DEFAULT="_bbshome";
     public static bool CUSTOM_SKILLS_LOAD=false;
     public static bool GM_GIVE_SPECIAL_SKILLS=false;
     public static bool ALLOW_PARTY_IN_SAME_EVENT=true;
@@ -211,6 +255,9 @@ internal static class GeneralConfig
 internal static class GraciaSeedsConfig
 {
     static GraciaSeedsConfig()=>Settings.Fill(typeof(GraciaSeedsConfig));
+    public static int SOD_TIAT_KILL_COUNT=10,SOI_COHEMENES_KILL_COUNT=10,SOI_EKIMUS_KILL_COUNT=5,HALL_OF_EROSION_DEFENCES_COUNT=10;
+    /// <summary>Milliseconds the Seed of Destruction stays open once Tiat is beaten.</summary>
+    public static long SOD_STAGE_2_LENGTH=43200000;
     public static int EROSION_ATTACK_MAX_PLAYERS=27;
     public static int EROSION_ATTACK_MIN_PLAYERS=18;
     public static int EROSION_DEFENCE_MAX_PLAYERS=27;
@@ -226,6 +273,8 @@ internal static class GraciaSeedsConfig
 internal static class GrandBossConfig
 {
     static GrandBossConfig()=>Settings.Fill(typeof(GrandBossConfig));
+    public static int BELETH_MIN_PLAYERS=36;
+    public static bool DISABLE_RAIDBOSS_HEAL_FROM_PLAYERS=false,DISABLE_RAIDBOSS_BUFF_FROM_PLAYERS=false;
     public static bool ANTHARAS_RECOGNIZE_HERO=true;
     public static int CORE_SPAWN_INTERVAL=60,CORE_SPAWN_RANDOM=24,ORFEN_SPAWN_INTERVAL=48,ORFEN_SPAWN_RANDOM=20,QUEEN_ANT_SPAWN_INTERVAL=36,QUEEN_ANT_SPAWN_RANDOM=17;
     public static int ANTHARAS_SPAWN_INTERVAL=120;
@@ -244,7 +293,21 @@ internal static class GrandBossConfig
 internal static class NpcConfig
 {
     static NpcConfig()=>Settings.Fill(typeof(NpcConfig));
+    internal static HashSet<int> PetStables=>[..Settings.Numbers("NPC.ini","ListPetRentNpc","30827")];
+    public static int INVENTORY_MAXIMUM_PET=12;
+    public static bool ALT_ATTACKABLE_NPCS=true,ATTACKABLES_CAMP_PLAYER_CORPSES=false,SHOW_CREST_WITHOUT_QUEST=false,ENABLE_RANDOM_ENCHANT_EFFECT=false,NPC_SPEEDS_WITHOUT_STAT_BONUS=true,FORCE_DELETE_MINIONS=false;
+    /// <summary>Milliseconds before a corpse is gone in which it can no longer be swept or drained.</summary>
+    public static int CORPSE_CONSUME_SKILL_ALLOWED_TIME_BEFORE_DECAY=2000;
+    public static bool AGGRO_DISTANCE_CHECK_ENABLED=false,AGGRO_DISTANCE_CHECK_RAIDS=false,AGGRO_DISTANCE_CHECK_INSTANCES=false,AGGRO_DISTANCE_CHECK_RESTORE_LIFE=true;
+    public static int AGGRO_DISTANCE_CHECK_RANGE=2000,AGGRO_DISTANCE_CHECK_RAID_RANGE=4000;
+    public static int MIN_NPC_LEVEL_DMG_PENALTY=78,MIN_NPC_LEVEL_MAGIC_PENALTY=78;
     public static bool ANNOUNCE_MAMMON_SPAWN=false;
+    /// <summary>How far common monsters look out for prey at most, whatever their template says.</summary>
+    public static int MAX_AGGRO_RANGE=450;
+    public static bool SHOW_NPC_LEVEL=false,SHOW_NPC_AGGRESSION=false,ALT_MOB_AGRO_IN_PEACEZONE=true,GUARD_ATTACK_AGGRO_MOB=false;
+    public static double RAID_PDEFENCE_MULTIPLIER=1,RAID_MDEFENCE_MULTIPLIER=1,RAID_PATTACK_MULTIPLIER=1,RAID_MATTACK_MULTIPLIER=1;
+    public static double RAID_MIN_RESPAWN_MULTIPLIER=1,RAID_MAX_RESPAWN_MULTIPLIER=1;
+    public static double PET_HP_REGEN_MULTIPLIER=1,PET_MP_REGEN_MULTIPLIER=1;
     public static bool RAID_DISABLE_CURSE=false;
     public static bool ALT_GAME_VIEWNPC=false;
     public static double RAID_HP_REGEN_MULTIPLIER=1.0;
@@ -262,15 +325,72 @@ internal static class NpcConfig
 internal static class PlayerConfig
 {
     static PlayerConfig()=>Read();
+    public static bool DANCE_CANCEL_BUFF=false,ALT_GAME_SKILL_LEARN=false,ALT_BLACKSMITH_USE_RECIPES=true,ALT_GAME_KARMA_PLAYER_CAN_BE_KILLED_IN_PEACEZONE=false,ALT_LEAVE_PARTY_LEADER=true,AUTO_LOOT_SLOT_LIMIT=false;
+    public static int PLAYER_MAXIMUM_LEVEL=85,MAX_SUBCLASS_LEVEL=80;
+    public static double SOUL_CRYSTAL_CHANCE_MULTIPLIER=1;
+    public static bool ENABLE_KEYBOARD_MOVEMENT=true,TELEPORT_WHILE_SIEGE_IN_PROGRESS=true,PETITIONING_ALLOWED=true,DISCONNECT_AFTER_DEATH=true,EXPERTISE_PENALTY=true;
+    /// <summary>Milliseconds somebody has to stand still after a word with an inhabitant.</summary>
+    public static int PLAYER_MOVEMENT_BLOCK_TIME=0;
+    /// <summary>Seconds after which a journey whose end the client never confirms is taken as done.</summary>
+    public static int TELEPORT_WATCHDOG_TIMEOUT=0;
+    public static bool STORE_RECIPE_SHOPLIST=false,STORE_UI_SETTINGS=true,SILENCE_MODE_EXCLUDE=false,ALT_VALIDATE_TRIGGER_SKILLS=false;
+    public static bool SUMMON_STORE_SKILL_COOLTIME=true,RESTORE_SERVITOR_ON_RECONNECT=true,RESTORE_PET_ON_RECONNECT=true,SHOW_EFFECT_MESSAGES_ON_LOGIN=false;
+    public static bool DISABLE_OVER_ENCHANTING=true,OVER_ENCHANT_PROTECTION=true;
+    /// <summary>Milliseconds the first command channel at a raid boss keeps the right to its loot, and how many people it needs.</summary>
+    public static int LOOT_RAIDS_PRIVILEGE_INTERVAL=900000,LOOT_RAIDS_PRIVILEGE_CC_SIZE=45;
+    public static bool OFFSET_ON_TELEPORT_ENABLED=true,RANDOM_RESPAWN_IN_TOWN_ENABLED=true;
+    public static int PLAYER_TELEPORT_PROTECTION=0;
+    public static bool FAME_SYSTEM_ENABLED=true,FAME_FOR_DEAD_PLAYERS=true;
+    public static int FORTRESS_ZONE_FAME_TASK_FREQUENCY=300,FORTRESS_ZONE_FAME_AQUIRE_POINTS=31;
+    public static bool ALT_CLAN_LEADER_INSTANT_ACTIVATION=false,ALT_MEMBERS_CAN_WITHDRAW_FROM_CLANWH=false,REMOVE_CASTLE_CIRCLETS=true;
+    public static int ALT_ACCEPT_CLAN_DAYS_WHEN_DISMISSED=1;
+    public static bool CRAFTING_IN_COMBAT=false,ALT_GAME_CREATION=false;
+    public static double ALT_GAME_CREATION_SPEED=1,ALT_GAME_CREATION_XP_RATE=1,ALT_GAME_CREATION_SP_RATE=1,ALT_GAME_CREATION_RARE_XPSP_RATE=2;
+    /// <summary>Whether blows may break a spell, or the draw of a bow.</summary>
+    public static bool ALT_GAME_CANCEL_CAST=true,ALT_GAME_CANCEL_BOW=false;
+    public static bool ALT_GAME_SHIELD_BLOCKS=false,CALCULATE_DISTANCE_BOW_DAMAGE=false,FAKE_DEATH_UNTARGET=false,FAKE_DEATH_DAMAGE_STAND=true;
+    public static int PLAYER_FAKEDEATH_UP_PROTECTION=0;
+    /// <summary>Milliseconds one tick of an effect takes.</summary>
+    public static long EFFECT_TICK_RATIO=666;
+    public static bool RETAIL_LIKE_AUGMENTATION=true,RETAIL_LIKE_AUGMENTATION_ACCESSORY=true,ALT_ALLOW_AUGMENT_PVP_ITEMS=false,ALT_ALLOW_AUGMENT_TRADE=false,ALT_ALLOW_AUGMENT_DESTROY=true;
+    public static int AUGMENTATION_NG_SKILL_CHANCE=15,AUGMENTATION_NG_GLOW_CHANCE=0,AUGMENTATION_MID_SKILL_CHANCE=30,AUGMENTATION_MID_GLOW_CHANCE=40,AUGMENTATION_HIGH_SKILL_CHANCE=45,AUGMENTATION_HIGH_GLOW_CHANCE=70;
+    public static int AUGMENTATION_TOP_SKILL_CHANCE=60,AUGMENTATION_TOP_GLOW_CHANCE=100,AUGMENTATION_BASESTAT_CHANCE=1,AUGMENTATION_ACC_SKILL_CHANCE=0;
+    public static bool AUTO_LEARN_DIVINE_INSPIRATION=false,ALLOW_TRANSFORM_WITHOUT_QUEST=false,LIFE_CRYSTAL_NEEDED=true,DIVINE_SP_BOOK_NEEDED=true,ES_SP_BOOK_NEEDED=true;
     public static bool STORE_SKILL_COOLTIME=true,SUBCLASS_STORE_SKILL_COOLTIME=false,ALT_STORE_DANCES=false,ALT_STORE_TOGGLES=false;
     static void Read()
     {
-        Settings.Fill(typeof(PlayerConfig));if(MAX_SP<0)MAX_SP=long.MaxValue;
+        Settings.Fill(typeof(PlayerConfig));
+        string broken=Settings.Text("Player.ini","AltGameCancelByHit","Cast").Trim().ToLowerInvariant();
+        ALT_GAME_CANCEL_BOW=broken is "bow" or "all";ALT_GAME_CANCEL_CAST=broken is "cast" or "all";
+        if(MAX_SP<0)MAX_SP=long.MaxValue;
         PARTY_XP_CUTOFF_METHOD=Settings.Text("Player.ini","PartyXpCutoffMethod","LEVEL").ToUpperInvariant();
         PARTY_XP_CUTOFF_GAPS=Settings.Numbers("Player.ini","PartyXpCutoffGaps","0,9;10,14;15,99");
         PARTY_XP_CUTOFF_GAP_PERCENTS=Settings.Numbers("Player.ini","PartyXpCutoffGapPercent","100;30;0");
         AUTO_LOOT_ITEM_IDS=[..Settings.Numbers("Player.ini","AutoLootItemIds","0")];
+        SKILL_DURATION_LIST=Settings.Pairs("Player.ini","SkillDurationList","");SKILL_REUSE_LIST=Settings.Pairs("Player.ini","SkillReuseList","");
+        AUGMENT_CHANCES=[..new[]{"NoGrade","MidGrade","HighGrade","TopGrade"}.Select(g=>Settings.Numbers("Player.ini",$"RetailLikeAugmentation{g}Chance","55,35,7,3"))];
     }
+    /// <summary>Seconds a skill lasts and milliseconds it rests, by its id.</summary>
+    public static Dictionary<int,double> SKILL_DURATION_LIST=[],SKILL_REUSE_LIST=[];
+    public static bool ENABLE_MODIFY_SKILL_DURATION=false,ENABLE_MODIFY_SKILL_REUSE=false;
+    /// <summary>Percentages of yellow, blue, purple and red, by the grade of the life stone.</summary>
+    public static int[][] AUGMENT_CHANCES=[];
+    public static double ALT_WEIGHT_LIMIT=1;
+    public static int RUN_SPD_BOOST=0;
+    public static bool DISABLE_CP=false;
+    public static bool DANCE_CONSUME_ADDITIONAL_MP=true;
+    public static int MAX_PATK=999999,MAX_MATK=999999;
+    public static int MIN_ABNORMAL_STATE_SUCCESS_RATE=10,MAX_ABNORMAL_STATE_SUCCESS_RATE=90;
+    public static bool RANDOMIZE_AUTO_ATTACK_DAMAGE=true,RANDOMIZE_PHYSICAL_SKILL_DAMAGE=true,RANDOMIZE_MAGICAL_SKILL_DAMAGE=true;
+    public static bool IS_CRAFTING_ENABLED=true,CRAFT_MASTERWORK=true;
+    public static double CRAFT_MASTERWORK_CHANCE_RATE=1;
+    public static long STARTING_ADENA=0;
+    public static int STARTING_LEVEL=1,STARTING_SP=0;
+    /// <summary>Seconds the way out of a place where one is stuck takes.</summary>
+    public static int UNSTUCK_INTERVAL=300;
+    /// <summary>Pieces of text no name may have in it, with commas between them.</summary>
+    public static string FORBIDDEN_NAMES="";
+    public static bool DISABLE_TUTORIAL=false;
     public static int BUFFS_MAX_AMOUNT=20;
     public static int TRIGGERED_BUFFS_MAX_AMOUNT=12;
     public static int DANCES_MAX_AMOUNT=12;
@@ -378,9 +498,16 @@ internal static class RatesConfig
         if(RATE_INSTANCE_PARTY_XP<0)RATE_INSTANCE_PARTY_XP=RATE_PARTY_XP;
         if(RATE_INSTANCE_PARTY_SP<0)RATE_INSTANCE_PARTY_SP=RATE_PARTY_SP;
         if(RATE_KARMA_LOST==-1)RATE_KARMA_LOST=RATE_XP;
+        // Item, least, most and chance, one after the other.
+        BossDrops=[..Settings.Text("Rates.ini","BossDropList","").Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(r=>r.Split(',')).Where(c=>c.Length>=4&&int.TryParse(c[0],out _))
+            .Select(c=>new Loot(int.Parse(c[0]),int.Parse(c[1]),int.Parse(c[2]),double.Parse(c[3],System.Globalization.CultureInfo.InvariantCulture)))];
         RATE_DROP_AMOUNT_BY_ID=Settings.Pairs("Rates.ini","DropAmountMultiplierByItemId","");
         RATE_DROP_CHANCE_BY_ID=Settings.Pairs("Rates.ini","DropChanceMultiplierByItemId","");
     }
+    /// <summary>Something every raid boss of these levels leaves besides its own.</summary>
+    public static bool BOSS_DROP_ENABLED=false;
+    public static int BOSS_DROP_MIN_LEVEL=40,BOSS_DROP_MAX_LEVEL=999;
+    internal static Loot[] BossDrops=[];
     public static int EVENT_ITEM_MAX_LEVEL_DIFFERENCE=9;
     public static Dictionary<int,double> RATE_DROP_AMOUNT_BY_ID=[],RATE_DROP_CHANCE_BY_ID=[];
     public static double RATE_XP=1.0;
@@ -450,6 +577,7 @@ internal static class RatesConfig
 internal static class PvpConfig
 {
     static PvpConfig()=>Read();
+    public static bool FLAG_PLAYER_ON_SUMMON_PET_RAID_CHAMPION_ATTACK=true;
     static void Read()
     {
         Settings.Fill(typeof(PvpConfig));
@@ -462,6 +590,7 @@ internal static class PvpConfig
     public static int KARMA_PK_LIMIT=5;
     public static string KARMA_NONDROPPABLE_PET_ITEMS="2375,3500,3501,3502,4422,4423,4424,4425,6648,6649,6650,9882";
     public static string KARMA_NONDROPPABLE_ITEMS="57,1147,425,1146,461,10,2368,7,6,2370,2369,6842,6611,6612,6613,6614,6615,6616,6617,6618,6619,6620,6621,7694,8181,5575,7694,9388,9389,9390";
+    public static bool ANTIFEED_ENABLE=false,ANTIFEED_DUALBOX=true,ANTIFEED_DISCONNECTED_AS_DUALBOX=true;
     public static int ANTIFEED_INTERVAL=120000;
     public static int PVP_NORMAL_TIME=120000;
     public static int PVP_PVP_TIME=60000;
@@ -472,6 +601,12 @@ internal static class PvpConfig
 internal static class OlympiadConfig
 {
     static OlympiadConfig()=>Settings.Fill(typeof(OlympiadConfig));
+    public static bool OLYMPIAD_SHOW_MONTHLY_WINNERS=true,OLYMPIAD_DISABLE_BLESSED_SPIRITSHOTS=false,OLYMPIAD_USE_CUSTOM_PERIOD_SETTINGS=false;
+    /// <summary>The highest enchantment that counts in the stadium, or -1 for no limit.</summary>
+    public static int OLYMPIAD_ENCHANT_LIMIT=-1;
+    /// <summary>DAY, WEEK or MONTH, and how many of them a round lasts.</summary>
+    public static string OLYMPIAD_PERIOD="MONTH";
+    public static int OLYMPIAD_PERIOD_MULTIPLIER=1;
     public static bool OLYMPIAD_ENABLED=true;
     public static bool OLYMPIAD_ANNOUNCE_GAMES=true;
     public static int OLYMPIAD_START_TIME=18;
@@ -504,7 +639,6 @@ internal static class OlympiadConfig
     public static int OLYMPIAD_MAX_WEEKLY_MATCHES_CLASSED=30;
     public static int OLYMPIAD_MAX_WEEKLY_MATCHES_TEAM=10;
     public static int OLYMPIAD_WAIT_TIME=120;
-    internal const int CLAN_HERO_POINTS=1000;
     internal const long CLOSING=600000;
     internal static int RankPoints(int rank)=>rank switch{1=>OLYMPIAD_RANK1_POINTS,2=>OLYMPIAD_RANK2_POINTS,3=>OLYMPIAD_RANK3_POINTS,4=>OLYMPIAD_RANK4_POINTS,_=>OLYMPIAD_RANK5_POINTS};
     static (int,long)[] Prize(string key,string usual)=>[..Settings.Pairs("Olympiad.ini",key,usual).Select(p=>(p.Key,(long)p.Value))];

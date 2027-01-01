@@ -11,7 +11,7 @@ internal sealed partial class Adventure
     readonly Action save;
     readonly Player player;
     readonly Q00255_Tutorial tutorial;
-    static bool TutorialEnabled=>Environment.GetEnvironmentVariable("HF_DISABLE_TUTORIAL")!="1";
+    static bool TutorialEnabled=>!HighFiveWorld.PlayerConfig.DISABLE_TUTORIAL&&Environment.GetEnvironmentVariable("HF_DISABLE_TUTORIAL")!="1";
     public Location? TakeDestination()
     {
         var dest=player.Destination;
