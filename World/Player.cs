@@ -95,6 +95,8 @@ internal sealed partial class Player:Creature
     internal (int X,int Y) Looked=(int.MinValue,0);
     /// <summary>The client was sent elsewhere and has not yet said that it is there.</summary>
     internal bool Arriving;
+    /// <summary>On the way to another place, from the order to leave until the client has loaded it. Nothing is shown to it meanwhile.</summary>
+    internal bool Travels=>Arriving||Q.Destination!=null;
     internal bool Leaving;
     /// <summary>When the bonus for recommendations runs out.</summary>
     internal long EsteemEnds;

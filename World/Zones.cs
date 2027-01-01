@@ -383,7 +383,8 @@ internal sealed class BossZone(int id,string name,Shape shape):ZoneType(id,name,
     void Oust(Player p){if(oustX!=0&&oustY!=0&&oustZ!=0)p.teleToLocation(oustX,oustY,oustZ);else p.teleToLocation(TeleportWhereType.TOWN);}
     protected override void Entered(Creature c)
     {
-        if(c is not Player p)return;
+        // The staff comes and goes as it likes.
+        if(c is not Player p||p.isGM())return;
         if(allowed.Contains(p.ObjectId))
         {
             // Without a recorded exit the player logged out before a restart: honour it for the invade time.
@@ -419,7 +420,7 @@ internal sealed class BossZone(int id,string name,Shape shape):ZoneType(id,name,
     /// <summary>Players admitted before a restart keep their right to return for the invade time.</summary>
     internal void Restore(IEnumerable<int> ids)=>allowed.UnionWith(ids);
     public void removePlayer(Player p){allowed.Remove(p.ObjectId);reentry.Remove(p.ObjectId);}
-    public bool isPlayerAllowed(Player p)=>allowed.Contains(p.ObjectId);
+    public bool isPlayerAllowed(Player p)=>p.isGM()||allowed.Contains(p.ObjectId);
     public ICollection<int> getPlayersAllowed()=>allowed;
     public override void oustAllPlayers()
     {

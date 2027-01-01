@@ -384,7 +384,7 @@ internal sealed class GameWorld
         Objects.Remove(n.ObjectId);getInstanceOf(n)?.RemoveNpc(n);
         foreach(var other in Objects.Values.OfType<Npc>())if(other.Hate.Count>0)other.Hate.Remove(n);
     }
-    static bool Sees(Player p,WorldObject n)=>n!=p&&n is Npc or Door or Fence or StaticObject or DroppedItem or HighFiveWorld.Vessel or Player {Leaving:false}&&n!=p&&n.Present&&n.InstanceId==p.InstanceId&&!n.isInvisible()&&(n as Npc)?.isDecayed()!=true&&(n as Npc)?.ShownTo(p)!=false&&InSight(p,n)&&Math.Abs(p.Z-n.Z)<=3500;
+    static bool Sees(Player p,WorldObject n)=>!p.Travels&&n!=p&&n is Npc or Door or Fence or StaticObject or DroppedItem or HighFiveWorld.Vessel or Player {Leaving:false}&&n!=p&&n.Present&&n.InstanceId==p.InstanceId&&!n.isInvisible()&&(n as Npc)?.isDecayed()!=true&&(n as Npc)?.ShownTo(p)!=false&&InSight(p,n)&&Math.Abs(p.Z-n.Z)<=3500;
     /// <summary>Java shows everything in the player's part of the world and the eight around it, up to two parts of 2048 away.</summary>
     static bool InSight(Player p,WorldObject n)
     {
@@ -399,10 +399,10 @@ internal sealed class GameWorld
         foreach(var n in Around(p.X,p.Y,2).ToArray())if(!p.Visible.ContainsKey(n)&&Sees(p,n))Reveal(p,n);
     }
     /// <summary>
-    /// The client has loaded the place it was sent to (Java onTeleported). What reached it while it was loading may be lost,
-    /// so everything around is shown again.
+    /// The client has loaded the place it was sent to (Java onTeleported). Creatures shown to it earlier would sink into ground it does not have yet,
+    /// so everything around is shown only now.
     /// </summary>
-    internal void Arrived(Player p){p.Arriving=false;p.Visible.Clear();Place(p);See(p);p.Session.Reappear();}
+    internal void Arrived(Player p){p.Arriving=false;HideFrom(p);Place(p);See(p);p.Session.Reappear();}
     static void Reveal(Player p,WorldObject n){p.Visible[n]=1;foreach(var packet in n.Appearance(p))p.Post(packet);}
     internal void Show(WorldObject n)
     {

@@ -18,6 +18,8 @@ class Client:
             while True:
                 b=recv(self.s)
                 with self.cv:self.log.append((time.monotonic(),b));self.cv.notify_all()
+                # Like the real client: the new place is loaded (Appearing). Nothing around is shown before that.
+                if self.mine(TELEPORT)(b):send(self.s,b'\x3a')
         except Exception:pass
     def wait(self,what,since,seconds=5):
         end=time.monotonic()+seconds;i=since

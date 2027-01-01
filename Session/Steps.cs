@@ -259,7 +259,7 @@ internal sealed partial class Adventure
     }
     async Task Bury(long now){foreach(var (id,due) in corpses.ToArray())if(now>=due){corpses.Remove(id);Forget(id);await send(Packet(8,id,0));}}
     /// <summary>Shows a monster, whose corpse may still be lying there.</summary>
-    async Task Appear(Mob m){if(corpses.Remove(m.Id)){Forget(m.Id);await send(Packet(8,m.Id,0));}await send(m.Info());}
+    async Task Appear(Mob m){if(corpses.Remove(m.Id)){Forget(m.Id);await send(Packet(8,m.Id,0));}if(avatar?.Arriving!=true)await send(m.Info());}
 }
 /// <summary>Differences between the place the client shows and the one the server knows, written to HF_MOVE_LOG ("1" for move-log.txt).</summary>
 internal static class MoveLog

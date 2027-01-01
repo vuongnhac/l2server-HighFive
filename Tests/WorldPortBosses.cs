@@ -106,6 +106,19 @@ internal static partial class WorldPortChecks
             t=Restart(t,typeof(Valakas));Same(0,t.Npcs(29028).Count,"stays dead");
             t.Run(until+60_000,60_000);Same(1,t.Npcs(29028).Count,"returns");Same(0,Boss(t,29028),"dormant");
         });
+        Add("Valakas","the staff walks into the lair and strikes from anywhere, players do not",()=>
+        {
+            foreach(bool staff in new[]{false,true})foreach(bool lair in new[]{true,false})
+            {
+                string who=(staff?"staff ":"player ")+(lair?"in the lair":"outside");
+                var save=new WorldSave();save.Bosses[29028]=new(){Status=0,X=-105200,Y=-253104,Z=-15264,Hp=1e9,Mp=1e6};
+                var t=new TestWorld(x=>x==typeof(Valakas),save);var boss=t.Npc(29028);
+                var a=t.Join("Alpha",85,lair?At(boss.X+100,boss.Y,boss.Z):At(150037,-57255,-2976),0,new HighFiveQuests.Progress{Xp=Realm.Data.ExpForLevel(85),AccessLevel=staff?100:0});
+                t.Run(1000);Same(staff&&lair,Near(a.World,boss.X,boss.Y),who+": beside the boss");
+                Kill(t,boss,a);t.Run(20_000);
+                Same(!staff,a.World.isDead(),who+": dead");Same(3,Boss(t,29028),who+": boss dead");
+            }
+        });
         Add("Beleth","zone starts the fight, 32 clones, five rounds, the real one, ring once",()=>
         {
             var save=new WorldSave();save.Bosses[29118]=new(){Status=0,Hp=1,Mp=1};

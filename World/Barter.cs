@@ -48,13 +48,16 @@ internal sealed class Barter
         if(p.Stall!=null||to.Stall!=null){p.sendPacket(M.WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM);return false;}
         if(Busy(p)){p.sendPacket(M.YOU_ARE_ALREADY_TRADING_WITH_SOMEONE);return false;}
         if(Busy(to)){p.sendPacket(new SystemMessage(M.C1_IS_ALREADY_TRADING_WITH_ANOTHER_PERSON_PLEASE_TRY_AGAIN_LATER).addString(to.getName()));return false;}
-        if(p.P.BlockAll){p.sendPacket(M.YOU_CANNOT_EXCHANGE_WHILE_BLOCKING_EVERYTHING);return false;}
-        if(to.P.BlockAll){p.sendPacket(new SystemMessage(M.S1_IS_BLOCKING_EVERYTHING).addString(to.getName()));return false;}
+        // Differs from Java: hiding, which the staff does on arrival, blocks everything; that alone keeps nobody of the staff from trading.
+        if(p.P.BlockAll&&!p.isGM()){p.sendPacket(M.YOU_CANNOT_EXCHANGE_WHILE_BLOCKING_EVERYTHING);return false;}
+        if(to.P.BlockAll&&!(to.isGM()&&to.Hiding)){p.sendPacket(new SystemMessage(M.S1_IS_BLOCKING_EVERYTHING).addString(to.getName()));return false;}
         if(to.P.Blocked.Contains(p.ObjectId)){p.sendPacket(new SystemMessage(M.S1_HAS_PLACED_YOU_ON_HIS_HER_IGNORE_LIST).addString(to.getName()));return false;}
         if(p.calculateDistance3D(to)>REACH){p.sendPacket(M.YOUR_TARGET_IS_OUT_OF_RANGE);return false;}
         Put(p,to,"trade");
         to.Post(Packet((int)ServerPackets.TRADE_REQUEST,p.ObjectId));
-        p.sendPacket(new SystemMessage(M.YOU_HAVE_REQUESTED_A_TRADE_WITH_C1).addString(to.getName()));return true;
+        p.sendPacket(new SystemMessage(M.YOU_HAVE_REQUESTED_A_TRADE_WITH_C1).addString(to.getName()));
+        if(p.isGM()&&p.isInvisible())Access.Note(p,"You are invisible. If the other side gets no trade window, use //hide off first.");
+        return true;
     }
     static void Done(Player p,int how)=>p.Post(Packet((int)ServerPackets.TRADE_DONE,how));
     internal static bool Answer(Player p,int yes)

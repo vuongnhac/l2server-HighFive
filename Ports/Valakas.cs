@@ -400,7 +400,11 @@ internal class Valakas : WorldScript
 
 		if ((ZONE_LAIR != null) && !ZONE_LAIR.isInsideZone(attacker))
 		{
-			attacker.doDie(attacker);
+			// Differs from Java: death ignores invulnerability, so the staff is spared here.
+			if (!attacker.isGM())
+			{
+				attacker.doDie(attacker);
+			}
 			return;
 		}
 

@@ -257,6 +257,34 @@ internal static partial class WorldPortChecks
             bool Shown(){bool any=a.Packets.Any(p=>p[0]==12&&BitConverter.ToInt32(p,1)==far.ObjectId);a.Packets.Clear();return any;}
             a.Packets.Clear();a.Send(ClientPackets.APPEARING);Check(Shown(),"again when the client has arrived");a.Send(ClientPackets.APPEARING);Check(!Shown(),"but once");
         });
+        Add("Admin","the staff trades with players, hidden or not, unless it refuses",()=>
+        {
+            var t=TestWorld.With();var at=new Location(82000,148000,-3469);var gm=Staff(t,"Boss",at:at);var p=new Seat(t,"Anna",40,at);Pass(t,1000,gm,p);
+            Check(gm.World.Hiding&&gm.World.P.BlockAll,"hidden on arrival");
+            Give(gm,1835,100);Give(p,57,5000);
+            void Swap(Seat a,Seat b,string what)
+            {
+                long had=Has(p,1835),paid=Has(gm,57);
+                a.Send(ClientPackets.TRADE_REQUEST,b.World.ObjectId);b.Send(ClientPackets.ANSWER_TRADE_REQUEST,1);Check(Barter.Of(a.World)==b.World,what+": open");
+                gm.Send(ClientPackets.ADD_TRADE_ITEM,1,gm.World.P.Bag.Any(1835)!.Oid,10L);p.Send(ClientPackets.ADD_TRADE_ITEM,1,p.World.P.Bag.Any(57)!.Oid,100L);
+                gm.Send(ClientPackets.TRADE_DONE,1);p.Send(ClientPackets.TRADE_DONE,1);
+                Same((had+10,paid+100),(Has(p,1835),Has(gm,57)),what+": swapped");
+            }
+            Swap(gm,p,"hidden");Order(gm,"vis");Swap(p,gm,"asked by a player");Order(gm,"hide off");Swap(gm,p,"in the open");Swap(p,gm,"asked in the open");
+            Order(gm,"silence");p.Send(ClientPackets.TRADE_REQUEST,gm.World.ObjectId);Check(!Barter.Busy(gm.World),"message refusal");Order(gm,"silence");
+            p.World.P.BlockAll=true;gm.Send(ClientPackets.TRADE_REQUEST,p.World.ObjectId);p.Send(ClientPackets.TRADE_REQUEST,gm.World.ObjectId);Check(!Barter.Busy(gm.World)&&!Barter.Busy(p.World),"players keep their block");
+        });
+        Add("Sight","nothing is shown at the destination before the client has loaded it",()=>
+        {
+            var t=TestWorld.With();var from=new Location(82000,148000,-3469);var to=new Location(-186742,244167,2670);var a=new Seat(t,"Anna",40,from);
+            var old=Put(t,30080,from);var there=Put(t,30081,to);Pass(t,1000,a);
+            bool Got(int op,HighFiveWorld.Npc n)=>a.Packets.Any(p=>p[0]==op&&BitConverter.ToInt32(p,1)==n.ObjectId);
+            a.Packets.Clear();a.World.Arriving=true;a.World.teleToLocation(to,0,null);Pass(t,2000,a);
+            Check(Got(8,old),"the old place is cleared");Check(!a.Packets.Any(p=>p[0]==12),"no creature while loading");
+            var late=Put(t,30082,to);Pass(t,1000,a);Check(!Got(12,late),"nor one that comes meanwhile");
+            a.Packets.Clear();a.Send(ClientPackets.APPEARING);Check(Got(12,there)&&Got(12,late),"all once it has loaded");
+            Check(a.Game.OwnField.Where(m=>m.Hp>0).All(m=>a.Packets.Any(p=>p[0]==12&&BitConverter.ToInt32(p,1)==m.Id)),"the own field too");
+        });
         Add("Admin","a new password replaces the old one and leaves the characters and other accounts alone",()=>
         {
             string folder=Path.Combine(Path.GetTempPath(),"hf-password-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
